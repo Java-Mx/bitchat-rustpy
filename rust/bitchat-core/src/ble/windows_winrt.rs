@@ -11,7 +11,8 @@
 
 #![cfg(target_os = "windows")]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use tokio::sync::mpsc;
@@ -19,8 +20,9 @@ use windows::core::GUID;
 use windows::Devices::Bluetooth::Advertisement::{
     BluetoothLEAdvertisement, BluetoothLEAdvertisementDataTypes, BluetoothLEAdvertisementPublisher,
     BluetoothLEAdvertisementPublisherStatus, BluetoothLEAdvertisementReceivedEventArgs,
-    BluetoothLEAdvertisementWatcher, BluetoothLEAdvertisementWatcherStoppedEventArgs,
-    BluetoothLEManufacturerData, BluetoothLEScanningMode,
+    BluetoothLEAdvertisementWatcher, BluetoothLEAdvertisementWatcherStatus,
+    BluetoothLEAdvertisementWatcherStoppedEventArgs, BluetoothLEManufacturerData,
+    BluetoothLEScanningMode,
 };
 use windows::Devices::Bluetooth::GenericAttributeProfile::{
     GattCharacteristic, GattCharacteristicProperties,
@@ -313,6 +315,7 @@ struct PeripheralRuntime {
 pub struct WindowsBleBackend {
     event_tx: mpsc::Sender<BleRuntimeEvent>,
     watcher: Option<BluetoothLEAdvertisementWatcher>,
+    watcher_active: Arc<AtomicBool>,
     watcher_received_token: Option<EventRegistrationToken>,
     watcher_stopped_token: Option<EventRegistrationToken>,
     central_links: HashMap<String, ActiveCentralLink>,
@@ -327,6 +330,7 @@ impl WindowsBleBackend {
         Self {
             event_tx,
             watcher: None,
+            watcher_active: Arc::new(AtomicBool::new(false)),
             watcher_received_token: None,
             watcher_stopped_token: None,
             central_links: HashMap::new(),
@@ -363,8 +367,12 @@ impl WindowsBleBackend {
     }
 
     pub fn start_scan(&mut self) -> Result<(), String> {
-        if self.watcher.is_some() {
+        if self.is_scanning() {
             return Ok(());
+        }
+        // Clean up any stale stopped/aborted watcher before restarting.
+        if self.watcher.is_some() {
+            self.stop_scan();
         }
         let watcher = BluetoothLEAdvertisementWatcher::new().map_err(|e| {
             format!(
@@ -479,10 +487,12 @@ impl WindowsBleBackend {
             .map_err(|e| format!("Failed attaching WinRT watcher Received handler: {}", e))?;
 
         let tx_stop = self.event_tx.clone();
+        let watcher_active_stop = Arc::clone(&self.watcher_active);
         let stop_handler = TypedEventHandler::<
             BluetoothLEAdvertisementWatcher,
             BluetoothLEAdvertisementWatcherStoppedEventArgs,
         >::new(move |_sender, args| {
+            watcher_active_stop.store(false, Ordering::SeqCst);
             if let Some(args) = args.as_ref() {
                 if let Ok(err) = args.Error() {
                     if err != BluetoothError::Success {
@@ -503,9 +513,42 @@ impl WindowsBleBackend {
             .Stopped(&stop_handler)
             .map_err(|e| format!("Failed attaching WinRT watcher Stopped handler: {}", e))?;
 
-        watcher
-            .Start()
-            .map_err(|e| format!("Failed starting WinRT BLE scanner: {}", e))?;
+        self.watcher_active.store(true, Ordering::SeqCst);
+        if let Err(e) = watcher.Start() {
+            self.watcher_active.store(false, Ordering::SeqCst);
+            let _ = watcher.RemoveReceived(recv_token);
+            let _ = watcher.RemoveStopped(stop_token);
+            return Err(format!("Failed starting WinRT BLE scanner: {}", e));
+        }
+
+        // Briefly verify WinRT watcher did not immediately transition to Aborted/Stopped.
+        let mut status = watcher
+            .Status()
+            .unwrap_or(BluetoothLEAdvertisementWatcherStatus::Stopped);
+        for _ in 0..10 {
+            if status != BluetoothLEAdvertisementWatcherStatus::Created {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            status = watcher
+                .Status()
+                .unwrap_or(BluetoothLEAdvertisementWatcherStatus::Stopped);
+        }
+        if matches!(
+            status,
+            BluetoothLEAdvertisementWatcherStatus::Aborted
+                | BluetoothLEAdvertisementWatcherStatus::Stopped
+                | BluetoothLEAdvertisementWatcherStatus::Stopping
+        ) {
+            self.watcher_active.store(false, Ordering::SeqCst);
+            let _ = watcher.Stop();
+            let _ = watcher.RemoveReceived(recv_token);
+            let _ = watcher.RemoveStopped(stop_token);
+            return Err(format!(
+                "WinRT BLE scanner failed to stay active (status={})",
+                status.0
+            ));
+        }
 
         self.watcher = Some(watcher);
         self.watcher_received_token = Some(recv_token);
@@ -514,6 +557,7 @@ impl WindowsBleBackend {
     }
 
     pub fn stop_scan(&mut self) {
+        self.watcher_active.store(false, Ordering::SeqCst);
         if let Some(watcher) = self.watcher.take() {
             let _ = watcher.Stop();
             if let Some(tok) = self.watcher_received_token.take() {
@@ -526,7 +570,17 @@ impl WindowsBleBackend {
     }
 
     pub fn is_scanning(&self) -> bool {
-        self.watcher.is_some()
+        if !self.watcher_active.load(Ordering::SeqCst) {
+            return false;
+        }
+        let Some(watcher) = &self.watcher else {
+            return false;
+        };
+        matches!(
+            watcher.Status(),
+            Ok(BluetoothLEAdvertisementWatcherStatus::Started
+                | BluetoothLEAdvertisementWatcherStatus::Created)
+        )
     }
 
     pub fn connect_peer(&mut self, address: &str) -> Result<(usize, BleWriteMode), String> {
@@ -1035,11 +1089,13 @@ impl WindowsBleBackend {
             );
         let _ = characteristic.ReadRequested(&read_handler);
 
-        // Attach SubscribedClientsChanged handler
+        // Attach SubscribedClientsChanged handler (diffing against previous set so unsubscribes are emitted)
         let tx_sub = self.event_tx.clone();
+        let prev_subscribers = Arc::new(Mutex::new(HashSet::<String>::new()));
         let sub_handler =
             TypedEventHandler::<GattLocalCharacteristic, windows::core::IInspectable>::new(
                 move |sender, _args| {
+                    let mut current_clients = HashSet::<String>::new();
                     if let Some(ch) = sender.as_ref() {
                         if let Ok(clients) = ch.SubscribedClients() {
                             let count = clients.Size().unwrap_or(0);
@@ -1052,13 +1108,23 @@ impl WindowsBleBackend {
                                         .and_then(|d| d.Id().ok())
                                         .map(|h| h.to_string())
                                         .unwrap_or_else(|| format!("winrt_client_{}", idx));
-                                    let _ =
-                                        tx_sub.try_send(BleRuntimeEvent::ServerClientSubscribed {
-                                            client_id: cid,
-                                        });
+                                    current_clients.insert(cid);
                                 }
                             }
                         }
+                    }
+                    if let Ok(mut prev) = prev_subscribers.lock() {
+                        for cid in current_clients.difference(&prev) {
+                            let _ = tx_sub.try_send(BleRuntimeEvent::ServerClientSubscribed {
+                                client_id: cid.clone(),
+                            });
+                        }
+                        for cid in prev.difference(&current_clients) {
+                            let _ = tx_sub.try_send(BleRuntimeEvent::ServerClientUnsubscribed {
+                                client_id: cid.clone(),
+                            });
+                        }
+                        *prev = current_clients;
                     }
                     Ok(())
                 },

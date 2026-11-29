@@ -623,6 +623,16 @@ class BluetoothTransport(BaseTransport):
                     else:
                         self._set_state(TransportState.READY)
                         self.report_warning(target, meta, stage=target)
+                elif "peripheral" in target or "gatt" in target:
+                    self._peripheral_error_message = meta
+                    self._failed_stage = target
+                    if self.is_scanning:
+                        self.report_warning(target, meta, stage=target)
+                    else:
+                        self._is_running = False
+                        self._error_message = meta
+                        self._set_state(TransportState.ERROR)
+                        self.report_error(target, meta, stage=target)
         return len(events)
 
     def _start_native_tasks(self) -> None:
@@ -1326,6 +1336,10 @@ class BluetoothTransport(BaseTransport):
             )
         if self.uses_native_runtime and self._native_ble is not None:
             await asyncio.to_thread(self._native_ble.start_scan)
+            if not self._native_ble.is_scanning():
+                raise RuntimeError(
+                    "Native BLE scanner did not report an active scanning state"
+                )
             self._native_scan_started_at = time.time()
             self._native_last_successful_scan_at = self._native_scan_started_at
             self._set_state(TransportState.SCANNING)
@@ -1580,6 +1594,21 @@ class BluetoothTransport(BaseTransport):
             return self._get_native_telemetry()
         return self._get_python_fallback_telemetry()
 
+    def _get_python_active_mtu(self, default: int = 185) -> int:
+        """Read minimum active ATT MTU across Python BLEManager peer transports."""
+        if self.ble_manager is None:
+            return default
+        transports_map = getattr(self.ble_manager, "_transports", None)
+        if not isinstance(transports_map, dict) or not transports_map:
+            return default
+        mtus: list[int] = []
+        for peer_transport in transports_map.values():
+            conn = getattr(peer_transport, "connection", None)
+            mtu_val = getattr(conn, "mtu", None) if conn is not None else None
+            if isinstance(mtu_val, int) and mtu_val >= 23:
+                mtus.append(mtu_val)
+        return min(mtus) if mtus else default
+
     def _get_native_telemetry(self) -> dict[str, Any]:
         """Build authoritative telemetry directly from NativeBleTransportManager."""
         assert self._native_ble is not None
@@ -1631,6 +1660,14 @@ class BluetoothTransport(BaseTransport):
         native_runtime_supported = bool(
             raw.get("native_runtime_supported", self.uses_native_runtime)
         )
+        hybrid_python_central = (
+            not self.uses_native_runtime and self.ble_manager is not None
+        )
+        effective_scanning = (
+            bool(self.ble_manager.scanner.is_scanning)
+            if hybrid_python_central and self.ble_manager is not None
+            else scanning
+        )
         native_runtime_active = bool(
             raw.get(
                 "native_runtime_active",
@@ -1644,17 +1681,46 @@ class BluetoothTransport(BaseTransport):
             and (probed or native_runtime_active or self._native_runtime_used)
         )
 
-        scan_duration = (
-            max(0.0, time.time() - self._native_scan_started_at)
-            if scanning and self._native_scan_started_at is not None
-            else None
-        )
+        if hybrid_python_central and self.ble_manager is not None:
+            scan_started_at = self.ble_manager.scanner.scan_started_at
+            scan_duration = self.ble_manager.scanner.scan_duration_seconds
+            last_successful_scan_at = self.ble_manager.scanner.last_successful_scan_at
+            central_count = len(self.ble_manager.connected_peers)
+            active_mtu = self._get_python_active_mtu(
+                int(raw.get("active_mtu", 185) or 185)
+            )
+            if effective_scanning:
+                central_status = "Active (Scanning)"
+            elif central_err:
+                central_status = f"Failed — {central_err}"
+            else:
+                central_status = str(raw.get("central_status") or "Not initialized")
+            if effective_scanning and gatt_active:
+                overall_status = "Operational (Central + Peripheral)"
+            elif effective_scanning:
+                overall_status = "Operational (Central-only)"
+            elif gatt_active:
+                overall_status = "Operational (Peripheral-only)"
+            else:
+                overall_status = str(raw.get("overall_ble_status") or "Not initialized")
+        else:
+            scan_started_at = self._native_scan_started_at
+            scan_duration = (
+                max(0.0, time.time() - self._native_scan_started_at)
+                if scanning and self._native_scan_started_at is not None
+                else None
+            )
+            last_successful_scan_at = self._native_last_successful_scan_at
+            central_count = int(raw.get("connected_central_count", 0) or 0)
+            active_mtu = int(raw.get("active_mtu", 185) or 185)
+            central_status = str(raw.get("central_status") or "Not initialized")
+            overall_status = str(raw.get("overall_ble_status") or "Not initialized")
+
         conn_peers = self.connected_peers
         disc_peers = self.discovered_peers
         server_clients_count = int(
             raw.get("connected_server_clients_count", len(self._server_clients)) or 0
         )
-        central_count = int(raw.get("connected_central_count", 0) or 0)
         refresh_ts = float(
             raw.get("last_refresh_timestamp") or self._last_refresh_timestamp or 0.0
         )
@@ -1703,9 +1769,7 @@ class BluetoothTransport(BaseTransport):
             "native_peripheral_running": gatt_active,
             "native_runtime_active": native_runtime_active,
             "python_fallback_active": not self.uses_native_runtime,
-            "overall_ble_status": str(
-                raw.get("overall_ble_status") or "Not initialized"
-            ),
+            "overall_ble_status": overall_status,
             "platform": platform.value,
             "permission_status": "Managed by OS Bluetooth stack",
             "adapter_state": adapter_state,
@@ -1713,7 +1777,7 @@ class BluetoothTransport(BaseTransport):
             "ble_supported": bool(raw.get("ble_supported", False)),
             "central_supported": central_sup,
             "peripheral_supported": periph_sup,
-            "central_status": str(raw.get("central_status") or "Not initialized"),
+            "central_status": central_status,
             "peripheral_status": str(raw.get("peripheral_status") or "Not initialized"),
             "peripheral_init_state": str(
                 raw.get("peripheral_init_state") or "NotInitialized"
@@ -1738,16 +1802,16 @@ class BluetoothTransport(BaseTransport):
             "discovery_advertisement_status": str(
                 raw.get("discovery_advertisement_status") or "Inactive"
             ),
-            "scanner_status": "Active" if scanning else "Stopped",
+            "scanner_status": "Active" if effective_scanning else "Stopped",
             "service_uuid": str(
                 raw.get("service_uuid") or BITCHAT_SERVICE_UUID.upper()
             ),
             "characteristic_uuid": str(
                 raw.get("characteristic_uuid") or BITCHAT_CHARACTERISTIC_UUID.upper()
             ),
-            "scan_started_at": self._native_scan_started_at,
+            "scan_started_at": scan_started_at,
             "scan_duration_seconds": scan_duration,
-            "last_successful_scan_at": self._native_last_successful_scan_at,
+            "last_successful_scan_at": last_successful_scan_at,
             "gatt": gatt_sub,
             "discovered_peers_count": max(
                 int(raw.get("discovered_peers_count", 0) or 0), len(disc_peers)
@@ -1755,7 +1819,7 @@ class BluetoothTransport(BaseTransport):
             "connected_peers_count": len(conn_peers),
             "connected_central_count": central_count,
             "connected_server_clients_count": server_clients_count,
-            "active_mtu": int(raw.get("active_mtu", 185) or 185),
+            "active_mtu": active_mtu,
             "connected_peers": conn_peers,
             "discovered_peers": disc_peers,
             "diagnostic_detail": str(raw.get("diagnostic_detail") or ""),
@@ -1895,15 +1959,7 @@ class BluetoothTransport(BaseTransport):
             overall_status = "Idle"
 
         central_conns = list(self.ble_manager.connected_peers)
-        active_mtu = 185
-        connections_map = getattr(self.ble_manager, "_connections", None)
-        if isinstance(connections_map, dict) and connections_map:
-            mtus = [
-                int(getattr(conn, "mtu", 185) or 185)
-                for conn in connections_map.values()
-            ]
-            if mtus:
-                active_mtu = min(mtus)
+        active_mtu = self._get_python_active_mtu(185)
 
         return {
             "transport": "bluetooth",

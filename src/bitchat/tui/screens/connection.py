@@ -246,6 +246,7 @@ class ConnectionModal(ModalScreen[str | None]):
                             BleErrorReported(
                                 str(err),
                                 getattr(coord, "transport_generation", None),
+                                user_initiated=True,
                             )
                         )
             except Exception as e:

@@ -932,3 +932,181 @@ async def test_full_noise_xx_and_bidirectional_fragmented_dm_over_native_ble_tra
 
     await coord_a.stop()
     await coord_b.stop()
+
+
+@pytest.mark.asyncio
+async def test_connection_modal_switching_from_offline_or_lan_to_disabled_ble_shows_error_modal() -> (
+    None
+):
+    """User-initiated Bluetooth selection from Offline or LAN MUST display BLEErrorModal
+    when Bluetooth is disabled/unavailable, even though rollback keeps active transport
+    as offline/lan. Stale background BLE errors while on LAN/Offline remain suppressed.
+    """
+    from bitchat.tui.app import BleErrorReported
+
+    for initial in ("offline", "lan"):
+        spy = SpyNativeBleManager(adapter_present=True, radio_state="Off")
+        coord, _bt, _py_mgr, _py_srv = _make_native_coordinator(
+            spy, initial_transport=initial
+        )
+        if initial == "lan":
+            lan_t = coord._transports["lan"]
+
+            async def _fake_lan_start(t: Any = lan_t) -> None:
+                t._is_running = True
+                t._state = TransportState.READY
+
+            async def _fake_lan_stop(t: Any = lan_t) -> None:
+                t._is_running = False
+                t._state = TransportState.OFFLINE
+
+            lan_t.start = _fake_lan_start  # type: ignore[method-assign]
+            lan_t.stop = _fake_lan_stop  # type: ignore[method-assign]
+            lan_t.get_telemetry = lambda: {  # type: ignore[method-assign]
+                "status": "Connected",
+                "discovery": "Active",
+                "listening": "Active",
+            }
+        app = BitChatApp(coordinator=coord, storage=InMemoryStorage())
+        async with app.run_test(size=(120, 45)) as pilot:
+            await pilot.pause(0.05)
+            # 1. Stale background BLE error while on offline/lan MUST be ignored.
+            app.post_message(
+                BleErrorReported(
+                    "Stale background BLE error",
+                    generation=coord.transport_generation,
+                )
+            )
+            await pilot.pause()
+            assert not any(isinstance(s, BLEErrorModal) for s in app._screen_stack)
+
+            # 2. Explicit user selection of Bluetooth in ConnectionModal MUST present BLEErrorModal.
+            app.push_screen(ConnectionModal())
+            await pilot.pause()
+            assert isinstance(app.screen, ConnectionModal)
+            app.screen.action_select_ble()
+            for _ in range(15):
+                await pilot.pause(0.05)
+                if any(isinstance(s, BLEErrorModal) for s in app._screen_stack):
+                    break
+            assert any(isinstance(s, BLEErrorModal) for s in app._screen_stack), (
+                f"Expected BLEErrorModal when switching from {initial} to disabled BLE"
+            )
+        await coord.stop()
+
+    # 3. Retry Adapter succeeding in Central-only mode (GATT status 3) MUST NOT re-open BLEErrorModal.
+    spy_retry = SpyNativeBleManager(peripheral_status_3=True)
+    coord_r, _bt_r, _, _ = _make_native_coordinator(spy_retry)
+    app_r = BitChatApp(
+        coordinator=coord_r, storage=InMemoryStorage(), initial_screen="chat"
+    )
+    async with app_r.run_test(size=(120, 45)) as pilot:
+        await pilot.pause(0.1)
+        await app_r._handle_ble_retry()
+        await pilot.pause(0.1)
+        assert not any(isinstance(s, BLEErrorModal) for s in app_r._screen_stack)
+    await coord_r.stop()
+
+
+@pytest.mark.asyncio
+async def test_macos_hybrid_telemetry_reflects_active_bleak_central_scanning_and_connections() -> (
+    None
+):
+    """On macOS (Rust adapter probe + Bleak Central runtime), get_telemetry() must
+    combine native hardware probe fields with live Bleak scanner/connection state
+    rather than reporting Central as Idle/Stopped with 0 peers.
+    """
+
+    class _MacosProbeSpy(SpyNativeBleManager):
+        def backend_name(self) -> str:
+            return "macOS CoreBluetooth (Rust probe)"
+
+        def supports_native_runtime(self) -> bool:
+            return False
+
+        def get_telemetry(self) -> dict[str, Any]:
+            base = super().get_telemetry()
+            base["backend_name"] = self.backend_name()
+            base["native_runtime_supported"] = False
+            base["rust_ble_active"] = False
+            base["native_runtime_active"] = False
+            base["peripheral_supported"] = False
+            base["peripheral_status"] = "Not supported"
+            base["gatt_server_status"] = (
+                "Unsupported (macOS CoreBluetooth peripheral not implemented)"
+            )
+            base["scanning_active"] = False
+            base["central_status"] = "Idle (Supported)"
+            base["overall_ble_status"] = "Idle (Adapter ready)"
+            return base
+
+    ident = LocalIdentity.generate()
+    py_mgr = BLEManager(sender_id=ident.peer_id)
+    py_srv = BLEServer()
+    spy = _MacosProbeSpy(peripheral_supported=False)
+    bt = BluetoothTransport(
+        ble_manager=py_mgr,
+        ble_server=py_srv,
+        local_peer_id=ident.peer_id_hex,
+        local_nickname="MacUser",
+        native_ble=spy,
+    )
+    # Simulate macOS where native probe matches OS, but native runtime is unsupported
+    bt._native_ble_injected = False
+    bt._native_matches_current_platform = lambda: True  # type: ignore[method-assign]
+    assert bt.uses_native_runtime is False
+    assert bt._uses_native_telemetry() is True
+
+    await bt.refresh_diagnostics()
+    # Simulate active Python Bleak Central scanner + 1 connected peer with MTU 247
+    py_mgr.scanner._is_scanning = True
+    fake_conn = type("_FakeConn", (), {"mtu": 247, "is_ready": True})()
+    fake_peer_transport = type("_FakePeerTransport", (), {"connection": fake_conn})()
+    py_mgr._transports["AA:BB:CC:DD:EE:99"] = fake_peer_transport  # type: ignore[assignment]
+
+    telem = bt.get_telemetry()
+    assert telem["python_fallback_active"] is True
+    assert telem["rust_ble_active"] is False
+    assert telem["scanner_status"] == "Active"
+    assert telem["central_status"] == "Active (Scanning)"
+    assert telem["overall_ble_status"] == "Operational (Central-only)"
+    assert telem["peripheral_status"] == "Not supported"
+    assert telem["connected_central_count"] == 1
+    assert telem["active_mtu"] == 247
+
+
+@pytest.mark.asyncio
+async def test_unexpected_central_scanner_stop_event_escalates_when_peripheral_inactive() -> (
+    None
+):
+    """When Central-only scanner stops unexpectedly at runtime, drain_native_events_once
+    must escalate to fatal TransportError instead of silently staying operational.
+    """
+    spy = SpyNativeBleManager(peripheral_status_3=True)
+    coord, bt, _py_mgr, _py_srv = _make_native_coordinator(spy)
+
+    await coord.start()
+    assert bt.is_scanning is True
+    assert bt.state == TransportState.SCANNING
+
+    errors: list[Any] = []
+    bt.on_error = lambda err: errors.append(err)
+
+    # Simulate WinRT watcher stopping unexpectedly
+    spy._scanning = False
+    spy._events.append(
+        (
+            "error",
+            "central_scan",
+            "Windows BLE scanner stopped unexpectedly (BluetoothError=3)",
+            None,
+        )
+    )
+    bt.drain_native_events_once()
+
+    assert bt.state == TransportState.ERROR
+    assert bt.is_running is False
+    assert len(errors) == 1
+    assert "stopped unexpectedly" in errors[0].message
+
+    await coord.stop()

@@ -37,4 +37,5 @@ windows = { version = "0.58", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+futures-util = "0.3"
 zbus = { version = "5", default-features = false, features = ["tokio"] }

@@ -61,7 +61,11 @@ class BleErrorReported(Message):
     """BLE error forwarded from coordinator or transport callbacks."""
 
     def __init__(
-        self, error: TransportError | str, generation: int | None = None
+        self,
+        error: TransportError | str,
+        generation: int | None = None,
+        *,
+        user_initiated: bool = False,
     ) -> None:
         super().__init__()
         self.error = error if isinstance(error, TransportError) else None
@@ -69,6 +73,7 @@ class BleErrorReported(Message):
             error.message if isinstance(error, TransportError) else error
         )
         self.generation = generation
+        self.user_initiated = user_initiated
 
 
 class LanErrorReported(Message):
@@ -808,7 +813,8 @@ class BitChatApp(App[None]):
     def on_ble_error_reported(self, event: BleErrorReported) -> None:
         """Present a coordinator BLE failure from the Textual message loop."""
         if (
-            (event.error is not None or event.generation is not None)
+            not event.user_initiated
+            and (event.error is not None or event.generation is not None)
             and self.coordinator is not None
             and self.coordinator.active_transport_name != "bluetooth"
         ):
@@ -1507,9 +1513,17 @@ class BitChatApp(App[None]):
 
             if success:
                 telemetry = self.coordinator.active_transport.get_telemetry()
-                if telemetry.get("peripheral_error"):
-                    self._present_ble_recovery_dialog(telemetry["peripheral_error"])
-                elif telemetry.get("peripheral_supported") and chat is not None:
+                role_warning = telemetry.get("peripheral_error") or telemetry.get(
+                    "central_error"
+                )
+                if role_warning:
+                    self._safe_post_message(
+                        BleWarningReported(
+                            str(role_warning),
+                            self.coordinator.transport_generation,
+                        )
+                    )
+                elif chat is not None:
                     chat.add_system_message(
                         "Bluetooth reconnected successfully. BLE Mesh Active."
                     )

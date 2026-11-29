@@ -15,8 +15,11 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
+use futures_util::StreamExt;
 use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
 use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 use zbus::{interface, Connection, Proxy};
 
@@ -27,7 +30,7 @@ use crate::ble::advertisement::{
 use crate::ble::types::{
     now_unix_seconds, BleAdapterSnapshot, BleRuntimeEvent, BleWriteMode, PeripheralDiagnostics,
     BITCHAT_CHARACTERISTIC_UUID_STR, BITCHAT_MANUFACTURER_ID, BITCHAT_SERVICE_UUID_STR,
-    DEFAULT_BLE_MTU,
+    DEFAULT_BLE_MTU, MIN_BLE_MTU,
 };
 
 type InterfaceMap = HashMap<String, HashMap<String, OwnedValue>>;
@@ -345,11 +348,69 @@ impl BluezAdvertisementIface {
     }
 }
 
+async fn inspect_managed_devices(conn: &Connection, event_tx: &mpsc::Sender<BleRuntimeEvent>) {
+    let Ok(objects) = get_managed_objects(conn).await else {
+        return;
+    };
+    for (_path, ifaces) in objects {
+        let Some(dev) = ifaces.get("org.bluez.Device1") else {
+            continue;
+        };
+        let addr = owned_val_string(dev, "Address").unwrap_or_default();
+        if addr.is_empty() {
+            continue;
+        }
+        let name = owned_val_string(dev, "Alias")
+            .or_else(|| owned_val_string(dev, "Name"))
+            .unwrap_or_else(|| "BitChat Peer".to_string());
+        let rssi = dev
+            .get("RSSI")
+            .and_then(|v| i16::try_from(v).ok())
+            .unwrap_or(-60);
+        let uuids: Vec<String> = dev
+            .get("UUIDs")
+            .and_then(|v| Vec::<String>::try_from(v.clone()).ok())
+            .unwrap_or_default();
+        let mfg_payload: Option<Vec<u8>> = dev
+            .get("ManufacturerData")
+            .and_then(|v| HashMap::<u16, OwnedValue>::try_from(v.clone()).ok())
+            .and_then(|map| map.get(&BITCHAT_MANUFACTURER_ID).cloned())
+            .and_then(|v| Vec::<u8>::try_from(v).ok());
+        let service_data: Vec<(String, Vec<u8>)> = dev
+            .get("ServiceData")
+            .and_then(|v| HashMap::<String, OwnedValue>::try_from(v.clone()).ok())
+            .map(|map| {
+                map.into_iter()
+                    .filter_map(|(k, v)| Vec::<u8>::try_from(v).ok().map(|bytes| (k, bytes)))
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let matched = match_bitchat_advertisement(
+            &uuids,
+            mfg_payload.as_deref(),
+            &service_data,
+            BITCHAT_SERVICE_UUID_STR,
+        );
+        if matched.is_bitchat {
+            let _ = event_tx.try_send(BleRuntimeEvent::PeerDiscovered {
+                address: addr,
+                name,
+                peer_id: matched.peer_id,
+                rssi,
+                service_uuids: uuids,
+                matched_by: matched.matched_by.to_string(),
+            });
+        }
+    }
+}
+
 struct BluezCentralLink {
     device_path: String,
     char_path: String,
     mtu: usize,
     write_mode: BleWriteMode,
+    notify_task: Option<JoinHandle<()>>,
 }
 
 /// Authoritative Linux BlueZ native Rust BLE backend.
@@ -358,6 +419,7 @@ pub struct LinuxBluezBackend {
     conn: Option<Connection>,
     adapter_path: Option<String>,
     scanning: bool,
+    scan_task: Option<JoinHandle<()>>,
     central_links: HashMap<String, BluezCentralLink>,
     app_path: Option<String>,
     service_path: Option<String>,
@@ -379,6 +441,7 @@ impl LinuxBluezBackend {
             conn: None,
             adapter_path: None,
             scanning: false,
+            scan_task: None,
             central_links: HashMap::new(),
             app_path: None,
             service_path: None,
@@ -463,44 +526,25 @@ impl LinuxBluezBackend {
             .map_err(|e| format!("BlueZ StartDiscovery failed: {}", e))?;
         self.scanning = true;
 
-        // Immediately inspect known BlueZ devices for BitChat service UUIDs.
-        if let Ok(objects) = get_managed_objects(&conn).await {
-            for (_path, ifaces) in objects {
-                if let Some(dev) = ifaces.get("org.bluez.Device1") {
-                    let addr = owned_val_string(dev, "Address").unwrap_or_default();
-                    if addr.is_empty() {
-                        continue;
-                    }
-                    let name = owned_val_string(dev, "Alias")
-                        .or_else(|| owned_val_string(dev, "Name"))
-                        .unwrap_or_else(|| "BitChat Peer".to_string());
-                    let rssi = dev
-                        .get("RSSI")
-                        .and_then(|v| i16::try_from(v).ok())
-                        .unwrap_or(-60);
-                    let uuids: Vec<String> = dev
-                        .get("UUIDs")
-                        .and_then(|v| Vec::<String>::try_from(v.clone()).ok())
-                        .unwrap_or_default();
-                    let matched =
-                        match_bitchat_advertisement(&uuids, None, &[], BITCHAT_SERVICE_UUID_STR);
-                    if matched.is_bitchat {
-                        let _ = self.event_tx.try_send(BleRuntimeEvent::PeerDiscovered {
-                            address: addr,
-                            name,
-                            peer_id: matched.peer_id,
-                            rssi,
-                            service_uuids: uuids,
-                            matched_by: matched.matched_by.to_string(),
-                        });
-                    }
-                }
+        // Immediately inspect known BlueZ devices and poll periodically for newly discovered peers.
+        inspect_managed_devices(&conn, &self.event_tx).await;
+        let scan_conn = conn.clone();
+        let scan_tx = self.event_tx.clone();
+        self.scan_task = Some(tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_millis(1500));
+            interval.tick().await;
+            loop {
+                interval.tick().await;
+                inspect_managed_devices(&scan_conn, &scan_tx).await;
             }
-        }
+        }));
         Ok(())
     }
 
     pub async fn stop_scan(&mut self) {
+        if let Some(handle) = self.scan_task.take() {
+            handle.abort();
+        }
         if !self.scanning {
             return;
         }
@@ -559,7 +603,7 @@ impl LinuxBluezBackend {
 
         // Re-fetch objects to locate BitChat GATT characteristic under this device
         let refreshed = get_managed_objects(&conn).await?;
-        let (char_path, flags) = refreshed
+        let (char_path, flags, mtu) = refreshed
             .iter()
             .find_map(|(path, ifaces)| {
                 if !path.as_str().starts_with(&device_path) {
@@ -572,7 +616,12 @@ impl LinuxBluezBackend {
                         .get("Flags")
                         .and_then(|v| Vec::<String>::try_from(v.clone()).ok())
                         .unwrap_or_default();
-                    Some((path.as_str().to_string(), fl))
+                    let char_mtu = ch
+                        .get("MTU")
+                        .and_then(|v| u16::try_from(v).ok())
+                        .map(|m| (m as usize).max(MIN_BLE_MTU))
+                        .unwrap_or(DEFAULT_BLE_MTU);
+                    Some((path.as_str().to_string(), fl, char_mtu))
                 } else {
                     None
                 }
@@ -598,12 +647,31 @@ impl LinuxBluezBackend {
         )
         .await
         .map_err(|e| format!("Failed creating GattCharacteristic1 proxy: {}", e))?;
-        char_proxy
-            .call::<_, _, ()>("StartNotify", &())
-            .await
-            .map_err(|e| format!("BlueZ StartNotify failed for {}: {}", addr_norm, e))?;
 
-        let mtu = DEFAULT_BLE_MTU;
+        // Subscribe to Value property changes BEFORE calling StartNotify so early notifications are not missed.
+        let mut value_stream = char_proxy
+            .receive_property_changed::<Vec<u8>>("Value")
+            .await;
+        let notify_tx = self.event_tx.clone();
+        let notify_addr = addr_norm.clone();
+        let notify_task = tokio::spawn(async move {
+            while let Some(change) = value_stream.next().await {
+                if let Ok(payload) = change.get().await {
+                    if !payload.is_empty() {
+                        let _ = notify_tx.try_send(BleRuntimeEvent::NotificationReceived {
+                            address: notify_addr.clone(),
+                            payload,
+                        });
+                    }
+                }
+            }
+        });
+
+        if let Err(e) = char_proxy.call::<_, _, ()>("StartNotify", &()).await {
+            notify_task.abort();
+            return Err(format!("BlueZ StartNotify failed for {}: {}", addr_norm, e));
+        }
+
         self.central_links.insert(
             addr_norm.clone(),
             BluezCentralLink {
@@ -611,6 +679,7 @@ impl LinuxBluezBackend {
                 char_path,
                 mtu,
                 write_mode,
+                notify_task: Some(notify_task),
             },
         );
         let _ = self.event_tx.try_send(BleRuntimeEvent::PeerConnected {
@@ -623,7 +692,10 @@ impl LinuxBluezBackend {
 
     pub async fn disconnect_peer(&mut self, address: &str) {
         let addr_norm = address.trim().to_ascii_uppercase();
-        if let Some(link) = self.central_links.remove(&addr_norm) {
+        if let Some(mut link) = self.central_links.remove(&addr_norm) {
+            if let Some(handle) = link.notify_task.take() {
+                handle.abort();
+            }
             if let Some(conn) = &self.conn {
                 if let Ok(ch) = Proxy::new(
                     conn,
