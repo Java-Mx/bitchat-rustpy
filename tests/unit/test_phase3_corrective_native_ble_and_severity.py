@@ -694,8 +694,10 @@ async def test_case_c_both_central_and_peripheral_fail_shows_fatal_modal() -> No
 
     async with app.run_test(size=(140, 45)) as pilot:
         for _ in range(40):
-            if bt.state == TransportState.ERROR and isinstance(
-                app.screen, BLEErrorModal
+            if (
+                not coord.is_running
+                and bt.state == TransportState.ERROR
+                and isinstance(app.screen, BLEErrorModal)
             ):
                 break
             await pilot.pause(0.05)
@@ -718,8 +720,10 @@ async def test_case_d_adapter_disabled_shows_recovery_modal() -> None:
 
     async with app.run_test(size=(140, 45)) as pilot:
         for _ in range(40):
-            if bt.state == TransportState.DISABLED and isinstance(
-                app.screen, BLEErrorModal
+            if (
+                not coord.is_running
+                and bt.state == TransportState.DISABLED
+                and isinstance(app.screen, BLEErrorModal)
             ):
                 break
             await pilot.pause(0.05)
