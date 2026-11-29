@@ -106,22 +106,22 @@
           <div class="detected-meta-row">
             <div class="meta-item">Version: <strong>0.4.0</strong></div>
             <div class="meta-item">Architecture: <strong>x64 (64-bit)</strong></div>
-            <div class="meta-item">Size: <strong>Pending Windows CI Build</strong></div>
+            <div class="meta-item">Size: <strong>15.27 MB</strong></div>
             <div class="meta-item">Date: <strong>2026-11-29</strong></div>
           </div>
 
           <!-- SHA256 Checksum Container -->
           <div class="checksum-container">
             <div style="min-width: 0;">
-              <div style="font-size: 0.7rem; color: var(--text-muted); margin-bottom: 2px;">SHA-256 CHECKSUM (POPULATED BY WINDOWS RELEASE CI):</div>
-              <div class="checksum-text" id="win-sha256">PENDING_WINDOWS_CI_BUILD_SHA256</div>
+              <div style="font-size: 0.7rem; color: var(--text-muted); margin-bottom: 2px;">SHA-256 CHECKSUM (VERIFIED):</div>
+              <div class="checksum-text" id="win-sha256">EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541</div>
             </div>
-            <button class="btn-copy" data-copy="PENDING_WINDOWS_CI_BUILD_SHA256" aria-label="Copy SHA-256 Checksum Status">
+            <button class="btn-copy" data-copy="EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541" aria-label="Copy SHA-256 Checksum">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
               </svg>
-              <span>Copy Status</span>
+              <span>Copy Hash</span>
             </button>
           </div>
         </div>
@@ -200,10 +200,10 @@
             </td>
             <td><code>.exe</code></td>
             <td><code>x64</code></td>
-            <td>Pending Windows CI</td>
+            <td>15.27 MB</td>
             <td>
-              <button class="btn-copy" data-copy="PENDING_WINDOWS_CI_BUILD_SHA256" title="Populated by Windows release CI">
-                <span>Pending Windows CI</span>
+              <button class="btn-copy" data-copy="EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541" title="Click to copy full checksum">
+                <span>EDE1BA35...D96541</span>
               </button>
             </td>
             <td>
@@ -221,10 +221,10 @@
             </td>
             <td><code>.deb</code></td>
             <td><code>amd64</code></td>
-            <td>15.54 MB</td>
+            <td>15.64 MB</td>
             <td>
-              <button class="btn-copy" data-copy="B6BD0FAD25F1F35F1847E728C72264D5F28BBF0E77DE1B667E22AC2AF7C4C51B" title="Click to copy full checksum">
-                <span>B6BD0FAD...7C4C51B</span>
+              <button class="btn-copy" data-copy="F597056B15FDDBDFA53280BEE9F970D1854F403F016A68284FECC52FB22E4A7C" title="Click to copy full checksum">
+                <span>F597056B...2E4A7C</span>
               </button>
             </td>
             <td>
@@ -242,15 +242,36 @@
             </td>
             <td><code>.AppImage</code></td>
             <td><code>x86_64</code></td>
-            <td>17.52 MB</td>
+            <td>17.55 MB</td>
             <td>
-              <button class="btn-copy" data-copy="745BFAA4E8DE6CAF3479D65C1EE5088AE4DDFD96A1B4B62576D84C97BE18F275" title="Click to copy full checksum">
-                <span>745BFAA4...E18F275</span>
+              <button class="btn-copy" data-copy="94047E116F3353A30A33CB878A8000BAB42CA9C9C9256AA88077BFBF530ECAC4" title="Click to copy full checksum">
+                <span>94047E11...0ECAC4</span>
               </button>
             </td>
             <td>
               <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.4.0/BitChat-0.4.0-x86_64.AppImage" class="btn-table-dl">
                 <span>Download .AppImage</span>
+              </a>
+            </td>
+          </tr>
+
+          <!-- Linux Flatpak -->
+          <tr data-platform="linux">
+            <td>
+              <span class="pkg-title">Linux Flatpak</span>
+              <span class="pkg-format">Sandboxed Desktop Bundle</span>
+            </td>
+            <td><code>.flatpak</code></td>
+            <td><code>x86_64</code></td>
+            <td>14.97 MB</td>
+            <td>
+              <button class="btn-copy" data-copy="5F307D984C0F4BDFBE264AD5C522B642BCEC89F1C7BFE11F90128BBBC32C8734" title="Click to copy full checksum">
+                <span>5F307D98...2C8734</span>
+              </button>
+            </td>
+            <td>
+              <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.4.0/io.github.java_mx.bitchat.flatpak" class="btn-table-dl">
+                <span>Download .flatpak</span>
               </a>
             </td>
           </tr>
@@ -263,10 +284,10 @@
             </td>
             <td><code>.whl</code></td>
             <td><code>cp312-abi3-macosx_11_0_arm64</code></td>
-            <td>Pending macOS CI</td>
+            <td>1005.93 KB</td>
             <td>
-              <button class="btn-copy" data-copy="PENDING_MACOS_CI_BUILD_SHA256" title="Populated by macOS release CI">
-                <span>Pending macOS CI</span>
+              <button class="btn-copy" data-copy="82C8CE29E3A9E7210F83BEA1752F15750C6E7FBAB43043347722ED46C3313741" title="Click to copy full checksum">
+                <span>82C8CE29...313741</span>
               </button>
             </td>
             <td>
@@ -284,10 +305,10 @@
             </td>
             <td><code>.whl</code></td>
             <td><code>cp312-abi3-win_amd64</code></td>
-            <td>Pending Windows CI</td>
+            <td>1.10 MB</td>
             <td>
-              <button class="btn-copy" data-copy="PENDING_WINDOWS_CI_BUILD_SHA256" title="Populated by Windows release CI">
-                <span>Pending Windows CI</span>
+              <button class="btn-copy" data-copy="18CB96B803AA0883A02CF304AE98500671D4EC83A1F8D52395D8C16588A21859" title="Click to copy full checksum">
+                <span>18CB96B8...A21859</span>
               </button>
             </td>
             <td>
@@ -307,8 +328,8 @@
             <td><code>cp312-abi3-linux_x86_64</code></td>
             <td>2.02 MB</td>
             <td>
-              <button class="btn-copy" data-copy="6CDFA01BB0A9A5CA71E32A0EC7ED0C3C7E3DC4753D26403DF4651DE55B7BC9CC" title="Click to copy full checksum">
-                <span>6CDFA01B...7BC9CC</span>
+              <button class="btn-copy" data-copy="6ECBBDE57AD997661F2D4FB9058D5065C74B9CD03EE858A75C10EBD26EA7DF31" title="Click to copy full checksum">
+                <span>6ECBBDE5...A7DF31</span>
               </button>
             </td>
             <td>
@@ -326,10 +347,10 @@
             </td>
             <td><code>.tar.gz</code></td>
             <td>All (Requires Rust)</td>
-            <td>370.02 KB</td>
+            <td>370.42 KB</td>
             <td>
-              <button class="btn-copy" data-copy="80335D48641C8AAAC5872A5A97C066D41886F18454DA8CD2F55D0D0D4F0C6F31" title="Click to copy full checksum">
-                <span>80335D48...0C6F31</span>
+              <button class="btn-copy" data-copy="ED8189C5B1884580474C86CE98C9DA25F835652D732BC6A705AA28C0CD9514F7" title="Click to copy full checksum">
+                <span>ED8189C5...9514F7</span>
               </button>
             </td>
             <td>

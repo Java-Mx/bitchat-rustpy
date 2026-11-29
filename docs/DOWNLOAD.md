@@ -12,9 +12,10 @@
 | **Version** | `0.4.0` |
 | **Publisher** | `Java-Mx` |
 | **WinGet Identifier / Moniker** | `Java-Mx.BitChat` / `bitchat-rustpy` (`v0.3.5` live in [microsoft/winget-pkgs#492183](https://github.com/microsoft/winget-pkgs/pull/492183); `v0.4.0` manifests at [`manifests/j/Java-Mx/BitChat/0.4.0/`](../manifests/j/Java-Mx/BitChat/0.4.0/)) |
-| **Windows Installer Filename** | `BitChat-0.4.0-windows-x64.exe` |
-| **Linux Debian/Ubuntu Package** | `bitchat_0.4.0_amd64.deb` (`15.54 MB`, SHA-256 `B6BD0FAD25F1F35F1847E728C72264D5F28BBF0E77DE1B667E22AC2AF7C4C51B`) |
-| **Linux AppImage** | `BitChat-0.4.0-x86_64.AppImage` (`17.52 MB`, SHA-256 `745BFAA4E8DE6CAF3479D65C1EE5088AE4DDFD96A1B4B62576D84C97BE18F275`) |
+| **Windows Installer Filename** | `BitChat-0.4.0-windows-x64.exe` (`15.27 MB`, SHA-256 `EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541`) |
+| **Linux Debian/Ubuntu Package** | `bitchat_0.4.0_amd64.deb` (`15.64 MB`, SHA-256 `F597056B15FDDBDFA53280BEE9F970D1854F403F016A68284FECC52FB22E4A7C`) |
+| **Linux AppImage** | `BitChat-0.4.0-x86_64.AppImage` (`17.55 MB`, SHA-256 `94047E116F3353A30A33CB878A8000BAB42CA9C9C9256AA88077BFBF530ECAC4`) |
+| **Linux Flatpak Bundle** | `io.github.java_mx.bitchat.flatpak` (`14.97 MB`, SHA-256 `5F307D984C0F4BDFBE264AD5C522B642BCEC89F1C7BFE11F90128BBBC32C8734`) |
 | **Release Date** | `2026-11-29` |
 | **Digital Signature Status (Windows)** | NotSigned — No commercial code-signing certificate configured yet. Always verify the official SHA-256 checksum from GitHub Releases. |
 | **Official Release Page** | [https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.0](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.0) |
@@ -38,13 +39,14 @@ Before downloading or installing BitChat, please review:
 
 | Platform / Format | Asset Filename | SHA-256 Checksum |
 |---|---|---|
-| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.4.0_amd64.deb` | `B6BD0FAD25F1F35F1847E728C72264D5F28BBF0E77DE1B667E22AC2AF7C4C51B` |
-| **Linux AppImage (`x86_64`)** | `BitChat-0.4.0-x86_64.AppImage` | `745BFAA4E8DE6CAF3479D65C1EE5088AE4DDFD96A1B4B62576D84C97BE18F275` |
-| **Linux Wheel (`cp312-abi3`)** | `bitchat-0.4.0-cp312-abi3-linux_x86_64.whl` | `6CDFA01BB0A9A5CA71E32A0EC7ED0C3C7E3DC4753D26403DF4651DE55B7BC9CC` |
-| **Source Archive (`sdist`)** | `bitchat-0.4.0.tar.gz` | `80335D48641C8AAAC5872A5A97C066D41886F18454DA8CD2F55D0D0D4F0C6F31` |
-| **Windows x64 Installer** | `BitChat-0.4.0-windows-x64.exe` | *Populated by Windows release CI upon `v0.4.0` tag build* |
-| **Windows Wheel (`cp312-abi3`)** | `bitchat-0.4.0-cp312-abi3-win_amd64.whl` | *Populated by Windows release CI upon `v0.4.0` tag build* |
-| **macOS Apple Silicon Wheel (`cp312-abi3`)** | `bitchat-0.4.0-cp312-abi3-macosx_11_0_arm64.whl` | *Populated by macOS release CI upon `v0.4.0` tag build* |
+| **Windows x64 Installer** | `BitChat-0.4.0-windows-x64.exe` | `EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541` |
+| **Windows Wheel (`cp312-abi3`)** | `bitchat-0.4.0-cp312-abi3-win_amd64.whl` | `18CB96B803AA0883A02CF304AE98500671D4EC83A1F8D52395D8C16588A21859` |
+| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.4.0_amd64.deb` | `F597056B15FDDBDFA53280BEE9F970D1854F403F016A68284FECC52FB22E4A7C` |
+| **Linux AppImage (`x86_64`)** | `BitChat-0.4.0-x86_64.AppImage` | `94047E116F3353A30A33CB878A8000BAB42CA9C9C9256AA88077BFBF530ECAC4` |
+| **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `5F307D984C0F4BDFBE264AD5C522B642BCEC89F1C7BFE11F90128BBBC32C8734` |
+| **Linux Wheel (`cp312-abi3`)** | `bitchat-0.4.0-cp312-abi3-linux_x86_64.whl` | `6ECBBDE57AD997661F2D4FB9058D5065C74B9CD03EE858A75C10EBD26EA7DF31` |
+| **macOS Apple Silicon Wheel (`cp312-abi3`)** | `bitchat-0.4.0-cp312-abi3-macosx_11_0_arm64.whl` | `82C8CE29E3A9E7210F83BEA1752F15750C6E7FBAB43043347722ED46C3313741` |
+| **Source Archive (`sdist`)** | `bitchat-0.4.0.tar.gz` | `ED8189C5B1884580474C86CE98C9DA25F835652D732BC6A705AA28C0CD9514F7` |
 
 ---
 
