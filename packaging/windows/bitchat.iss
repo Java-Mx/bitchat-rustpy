@@ -18,6 +18,7 @@
 #define MyTermsURL "https://github.com/Java-Mx/bitchat-rustpy/blob/main/TERMS_OF_USE.md"
 #define MyPrivacyURL "https://github.com/Java-Mx/bitchat-rustpy/blob/main/PRIVACY_POLICY.md"
 #define MyAppExeName "bitchat.exe"
+#define MyFwHelperExeName "bitchat-fw-helper.exe"
 #define MyAppId "{{B17CHA70-B1EC-4E87-99B7-4DA78D0B7001}"
 #define MyAppRegKey "Software\Java-Mx\BitChat"
 
@@ -87,6 +88,8 @@ Name: "envPath"; Description: "Add {#MyAppName} to the current user's &PATH (run
 Name: "launchapp"; Description: "&Launch {#MyAppName} immediately after installation"; GroupDescription: "Post-Installation:"
 Name: "startupicon"; Description: "Start {#MyAppName} automatically when &Windows starts (launches after user sign-in)"; GroupDescription: "Windows Startup Integration:"; Flags: unchecked
 Name: "uninstallentry"; Description: "Create an &uninstaller entry in Windows Installed Apps"; GroupDescription: "Command-Line & System Integration:"
+Name: "firewall"; Description: "Configure BitChat LAN &Firewall (UDP 41234 & TCP 41235, Local Subnet — requires Administrator approval)"; GroupDescription: "Local Area Network (LAN) Firewall:"
+Name: "firewallpublic"; Description: "Also allow BitChat LAN on &Public networks (Local Subnet only; less trusted networks)"; GroupDescription: "Local Area Network (LAN) Firewall:"; Flags: unchecked
 
 [InstallDelete]
 ; Clean stale internal runtime libraries during upgrades without touching user data
@@ -150,6 +153,8 @@ var
   ExistingInstalledVersion: string;
   ExistingInstalledLocation: string;
   HadStartupShortcutBeforeInstall: Boolean;
+  FirewallStatusCode: string;
+  FirewallSummaryText: string;
 
 function GetEnvironmentRootKey(): Integer;
 begin
@@ -565,12 +570,16 @@ begin
     else
       DataSummary := 'Initialized on first launch (' + GetUserDataDir() + ')';
 
+    if FirewallSummaryText = '' then
+      FirewallSummaryText := 'Not configured during setup (use Settings -> Network & Connectivity -> Repair Windows Firewall Rules)';
+
     WizardForm.FinishedLabel.AutoSize := False;
     WizardForm.FinishedLabel.Caption :=
       '{#MyAppName} {#MyAppVersion} has been successfully installed.' + #13#10 + #13#10 +
       'Installed Version:    {#MyAppVersion}' + #13#10 +
       'Installation Path:    ' + ExpandConstant('{app}') + #13#10 +
       'PATH Integration:     ' + PathSummary + #13#10 +
+      'LAN Firewall:         ' + FirewallSummaryText + #13#10 +
       'Start with Windows:   ' + StartupSummary + #13#10 +
       'User Identity & Data: ' + DataSummary;
     if WizardForm.RunList.Top > WizardForm.FinishedLabel.Top + ScaleY(40) then
@@ -899,6 +908,293 @@ begin
   end;
 end;
 
+function ExtractJsonStringValue(const JsonText, KeyName: string): string;
+var
+  Needle: string;
+  StartPos, I: Integer;
+  Ch: Char;
+  Escaped: Boolean;
+begin
+  Result := '';
+  Needle := '"' + KeyName + '":"';
+  StartPos := Pos(Needle, JsonText);
+  if StartPos = 0 then
+    exit;
+  StartPos := StartPos + Length(Needle);
+  Escaped := False;
+  for I := StartPos to Length(JsonText) do
+  begin
+    Ch := JsonText[I];
+    if Escaped then
+    begin
+      Result := Result + Ch;
+      Escaped := False;
+    end
+    else if Ch = '\' then
+    begin
+      Escaped := True;
+    end
+    else if Ch = '"' then
+    begin
+      exit;
+    end
+    else
+    begin
+      Result := Result + Ch;
+    end;
+  end;
+end;
+
+function InvokeFirewallHelper(const HelperPath, Params, ResultFile: string; var JsonOut: string; var UacCancelled: Boolean): Boolean;
+var
+  ErrorCode: Integer;
+  RawAnsi: AnsiString;
+begin
+  Result := False;
+  JsonOut := '';
+  UacCancelled := False;
+
+  if not FileExists(HelperPath) then
+  begin
+    Log('BitChat firewall helper not found: ' + HelperPath);
+    exit;
+  end;
+
+  if (ResultFile <> '') and FileExists(ResultFile) then
+    DeleteFile(ResultFile);
+
+  if IsAdminInstallMode then
+  begin
+    if Exec(HelperPath, Params, ExtractFileDir(HelperPath), SW_HIDE, ewWaitUntilTerminated, ErrorCode) then
+      Result := True
+    else
+      Log('Exec(bitchat-fw-helper) failed with error code: ' + IntToStr(ErrorCode));
+  end
+  else
+  begin
+    if ShellExec('runas', HelperPath, Params, ExtractFileDir(HelperPath), SW_HIDE, ewWaitUntilTerminated, ErrorCode) then
+      Result := True
+    else
+    begin
+      if ErrorCode = 1223 then
+        UacCancelled := True;
+      Log('ShellExec(runas, bitchat-fw-helper) failed with Win32 error code: ' + IntToStr(ErrorCode));
+    end;
+  end;
+
+  if (ResultFile <> '') and FileExists(ResultFile) then
+  begin
+    if LoadStringFromFile(ResultFile, RawAnsi) then
+      JsonOut := string(RawAnsi);
+    DeleteFile(ResultFile);
+  end;
+end;
+
+procedure ConfigureWindowsFirewallOnInstall(const AppDir: string);
+var
+  HelperPath: string;
+  AppExePath: string;
+  OldExePath: string;
+  ResultFile: string;
+  Params: string;
+  JsonOut: string;
+  StatusStr: string;
+  MsgStr: string;
+  PromptText: string;
+  AllowPublic: Boolean;
+  ShouldConfigure: Boolean;
+  AutoRemediate: Boolean;
+  UacCancelled: Boolean;
+begin
+  HelperPath := AddBackslash(AppDir) + '{#MyFwHelperExeName}';
+  AppExePath := AddBackslash(AppDir) + '{#MyAppExeName}';
+  ResultFile := ExpandConstant('{tmp}\bitchat_fw_install_result.json');
+  FirewallStatusCode := 'not_configured';
+  FirewallSummaryText := 'Not configured';
+
+  if HasCommandLineSwitch('SKIPFIREWALL') then
+  begin
+    FirewallStatusCode := 'skipped';
+    FirewallSummaryText := 'Skipped (/SKIPFIREWALL)';
+    RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+    exit;
+  end;
+
+  if not FileExists(HelperPath) then
+  begin
+    FirewallStatusCode := 'helper_missing';
+    FirewallSummaryText := 'Helper binary missing (run Repair Windows Firewall Rules after install)';
+    RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+    exit;
+  end;
+
+  { Deterministic silent / WinGet behavior:
+    - Never silently expand Public network exposure unless /ALLOWPUBLICFIREWALL is passed.
+    - In unattended non-admin mode, do not hang with an unexpected UAC prompt unless
+      /CONFIGUREFIREWALL is explicitly passed; mark pending_uac for Settings repair. }
+  if WizardSilent() then
+  begin
+    ShouldConfigure := IsAdminInstallMode or HasCommandLineSwitch('CONFIGUREFIREWALL');
+    AllowPublic := HasCommandLineSwitch('ALLOWPUBLICFIREWALL');
+    AutoRemediate := HasCommandLineSwitch('REMEDIATEFIREWALLCONFLICTS');
+    if not ShouldConfigure then
+    begin
+      FirewallStatusCode := 'pending_uac';
+      FirewallSummaryText := 'Administrative permission required (open Settings -> Network & Connectivity -> Repair Windows Firewall Rules)';
+      RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+      exit;
+    end;
+  end
+  else
+  begin
+    ShouldConfigure := WizardIsTaskSelected('firewall') or HasCommandLineSwitch('CONFIGUREFIREWALL');
+    AllowPublic := WizardIsTaskSelected('firewallpublic') or HasCommandLineSwitch('ALLOWPUBLICFIREWALL');
+    AutoRemediate := HasCommandLineSwitch('REMEDIATEFIREWALLCONFLICTS');
+    if not ShouldConfigure then
+    begin
+      FirewallStatusCode := 'not_configured';
+      FirewallSummaryText := 'Not configured during setup (can be repaired in Settings -> Network & Connectivity)';
+      RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+      exit;
+    end;
+  end;
+
+  Params := 'install --app-path "' + AppExePath + '" --udp-port 41234 --tcp-port 41235 --result-file "' + ResultFile + '"';
+  if AllowPublic then
+    Params := Params + ' --allow-public';
+  if AutoRemediate then
+    Params := Params + ' --remediate-conflicts';
+
+  if (ExistingInstalledLocation <> '') and
+     (UpperCase(NormalizeDirPath(ExistingInstalledLocation)) <> UpperCase(AppDir)) then
+  begin
+    OldExePath := AddBackslash(NormalizeDirPath(ExistingInstalledLocation)) + '{#MyAppExeName}';
+    Params := Params + ' --old-app-path "' + OldExePath + '"';
+  end;
+
+  if not InvokeFirewallHelper(HelperPath, Params, ResultFile, JsonOut, UacCancelled) then
+  begin
+    if UacCancelled then
+    begin
+      FirewallStatusCode := 'pending_uac';
+      FirewallSummaryText := 'Pending Administrator approval (UAC cancelled — repair anytime in Settings -> Network & Connectivity)';
+    end
+    else
+    begin
+      FirewallStatusCode := 'error';
+      FirewallSummaryText := 'Unable to launch firewall helper (repair anytime in Settings -> Network & Connectivity)';
+    end;
+    RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+    exit;
+  end;
+
+  StatusStr := ExtractJsonStringValue(JsonOut, 'status');
+  MsgStr := ExtractJsonStringValue(JsonOut, 'message');
+
+  if StatusStr = 'conflicts_detected' then
+  begin
+    if (not WizardSilent()) and (not AutoRemediate) then
+    begin
+      PromptText :=
+        'Windows Defender Firewall contains existing explicit inbound Block rule(s) targeting:' + #13#10 +
+        '  ' + AppExePath + #13#10 + #13#10 +
+        'Because explicit Block rules override Allow rules, LAN peer discovery (UDP 41234) and messaging (TCP 41235) will remain blocked until those conflicting BitChat rules are removed.' + #13#10 + #13#10 +
+        'Do you want BitChat to remove ONLY the conflicting inbound Block rule(s) matching this BitChat executable?' + #13#10 +
+        '(Rules for other applications will never be modified.)';
+      if MsgBox(PromptText, mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      begin
+        Params := Params + ' --remediate-conflicts';
+        if InvokeFirewallHelper(HelperPath, Params, ResultFile, JsonOut, UacCancelled) then
+        begin
+          StatusStr := ExtractJsonStringValue(JsonOut, 'status');
+          MsgStr := ExtractJsonStringValue(JsonOut, 'message');
+        end
+        else if UacCancelled then
+        begin
+          FirewallStatusCode := 'pending_uac';
+          FirewallSummaryText := 'Conflict remediation cancelled at UAC prompt (repair anytime in Settings)';
+          RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+          exit;
+        end;
+      end
+      else
+      begin
+        FirewallStatusCode := 'blocked_by_existing_rule';
+        FirewallSummaryText := 'Blocked by existing Windows Firewall Block rule (left unchanged at your request)';
+        RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+        exit;
+      end;
+    end
+    else
+    begin
+      FirewallStatusCode := 'blocked_by_existing_rule';
+      FirewallSummaryText := 'Blocked by existing Windows Firewall Block rule (remediate in Settings -> Network & Connectivity)';
+      RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+      exit;
+    end;
+  end;
+
+  if StatusStr = 'configured' then
+  begin
+    FirewallStatusCode := 'configured';
+    if AllowPublic then
+      FirewallSummaryText := 'Configured (UDP 41234 & TCP 41235, LocalSubnet — Private/Domain + Public)'
+    else
+      FirewallSummaryText := 'Configured (UDP 41234 & TCP 41235, LocalSubnet — Private/Domain)';
+    RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+    RegWriteDWordValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallRulesOwned', 1);
+    RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallAppPath', AppExePath);
+  end
+  else if StatusStr = 'managed_by_organization' then
+  begin
+    FirewallStatusCode := 'managed_by_organization';
+    FirewallSummaryText := 'Managed by Organization (local firewall rules overridden by Group Policy / MDM)';
+    RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+  end
+  else
+  begin
+    FirewallStatusCode := 'error';
+    if MsgStr <> '' then
+      FirewallSummaryText := 'Not configured (' + MsgStr + ')'
+    else
+      FirewallSummaryText := 'Not configured (repair anytime in Settings -> Network & Connectivity)';
+    RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+  end;
+end;
+
+procedure CleanupWindowsFirewallOnUninstall(const AppDir: string);
+var
+  HelperPath: string;
+  AppExePath: string;
+  ResultFile: string;
+  Params: string;
+  JsonOut: string;
+  UacCancelled: Boolean;
+  RulesOwned: Cardinal;
+begin
+  if HasCommandLineSwitch('SKIPFIREWALL') then
+    exit;
+
+  HelperPath := AddBackslash(AppDir) + '{#MyFwHelperExeName}';
+  AppExePath := AddBackslash(AppDir) + '{#MyAppExeName}';
+  if not FileExists(HelperPath) then
+    exit;
+
+  RulesOwned := 0;
+  if not RegQueryDWordValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallRulesOwned', RulesOwned) then
+    RulesOwned := 0;
+  if (RulesOwned = 0) and (not HasCommandLineSwitch('CLEANUPFIREWALL')) then
+    exit;
+
+  { Never hang silent non-admin uninstallers with an unexpected UAC dialog }
+  if UninstallSilent() and (not IsAdminInstallMode) then
+    exit;
+
+  ResultFile := ExpandConstant('{tmp}\bitchat_fw_uninstall_result.json');
+  Params := 'uninstall --app-path "' + AppExePath + '" --udp-port 41234 --tcp-port 41235 --result-file "' + ResultFile + '"';
+  InvokeFirewallHelper(HelperPath, Params, ResultFile, JsonOut, UacCancelled);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   AppDir: string;
@@ -931,6 +1227,9 @@ begin
 
     { Synchronize Windows startup registration }
     SyncStartupShortcutOnPostInstall();
+
+    { Configure BitChat LAN Windows Defender Firewall rules BEFORE first app launch }
+    ConfigureWindowsFirewallOnInstall(AppDir);
   end;
 end;
 
@@ -1002,7 +1301,12 @@ var
   AppDir: string;
   StartupLnk: string;
 begin
-  if CurUninstallStep = usPostUninstall then
+  if CurUninstallStep = usUninstall then
+  begin
+    { Remove ONLY BitChat-owned firewall rules for this installed path before helper binary is deleted }
+    CleanupWindowsFirewallOnUninstall(NormalizeDirPath(ExpandConstant('{app}')));
+  end
+  else if CurUninstallStep = usPostUninstall then
   begin
     AppDir := NormalizeDirPath(ExpandConstant('{app}'));
 

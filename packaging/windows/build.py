@@ -367,6 +367,66 @@ def verify_authenticode_signature(
     return report
 
 
+def verify_manifest_elevation(binary_path: Path, *, expect_require_admin: bool) -> None:
+    """Verify embedded UAC executionLevel in a Windows PE executable.
+
+    Ensures ``bitchat.exe`` remains unelevated (never ``requireAdministrator``)
+    while the narrow ``bitchat-fw-helper.exe`` binary embeds
+    ``requireAdministrator``.
+    """
+    if not binary_path.is_file():
+        raise FileNotFoundError(f"Binary not found for manifest check: {binary_path}")
+    raw = binary_path.read_bytes()
+    has_require_admin = b"requireAdministrator" in raw
+    if expect_require_admin and not has_require_admin:
+        raise RuntimeError(
+            f"{binary_path.name} is missing its embedded requireAdministrator "
+            "UAC manifest."
+        )
+    if not expect_require_admin and has_require_admin:
+        raise RuntimeError(
+            f"{binary_path.name} unexpectedly contains requireAdministrator; "
+            "the main BitChat application must remain unelevated."
+        )
+    level = "requireAdministrator" if has_require_admin else "asInvoker/unelevated"
+    print(f"[+] Verified PE manifest elevation for {binary_path.name}: {level}")
+
+
+def build_firewall_helper(target_dir: Path | None = None) -> Path:
+    """Compile and stage the narrowly scoped Windows firewall helper binary."""
+    dest_dir = target_dir or (DIST_DIR / "bitchat")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+
+    cargo_exe = shutil.which("cargo")
+    if not cargo_exe:
+        raise FileNotFoundError(
+            "cargo not found on PATH. Install the Rust toolchain to build "
+            "bitchat-fw-helper.exe."
+        )
+
+    print("[*] Compiling native Windows firewall helper (bitchat-fw-helper.exe)...")
+    res = subprocess.run(
+        [cargo_exe, "build", "--release", "-p", "bitchat-fw-helper"],
+        cwd=str(REPO_ROOT),
+        check=False,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(
+            f"Cargo build for bitchat-fw-helper failed with exit code {res.returncode}"
+        )
+
+    built_helper = REPO_ROOT / "target" / "release" / "bitchat-fw-helper.exe"
+    if not built_helper.is_file():
+        raise FileNotFoundError(f"Built firewall helper not found at {built_helper}")
+
+    verify_manifest_elevation(built_helper, expect_require_admin=True)
+
+    staged_helper = dest_dir / "bitchat-fw-helper.exe"
+    shutil.copy2(built_helper, staged_helper)
+    print(f"[+] Staged Windows firewall helper: {staged_helper}")
+    return staged_helper
+
+
 def build_pyinstaller(spec_file: Path) -> Path:
     """Run PyInstaller with the given spec file."""
     print(f"[*] Running PyInstaller using spec: {spec_file}")
@@ -674,6 +734,11 @@ def main() -> int:
         "--skip-pyinstaller", action="store_true", help="Skip PyInstaller build"
     )
     parser.add_argument(
+        "--skip-fw-helper",
+        action="store_true",
+        help="Skip Cargo build of bitchat-fw-helper.exe",
+    )
+    parser.add_argument(
         "--skip-installer", action="store_true", help="Skip Inno Setup build"
     )
     parser.add_argument(
@@ -721,16 +786,30 @@ def main() -> int:
         spec_file = PACKAGING_DIR / "bitchat.spec"
         exe_path = build_pyinstaller(spec_file)
         verify_executable(exe_path, version)
+        verify_manifest_elevation(exe_path, expect_require_admin=False)
     else:
         if exe_path.is_file():
             verify_executable(exe_path, version)
+            verify_manifest_elevation(exe_path, expect_require_admin=False)
         else:
             print(f"[!] Warning: {exe_path} not found.")
 
-    # 1b. Sign application executable before bundling into installer
+    # 1a. Native Windows firewall configuration helper (narrow elevated binary)
+    helper_path = DIST_DIR / "bitchat" / "bitchat-fw-helper.exe"
+    if not args.skip_fw_helper:
+        helper_path = build_firewall_helper(exe_path.parent)
+    elif helper_path.is_file():
+        verify_manifest_elevation(helper_path, expect_require_admin=True)
+    else:
+        print(f"[!] Warning: {helper_path} not found.")
+
+    # 1b. Sign application executable and firewall helper before bundling
     if exe_path.is_file() and creds_available and not args.skip_installer:
         sign_binary(exe_path)
         verify_authenticode_signature(exe_path, require_valid=True)
+        if helper_path.is_file():
+            sign_binary(helper_path)
+            verify_authenticode_signature(helper_path, require_valid=True)
 
     # 2. Inno Setup
     installer_path = DIST_DIR / f"BitChat-{version}-windows-x64.exe"
@@ -782,6 +861,10 @@ def main() -> int:
             "installer_size_bytes": installer_path.stat().st_size,
             "installer_sha256": sha256_hash,
             "release_date": release_date,
+            "firewall_helper_bundled": helper_path.is_file(),
+            "firewall_helper_sha256": (
+                calculate_sha256(helper_path) if helper_path.is_file() else ""
+            ),
             "signature": asdict(sig_report),
         }
         metadata_file.write_text(
