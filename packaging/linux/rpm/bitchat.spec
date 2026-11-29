@@ -22,7 +22,6 @@ Requires:       dbus
 Requires:       hicolor-icon-theme
 Requires:       python3 >= 3.12
 Requires:       python3-bleak
-Requires:       python3-cryptography
 Requires:       python3-dbus-fast
 Requires:       python3-textual
 

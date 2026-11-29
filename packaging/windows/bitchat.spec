@@ -27,7 +27,6 @@ if tcss_file.exists():
 hiddenimports = ["bitchat._bitchat_core"]
 hiddenimports += collect_submodules("bitchat")
 hiddenimports += collect_submodules("bleak")
-hiddenimports += collect_submodules("cryptography")
 hiddenimports += collect_submodules("textual")
 
 a = Analysis(

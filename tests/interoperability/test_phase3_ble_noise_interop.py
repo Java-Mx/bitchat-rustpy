@@ -14,6 +14,7 @@ from tests.ble.mocks import (
     MockBleakClient,
     MockBleakService,
 )
+from tests.support.py_reference.crypto import PyNoiseHandshakeState
 
 from bitchat._native import HAS_NATIVE_CORE, _core
 from bitchat.app.session_coordinator import SessionCoordinator, _decode_chat_payload
@@ -24,7 +25,6 @@ from bitchat.crypto.identity import LocalIdentity
 from bitchat.crypto.noise import (
     NoiseHandshakeState,
     NoiseRole,
-    PyNoiseHandshakeState,
 )
 from bitchat.exceptions import BLEGATTError, ReplayError
 from bitchat.protocol.constants import (

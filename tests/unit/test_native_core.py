@@ -5,8 +5,22 @@ from __future__ import annotations
 import os
 
 import pytest
+from tests.support.py_reference.framing import PyStreamFramer, py_encode_frame
+from tests.support.py_reference.mesh import PyPacketDeduplicator, py_compute_packet_id
+from tests.support.py_reference.protocol import (
+    PyFragmentReassembler,
+    py_decode_packet,
+    py_encode_packet,
+    py_fragment_encoded_packet,
+    py_get_optimal_block_size,
+    py_parse_fragment_payload,
+    py_peer_id_from_hex,
+    py_peer_id_to_hex,
+    py_split_chunks,
+    py_unpad_packet_data,
+)
 
-from bitchat._native import HAS_NATIVE_CORE, _core
+from bitchat._native import HAS_NATIVE_CORE, _core, require_native_core
 from bitchat.exceptions import (
     FragmentLimitExceededError,
     FramingError,
@@ -17,15 +31,11 @@ from bitchat.exceptions import (
 )
 from bitchat.mesh.dedup import (
     PacketDeduplicator,
-    PyPacketDeduplicator,
     compute_packet_id,
-    py_compute_packet_id,
 )
 from bitchat.network.framing import (
-    PyStreamFramer,
     StreamFramer,
     encode_frame,
-    py_encode_frame,
 )
 from bitchat.protocol.constants import (
     FLAG_HAS_RECIPIENT,
@@ -35,33 +45,24 @@ from bitchat.protocol.constants import (
 )
 from bitchat.protocol.decoder import (
     decode_packet,
-    py_decode_packet,
-    py_unpad_packet_data,
     unpad_packet_data,
 )
 from bitchat.protocol.encoder import (
     encode_packet,
     get_optimal_block_size,
     pad_packet_data,
-    py_encode_packet,
-    py_get_optimal_block_size,
 )
 from bitchat.protocol.fragmentation import (
     fragment_encoded_packet,
     parse_fragment_payload,
-    py_fragment_encoded_packet,
-    py_parse_fragment_payload,
-    py_split_chunks,
     split_chunks,
 )
 from bitchat.protocol.packet import (
     BitchatPacket,
     peer_id_from_hex,
     peer_id_to_hex,
-    py_peer_id_from_hex,
-    py_peer_id_to_hex,
 )
-from bitchat.protocol.reassembly import FragmentReassembler, PyFragmentReassembler
+from bitchat.protocol.reassembly import FragmentReassembler
 
 
 def test_native_core_is_loaded_and_version_matches() -> None:
@@ -374,6 +375,8 @@ def test_differential_packet_deduplicator() -> None:
 
 def test_differential_ed25519_and_x25519_primitives() -> None:
     """Rust and Python Ed25519 and X25519 primitives produce identical outputs."""
+    from tests.support.py_reference import crypto as _py_crypto
+
     from bitchat.crypto import ed25519 as _ed
     from bitchat.crypto import x25519 as _x
     from bitchat.exceptions import InvalidKeyError, SignatureVerificationError
@@ -381,51 +384,53 @@ def test_differential_ed25519_and_x25519_primitives() -> None:
     # Ed25519 deterministic key derivation, signing, and cross-verification
     ed_seed = os.urandom(32)
     rust_ed_pub = _ed.public_key_from_private(ed_seed)
-    py_ed_pub = _ed.py_public_key_from_private(ed_seed)
+    py_ed_pub = _py_crypto.py_ed25519_public_key_from_private(ed_seed)
     assert rust_ed_pub == py_ed_pub
-    assert _ed.load_public_key(rust_ed_pub) == _ed.py_load_public_key(py_ed_pub)
+    assert _ed.load_public_key(rust_ed_pub) == _py_crypto.py_load_public_key(py_ed_pub)
 
     msg = b"BitChat Phase 2 deterministic Ed25519 differential test vector"
     rust_sig = _ed.sign(ed_seed, msg)
-    py_sig = _ed.py_sign(ed_seed, msg)
+    py_sig = _py_crypto.py_sign(ed_seed, msg)
     assert rust_sig == py_sig
 
     _ed.verify(rust_ed_pub, py_sig, msg)
-    _ed.py_verify(py_ed_pub, rust_sig, msg)
+    _py_crypto.py_verify(py_ed_pub, rust_sig, msg)
 
     with pytest.raises(SignatureVerificationError):
         _ed.verify(rust_ed_pub, rust_sig, msg + b"x")
     with pytest.raises(SignatureVerificationError):
-        _ed.py_verify(py_ed_pub, py_sig, msg + b"x")
+        _py_crypto.py_verify(py_ed_pub, py_sig, msg + b"x")
 
     # X25519 deterministic key derivation, low-order rejection, and DH parity
     alice_seed = os.urandom(32)
     bob_seed = os.urandom(32)
-    assert _x.public_key_from_private(alice_seed) == _x.py_public_key_from_private(
+    assert _x.public_key_from_private(
         alice_seed
-    )
-    assert _x.public_key_from_private(bob_seed) == _x.py_public_key_from_private(
+    ) == _py_crypto.py_x25519_public_key_from_private(alice_seed)
+    assert _x.public_key_from_private(
         bob_seed
-    )
+    ) == _py_crypto.py_x25519_public_key_from_private(bob_seed)
 
     alice_pub = _x.public_key_from_private(alice_seed)
     bob_pub = _x.public_key_from_private(bob_seed)
-    assert _x.diffie_hellman(alice_seed, bob_pub) == _x.py_diffie_hellman(
+    assert _x.diffie_hellman(alice_seed, bob_pub) == _py_crypto.py_diffie_hellman(
         alice_seed, bob_pub
     )
-    assert _x.diffie_hellman(bob_seed, alice_pub) == _x.py_diffie_hellman(
+    assert _x.diffie_hellman(bob_seed, alice_pub) == _py_crypto.py_diffie_hellman(
         bob_seed, alice_pub
     )
 
-    for bad_point in _x._LOW_ORDER_POINTS:
+    for bad_point in _py_crypto._LOW_ORDER_POINTS:
         with pytest.raises(InvalidKeyError):
             _x.validate_public_key(bad_point)
         with pytest.raises(InvalidKeyError):
-            _x.py_validate_public_key(bad_point)
+            _py_crypto.py_validate_public_key(bad_point)
 
 
 def test_differential_aes_gcm_hkdf_pbkdf2_and_identity() -> None:
     """Rust and Python AES-256-GCM, HKDF, PBKDF2, and identity derivation match."""
+    from tests.support.py_reference import crypto as _py_crypto
+
     from bitchat.crypto import aes_gcm as _aes
     from bitchat.crypto import hkdf as _hkdf
     from bitchat.crypto import identity as _id
@@ -434,33 +439,31 @@ def test_differential_aes_gcm_hkdf_pbkdf2_and_identity() -> None:
     key = os.urandom(32)
     pt = b"cross-engine AES-256-GCM payload"
     ct_rust = _aes.encrypt(key, pt)
-    ct_py = _aes.py_encrypt(key, pt)
-    assert _aes.py_decrypt(key, ct_rust) == pt
+    ct_py = _py_crypto.py_encrypt(key, pt)
+    assert _py_crypto.py_decrypt(key, ct_rust) == pt
     assert _aes.decrypt(key, ct_py) == pt
 
     ck = os.urandom(32)
     ikm = os.urandom(32)
-    assert _hkdf.noise_hkdf(ck, ikm, 2) == _hkdf.py_noise_hkdf(ck, ikm, 2)
-    assert _hkdf.noise_hkdf(ck, ikm, 3) == _hkdf.py_noise_hkdf(ck, ikm, 3)
-    assert _hkdf.legacy_hkdf(ikm) == _hkdf.py_legacy_hkdf(ikm)
+    assert _hkdf.noise_hkdf(ck, ikm, 2) == _py_crypto.py_noise_hkdf(ck, ikm, 2)
+    assert _hkdf.noise_hkdf(ck, ikm, 3) == _py_crypto.py_noise_hkdf(ck, ikm, 3)
+    assert _hkdf.legacy_hkdf(ikm) == _py_crypto.py_legacy_hkdf(ikm)
 
     assert _pbkdf2.derive_channel_key(
         "correct-horse-battery-staple", "#general"
-    ) == _pbkdf2.py_derive_channel_key("correct-horse-battery-staple", "#general")
+    ) == _py_crypto.py_derive_channel_key("correct-horse-battery-staple", "#general")
 
     ident = _id.LocalIdentity.generate()
     assert _id.calculate_fingerprint(
         ident.x25519_public
-    ) == _id.py_calculate_fingerprint(ident.x25519_public)
+    ) == _py_crypto.py_calculate_fingerprint(ident.x25519_public)
 
 
 def test_differential_noise_xx_handshake_byte_for_byte() -> None:
     """Verify Rust and Python Noise XX 3-message handshake match byte-for-byte."""
-    from bitchat.crypto.noise import (
-        NoiseHandshakeState,
-        NoiseRole,
-        PyNoiseHandshakeState,
-    )
+    from tests.support.py_reference.crypto import PyNoiseHandshakeState
+
+    from bitchat.crypto.noise import NoiseHandshakeState, NoiseRole
 
     alice_static = bytes([0x11] * 32)
     bob_static = bytes([0x22] * 32)
@@ -563,11 +566,10 @@ def test_differential_noise_xx_handshake_byte_for_byte() -> None:
 
 def test_differential_mesh_router_and_store_forward() -> None:
     """Verify Rust NativeMeshRouter and NativeStoreAndForwardQueue match Python."""
-    from bitchat.mesh.router import MeshRouter, PyMeshRouter
-    from bitchat.mesh.store_forward import (
-        PyStoreAndForwardQueue,
-        StoreAndForwardQueue,
-    )
+    from tests.support.py_reference.mesh import PyMeshRouter, PyStoreAndForwardQueue
+
+    from bitchat.mesh.router import MeshRouter
+    from bitchat.mesh.store_forward import StoreAndForwardQueue
 
     my_id = b"\xaa" * 8
     r_router = MeshRouter(local_peer_id=my_id, max_relay_ttl=7, rate_limit_per_peer=5)
@@ -695,7 +697,9 @@ def test_native_lan_ble_and_state_machine_primitives() -> None:
 
 def test_differential_phase22_peer_state_rate_limiter_and_ble_mtu() -> None:
     """Verify Phase 2.2 peer ID classification, NativePeerStateEngine, NativeIpRateLimiter, and BLE MTU."""
-    from bitchat.crypto.sessions import classify_peer_id, py_classify_peer_id
+    from tests.support.py_reference.crypto import py_classify_peer_id
+
+    from bitchat.crypto.sessions import classify_peer_id
     from bitchat.network.discovery import LANDiscovery
 
     assert _core is not None
@@ -724,3 +728,32 @@ def test_differential_phase22_peer_state_rate_limiter_and_ble_mtu() -> None:
     assert ps.enqueue_pending_message("deadbeef00000000", "m3") is False
     assert ps.drain_pending_messages("deadbeef00000000") == ["m1", "m2"]
     assert ps.pending_message_count("deadbeef00000000") == 0
+
+
+def test_require_native_core_fails_closed_when_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Missing native extension raises an actionable RuntimeError (zero silent fallback)."""
+    import bitchat._native as native_mod
+
+    monkeypatch.setattr(native_mod, "HAS_NATIVE_CORE", False)
+    monkeypatch.setattr(native_mod, "_core", None)
+    with pytest.raises(RuntimeError, match="_bitchat_core"):
+        require_native_core("NativeNoiseSession")
+
+
+def test_production_source_contains_no_competing_cryptography_imports() -> None:
+    """Production src/bitchat must use Rust crypto exclusively (no Python cryptography)."""
+    from pathlib import Path
+
+    src_root = Path(__file__).resolve().parent.parent.parent / "src" / "bitchat"
+    offenders: list[str] = []
+    for py_file in sorted(src_root.rglob("*.py")):
+        text = py_file.read_text(encoding="utf-8")
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            stripped = line.strip()
+            if stripped.startswith(("import cryptography", "from cryptography")):
+                offenders.append(
+                    f"{py_file.relative_to(src_root)}:{lineno}: {stripped}"
+                )
+    assert offenders == [], f"Unexpected runtime cryptography imports: {offenders}"

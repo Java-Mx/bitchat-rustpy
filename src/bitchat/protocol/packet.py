@@ -3,7 +3,7 @@
 import time
 from dataclasses import dataclass
 
-from bitchat._native import HAS_NATIVE_CORE, _core, raise_mapped_error
+from bitchat._native import raise_mapped_error, require_native_core
 from bitchat.exceptions import InvalidPacketError
 from bitchat.protocol.constants import (
     CURRENT_PROTOCOL_VERSION,
@@ -17,49 +17,17 @@ from bitchat.protocol.constants import (
 )
 
 
-def py_peer_id_to_hex(peer_id: bytes) -> str:
-    """Pure-Python reference implementation of peer_id_to_hex."""
-    if not isinstance(peer_id, (bytes, bytearray)):
-        raise InvalidPacketError(
-            f"Peer ID must be a bytes-like object, got {type(peer_id)}"
-        )
-    if len(peer_id) != SENDER_ID_SIZE:
-        raise InvalidPacketError(
-            f"Peer ID must be exactly {SENDER_ID_SIZE} bytes, got {len(peer_id)}"
-        )
-    return bytes(peer_id).hex()
-
-
-def py_peer_id_from_hex(hex_str: str) -> bytes:
-    """Pure-Python reference implementation of peer_id_from_hex."""
-    if not isinstance(hex_str, str):
-        raise InvalidPacketError(
-            f"Hexadecimal peer ID must be a str, got {type(hex_str)}"
-        )
-    try:
-        raw = bytes.fromhex(hex_str)
-    except ValueError as e:
-        raise InvalidPacketError(f"Invalid hexadecimal peer ID '{hex_str}': {e}") from e
-    if len(raw) != SENDER_ID_SIZE:
-        raise InvalidPacketError(
-            f"Hexadecimal peer ID must represent {SENDER_ID_SIZE} bytes "
-            f"(16 hex chars), got {len(raw)}"
-        )
-    return raw
-
-
 def peer_id_to_hex(peer_id: bytes) -> str:
     """Convert an 8-byte binary peer ID to a 16-character hexadecimal string."""
     if not isinstance(peer_id, (bytes, bytearray)):
         raise InvalidPacketError(
             f"Peer ID must be a bytes-like object, got {type(peer_id)}"
         )
-    if HAS_NATIVE_CORE:
-        try:
-            return _core.peer_id_to_hex(bytes(peer_id))
-        except ValueError as exc:
-            raise_mapped_error(exc)
-    return py_peer_id_to_hex(peer_id)
+    core = require_native_core("peer_id_to_hex")
+    try:
+        return str(core.peer_id_to_hex(bytes(peer_id)))
+    except ValueError as exc:
+        raise_mapped_error(exc)
 
 
 def peer_id_from_hex(hex_str: str) -> bytes:
@@ -68,12 +36,12 @@ def peer_id_from_hex(hex_str: str) -> bytes:
         raise InvalidPacketError(
             f"Hexadecimal peer ID must be a str, got {type(hex_str)}"
         )
-    if HAS_NATIVE_CORE and " " not in hex_str.strip():
-        try:
-            return _core.peer_id_from_hex(hex_str)
-        except ValueError as exc:
-            raise_mapped_error(exc)
-    return py_peer_id_from_hex(hex_str)
+    normalized = "".join(hex_str.split()) if " " in hex_str.strip() else hex_str
+    core = require_native_core("peer_id_from_hex")
+    try:
+        return bytes(core.peer_id_from_hex(normalized))
+    except ValueError as exc:
+        raise_mapped_error(exc)
 
 
 @dataclass(frozen=True)

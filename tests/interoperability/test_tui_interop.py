@@ -20,6 +20,7 @@ from tests.ble.mocks import (
     MockBleakScanner,
     MockBLEServerBackend,
 )
+from tests.support.py_reference.crypto import PyNoiseHandshakeState, PyNoiseSession
 
 from bitchat._native import HAS_NATIVE_CORE, _core
 from bitchat.app.session_coordinator import (
@@ -38,10 +39,9 @@ from bitchat.crypto.noise import (
     NoiseHandshakeState,
     NoiseRole,
     NoiseSessionState,
-    PyNoiseHandshakeState,
     parse_noise_identity_announce,
 )
-from bitchat.crypto.sessions import NoiseSession, PyNoiseSession, classify_peer_id
+from bitchat.crypto.sessions import NoiseSession, classify_peer_id
 from bitchat.crypto.x25519 import generate_private_key, public_key_from_private
 from bitchat.exceptions import (
     AuthenticationError,

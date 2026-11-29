@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import NoReturn
+from typing import Any, NoReturn
 
 from bitchat.exceptions import (
     AuthenticationError,
@@ -82,6 +82,27 @@ _ERROR_MAP: dict[str, type[Exception]] = {
 }
 
 
+def require_native_core(symbol: str | None = None) -> Any:
+    """Return the compiled Rust ``_bitchat_core`` module or fail closed.
+
+    Raises a clear ``RuntimeError`` when the native extension is missing or
+    out of date so security- and protocol-critical subsystems never silently
+    downgrade to an unverified fallback.
+    """
+    if not HAS_NATIVE_CORE or _core is None:
+        raise RuntimeError(
+            "BitChat's compiled Rust native extension (`bitchat._bitchat_core`) "
+            "is unavailable. Install a prebuilt BitChat wheel or build it from "
+            "source with `uv run maturin develop --release`."
+        )
+    if symbol is not None and not hasattr(_core, symbol):
+        raise RuntimeError(
+            f"BitChat native core (`bitchat._bitchat_core`) is missing required "
+            f"symbol `{symbol}`. Rebuild with `uv run maturin develop --release`."
+        )
+    return _core
+
+
 def raise_mapped_error(exc: ValueError) -> NoReturn:
     """Translate a tagged Rust ValueError into a BitChat exception."""
     msg = str(exc)
@@ -101,4 +122,5 @@ __all__ = [
     "HAS_NATIVE_CORE",
     "_core",
     "raise_mapped_error",
+    "require_native_core",
 ]

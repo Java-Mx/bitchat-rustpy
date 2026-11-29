@@ -15,7 +15,6 @@ depends=(
   'hicolor-icon-theme'
   'python>=3.12'
   'python-bleak'
-  'python-cryptography'
   'python-dbus-fast'
   'python-textual'
 )

@@ -21,10 +21,9 @@ Private key material is NEVER exposed through:
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 
-from bitchat._native import HAS_NATIVE_CORE, _core, raise_mapped_error
+from bitchat._native import raise_mapped_error, require_native_core
 from bitchat.crypto import ed25519 as _ed25519
 from bitchat.crypto import x25519 as _x25519
 
@@ -115,36 +114,21 @@ class LocalIdentity:
         cls, x25519_priv: bytes, ed25519_priv: bytes
     ) -> LocalIdentity:
         """Internal factory from raw private key bytes."""
-        if HAS_NATIVE_CORE and hasattr(_core, "derive_identity_from_private"):
-            try:
-                x_pub, ed_pub, peer_id, fp = _core.derive_identity_from_private(
-                    bytes(x25519_priv), bytes(ed25519_priv)
-                )
-                return cls(
-                    x25519_private=bytes(x25519_priv),
-                    ed25519_private=bytes(ed25519_priv),
-                    x25519_public=bytes(x_pub),
-                    ed25519_public=bytes(ed_pub),
-                    peer_id=bytes(peer_id),
-                    fingerprint=fp,
-                )
-            except ValueError as exc:
-                raise_mapped_error(exc)
-
-        x25519_pub = _x25519.public_key_from_private(x25519_priv)
-        ed25519_pub = _ed25519.public_key_from_private(ed25519_priv)
-        fp_digest = hashlib.sha256(x25519_pub).digest()
-        fingerprint = fp_digest.hex()
-        peer_id = fp_digest[:8]
-
-        return cls(
-            x25519_private=x25519_priv,
-            ed25519_private=ed25519_priv,
-            x25519_public=x25519_pub,
-            ed25519_public=ed25519_pub,
-            peer_id=peer_id,
-            fingerprint=fingerprint,
-        )
+        core = require_native_core("derive_identity_from_private")
+        try:
+            x_pub, ed_pub, peer_id, fp = core.derive_identity_from_private(
+                bytes(x25519_priv), bytes(ed25519_priv)
+            )
+            return cls(
+                x25519_private=bytes(x25519_priv),
+                ed25519_private=bytes(ed25519_priv),
+                x25519_public=bytes(x_pub),
+                ed25519_public=bytes(ed_pub),
+                peer_id=bytes(peer_id),
+                fingerprint=fp,
+            )
+        except ValueError as exc:
+            raise_mapped_error(exc)
 
 
 # ---------------------------------------------------------------------------
@@ -152,16 +136,10 @@ class LocalIdentity:
 # ---------------------------------------------------------------------------
 
 
-def py_calculate_fingerprint(x25519_public_key: bytes) -> str:
-    """Pure-Python peer fingerprint calculation."""
-    return hashlib.sha256(bytes(x25519_public_key)).hexdigest()
-
-
 def calculate_fingerprint(x25519_public_key: bytes) -> str:
     """Calculate a BitChat peer fingerprint from an X25519 public key."""
-    if HAS_NATIVE_CORE and hasattr(_core, "calculate_fingerprint_raw"):
-        return _core.calculate_fingerprint_raw(bytes(x25519_public_key))
-    return py_calculate_fingerprint(x25519_public_key)
+    core = require_native_core("calculate_fingerprint_raw")
+    return str(core.calculate_fingerprint_raw(bytes(x25519_public_key)))
 
 
 def generate_instance_id() -> str:
