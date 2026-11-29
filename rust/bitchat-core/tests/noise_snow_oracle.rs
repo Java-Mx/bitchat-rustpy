@@ -14,11 +14,66 @@ use _bitchat_core::noise::{
     HandshakeRole, NativeNoiseCipherState, NativeNoiseHandshakeState, NOISE_MAX_TRANSPORT_NONCE,
     NOISE_PROTOCOL_NAME,
 };
-use rand_core::{CryptoRng, RngCore};
-use snow::params::NoiseParams;
-use snow::resolvers::{CryptoResolver, DefaultResolver};
+use snow::params::{DHChoice, NoiseParams};
+use snow::resolvers::{CryptoResolver, RingResolver};
 use snow::types::{Cipher, Dh, Hash, Random};
 use snow::Builder;
+use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret as X25519StaticSecret};
+
+/// Patched X25519 DH provider for `snow` backed by `x25519-dalek 3.0` (`curve25519-dalek 5.1.0`),
+/// avoiding `snow`'s legacy `curve25519-dalek 4.1.3` default feature (RUSTSEC-2026-0620).
+#[derive(Default)]
+struct Dalek5Dh25519 {
+    privkey: [u8; 32],
+    pubkey: [u8; 32],
+}
+
+impl Dh for Dalek5Dh25519 {
+    fn name(&self) -> &'static str {
+        "25519"
+    }
+
+    fn pub_len(&self) -> usize {
+        32
+    }
+
+    fn priv_len(&self) -> usize {
+        32
+    }
+
+    fn set(&mut self, privkey: &[u8]) {
+        self.privkey.copy_from_slice(&privkey[..32]);
+        let secret = X25519StaticSecret::from(self.privkey);
+        self.pubkey = X25519PublicKey::from(&secret).to_bytes();
+    }
+
+    fn generate(&mut self, rng: &mut dyn Random) -> Result<(), snow::Error> {
+        let mut bytes = [0u8; 32];
+        rng.try_fill_bytes(&mut bytes)?;
+        self.set(&bytes);
+        Ok(())
+    }
+
+    fn pubkey(&self) -> &[u8] {
+        &self.pubkey
+    }
+
+    fn privkey(&self) -> &[u8] {
+        &self.privkey
+    }
+
+    fn dh(&self, pubkey: &[u8], out: &mut [u8]) -> Result<(), snow::Error> {
+        if pubkey.len() < 32 || out.len() < 32 {
+            return Err(snow::Error::Dh);
+        }
+        let mut peer_arr = [0u8; 32];
+        peer_arr.copy_from_slice(&pubkey[..32]);
+        let secret = X25519StaticSecret::from(self.privkey);
+        let shared = secret.diffie_hellman(&X25519PublicKey::from(peer_arr));
+        out[..32].copy_from_slice(shared.as_bytes());
+        Ok(())
+    }
+}
 
 /// Deterministic RNG for `snow` so we can verify exact byte-for-byte M1/M2/M3
 /// handshake equivalence using fixed test-only ephemeral keys.
@@ -26,20 +81,8 @@ struct FixedRandom {
     bytes: Arc<Mutex<Vec<u8>>>,
 }
 
-impl RngCore for FixedRandom {
-    fn next_u32(&mut self) -> u32 {
-        let mut buf = [0u8; 4];
-        self.fill_bytes(&mut buf);
-        u32::from_le_bytes(buf)
-    }
-
-    fn next_u64(&mut self) -> u64 {
-        let mut buf = [0u8; 8];
-        self.fill_bytes(&mut buf);
-        u64::from_le_bytes(buf)
-    }
-
-    fn fill_bytes(&mut self, out: &mut [u8]) {
+impl Random for FixedRandom {
+    fn try_fill_bytes(&mut self, out: &mut [u8]) -> Result<(), snow::Error> {
         let mut guard = self.bytes.lock().expect("fixed random lock");
         assert!(
             guard.len() >= out.len(),
@@ -50,26 +93,19 @@ impl RngCore for FixedRandom {
         let rest = guard.split_off(out.len());
         out.copy_from_slice(&guard);
         *guard = rest;
-    }
-
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand_core::Error> {
-        self.fill_bytes(dest);
         Ok(())
     }
 }
 
-impl CryptoRng for FixedRandom {}
-impl Random for FixedRandom {}
-
 struct FixedRandomResolver {
-    inner: DefaultResolver,
+    inner: RingResolver,
     bytes: Arc<Mutex<Vec<u8>>>,
 }
 
 impl FixedRandomResolver {
     fn new(seed_bytes: Vec<u8>) -> Self {
         Self {
-            inner: DefaultResolver,
+            inner: RingResolver,
             bytes: Arc::new(Mutex::new(seed_bytes)),
         }
     }
@@ -82,8 +118,11 @@ impl CryptoResolver for FixedRandomResolver {
         }))
     }
 
-    fn resolve_dh(&self, choice: &snow::params::DHChoice) -> Option<Box<dyn Dh>> {
-        self.inner.resolve_dh(choice)
+    fn resolve_dh(&self, choice: &DHChoice) -> Option<Box<dyn Dh>> {
+        match choice {
+            DHChoice::Curve25519 => Some(Box::new(Dalek5Dh25519::default())),
+            _ => self.inner.resolve_dh(choice),
+        }
     }
 
     fn resolve_hash(&self, choice: &snow::params::HashChoice) -> Option<Box<dyn Hash>> {
@@ -152,7 +191,9 @@ fn test_bitchat_initiator_vs_snow_responder_full_handshake_and_transport() {
         Box::new(FixedRandomResolver::new(BOB_EPH_PRIV.to_vec())),
     )
     .local_private_key(&BOB_STATIC_PRIV)
+    .unwrap()
     .prologue(b"")
+    .unwrap()
     .build_responder()
     .unwrap();
 
@@ -238,7 +279,9 @@ fn test_snow_initiator_vs_bitchat_responder_full_handshake_and_transport() {
         Box::new(FixedRandomResolver::new(ALICE_EPH_PRIV.to_vec())),
     )
     .local_private_key(&ALICE_STATIC_PRIV)
+    .unwrap()
     .prologue(b"")
+    .unwrap()
     .build_initiator()
     .unwrap();
 
@@ -334,7 +377,9 @@ fn test_byte_for_byte_m1_m2_m3_equivalence_between_bitchat_and_snow() {
         Box::new(FixedRandomResolver::new(ALICE_EPH_PRIV.to_vec())),
     )
     .local_private_key(&ALICE_STATIC_PRIV)
+    .unwrap()
     .prologue(b"")
+    .unwrap()
     .build_initiator()
     .unwrap();
     let mut sn_r = Builder::with_resolver(
@@ -342,7 +387,9 @@ fn test_byte_for_byte_m1_m2_m3_equivalence_between_bitchat_and_snow() {
         Box::new(FixedRandomResolver::new(BOB_EPH_PRIV.to_vec())),
     )
     .local_private_key(&BOB_STATIC_PRIV)
+    .unwrap()
     .prologue(b"")
+    .unwrap()
     .build_responder()
     .unwrap();
 
@@ -397,7 +444,9 @@ fn test_snow_oracle_rejects_tamper_reorder_invalid_and_replay() {
         Box::new(FixedRandomResolver::new(BOB_EPH_PRIV.to_vec())),
     )
     .local_private_key(&BOB_STATIC_PRIV)
+    .unwrap()
     .prologue(b"")
+    .unwrap()
     .build_responder()
     .unwrap();
 
@@ -452,7 +501,9 @@ fn test_snow_oracle_rejects_tamper_reorder_invalid_and_replay() {
             Box::new(FixedRandomResolver::new(BOB_EPH_PRIV.to_vec())),
         )
         .local_private_key(&BOB_STATIC_PRIV)
+        .unwrap()
         .prologue(b"")
+        .unwrap()
         .build_responder()
         .unwrap();
         snow_resp_check.read_message(&m1, &mut buf).unwrap();
