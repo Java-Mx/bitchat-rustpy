@@ -1,0 +1,90 @@
+{
+  "schema_version": "1.0",
+  "immutable": true,
+  "description": "Independently generated BitChat v0.4.0 golden protocol, crypto, BLE, Noise XX, legacy bitchat-tui (commit 107a13c570cfb2f1c5cdb9a49c8945e57d794023), and historical v0.3.5 wire compatibility vectors. NEVER regenerate from code under test.",
+  "constants": {
+    "protocol_version": 1,
+    "bitchat_service_uuid": "f47b5e2d-4a9e-4c5a-9b3f-8e1d2c3a4b5c",
+    "bitchat_characteristic_uuid": "a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d",
+    "message_types": {
+      "Announce": 1,
+      "Message": 4,
+      "FragmentStart": 5,
+      "FragmentContinue": 6,
+      "FragmentEnd": 7,
+      "DeliveryAck": 10,
+      "NoiseHandshakeInit": 16,
+      "NoiseHandshakeResp": 17,
+      "NoiseEncrypted": 18,
+      "NoiseIdentityAnnounce": 19,
+      "HandshakeRequest": 37
+    }
+  },
+  "packet": {
+    "version": 1,
+    "message_type": 4,
+    "ttl": 7,
+    "timestamp": 1700000000123,
+    "flags": 3,
+    "sender_id_hex": "0102030405060708",
+    "recipient_id_hex": "090a0b0c0d0e0f10",
+    "payload_utf8": "BitChat v0.4.0 golden wire vector",
+    "ed25519_seed_hex": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+    "ed25519_public_hex": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+    "signature_hex": "abbd6f852e570f2e9d9fd5283a6588948b701d9d8192028d7cd84935b0faf8db04f23dfbe5aa7db9e27aabead9f74c097a29f057de799c6be9f59340cf6abe0b",
+    "unpadded_hex": "0104070000018bcfe5687b0300210102030405060708090a0b0c0d0e0f10426974436861742076302e342e3020676f6c64656e207769726520766563746f72abbd6f852e570f2e9d9fd5283a6588948b701d9d8192028d7cd84935b0faf8db04f23dfbe5aa7db9e27aabead9f74c097a29f057de799c6be9f59340cf6abe0b",
+    "padded_256_hex": "0104070000018bcfe5687b0300210102030405060708090a0b0c0d0e0f10426974436861742076302e342e3020676f6c64656e207769726520766563746f72abbd6f852e570f2e9d9fd5283a6588948b701d9d8192028d7cd84935b0faf8db04f23dfbe5aa7db9e27aabead9f74c097a29f057de799c6be9f59340cf6abe0b818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181"
+  },
+  "peer_ids": {
+    "modern_hex": "4bc9874695838e27",
+    "legacy_tui_hex": "deadbeef00000000",
+    "legacy_tui_short_prefix": "deadbeef"
+  },
+  "fragmentation": {
+    "fragment_id_hex": "a1a2a3a4a5a6a7a8",
+    "original_type": 4,
+    "total_fragments": 2,
+    "frag_0_hex": "a1a2a3a4a5a6a7a8000000020466697273742d667261676d656e742d6368756e6b",
+    "frag_1_hex": "a1a2a3a4a5a6a7a800010002047365636f6e642d667261676d656e742d6368756e6b",
+    "reassembled_utf8": "first-fragment-chunksecond-fragment-chunk"
+  },
+  "framing": {
+    "magic_hex": "42430100",
+    "framed_packet_hex": "424301000000007f0104070000018bcfe5687b0300210102030405060708090a0b0c0d0e0f10426974436861742076302e342e3020676f6c64656e207769726520766563746f72abbd6f852e570f2e9d9fd5283a6588948b701d9d8192028d7cd84935b0faf8db04f23dfbe5aa7db9e27aabead9f74c097a29f057de799c6be9f59340cf6abe0b"
+  },
+  "ble": {
+    "service_uuid_bytes_hex": "f47b5e2d4a9e4c5a9b3f8e1d2c3a4b5c",
+    "peer_id_hex": "0102030405060708",
+    "manufacturer_payload_with_peer_hex": "4243f47b5e2d4a9e4c5a9b3f8e1d2c3a4b5c0102030405060708",
+    "manufacturer_payload_legacy_hex": "4243f47b5e2d4a9e4c5a9b3f8e1d2c3a4b5c"
+  },
+  "noise_xx": {
+    "protocol_name": "Noise_XX_25519_ChaChaPoly_SHA256",
+    "alice_static_priv_hex": "112233445566778899aabbccddeeff0112233445566778899aabbccddeeff002",
+    "alice_static_pub_hex": "abb32c5fbd82c76580286c0ceb5b62856d4ff489d2348ec2a37f30b09e4bc95b",
+    "alice_fingerprint_hex": "4bc9874695838e272273bedd80fadcb27df2a0cc3d4f328adc02c2afa499ca6c",
+    "alice_ephemeral_priv_hex": "3141592653589793238462643383279502884197169399375105820974944592",
+    "bob_static_priv_hex": "a1b2c3d4e5f60718293a4b5c6d7e8f900a1b2c3d4e5f60718293a4b5c6d7e8f9",
+    "bob_static_pub_hex": "7d62a47e711318ee9ae2e4e9b2df32ed13ef60032eef123e19e096ecdcffdf5c",
+    "bob_fingerprint_hex": "eefd63cd950a9dcafc803c0b887ff5eba5aa573dd613c18aadf0e2bc8e102114",
+    "bob_ephemeral_priv_hex": "2718281828459045235360287471352662497757247093699959574966967627",
+    "m1_hex": "90195e49306164449a242288d39190fbdf0b19f20f3cc76ff545db6d95138023",
+    "m2_hex": "142415f2bcc275ed9387579c47797daa6c0a097a1f9af8419d9ec0834a890818dd4b398c92454fbfa8e82da56e2316f98c10ac9ad5c862a499e836d2d303671ab55b5a471be7d68475788059002884e233923840f98c5d1688b8f6c7e67a746f",
+    "m3_hex": "516f11148536458780993279dd71b7cebae181bb5c8570ebd297a68fad47f591ba357130dedf0da0179dadd5bc80cf0b23e88bf44327a792d2afa2fcc50f986b",
+    "handshake_hash_hex": "12eb26c555516798deb4fb83926d3e70575c9311caca91315690e7d1ac34d397",
+    "k_i2r_hex": "9744fd968daf2a5ac82787713191b8ebbd4e904f6e1e092cd52181b3d54cf5e1",
+    "k_r2i_hex": "2156d6ebf65dad38a468672ba938522c3bb0e4eef114bfc89d638298a7e2b415",
+    "dm_plaintext_hex": "0448656c6c6f20676f6c64656e20766563746f7220444d",
+    "dm_plaintext_text": "Hello golden vector DM",
+    "dm_wire_nonce0_hex": "00000000618df1736360d3bbeeb686d5987e42ff3a0f554e7da72f8d61a965c11557d8a06914dff543715c",
+    "reply_plaintext_hex": "04476f6c64656e207265706c7920444d",
+    "reply_plaintext_text": "Golden reply DM",
+    "reply_wire_nonce0_hex": "00000000ae13fa7a7d61ae023b48da16f51bb03a42677d94862607adb8c39e7fad7a3832"
+  },
+  "legacy_tui": {
+    "reference_repo": "vaibhav-mattoo/bitchat-tui",
+    "reference_commit": "107a13c570cfb2f1c5cdb9a49c8945e57d794023",
+    "binary_bitchat_message_hex": "000000018bcfe5687b086d73672d30303031094c6567616379545549001748656c6c6f2066726f6d20626974636861742d74756921",
+    "expected_decoded_content": "Hello from bitchat-tui!"
+  }
+}

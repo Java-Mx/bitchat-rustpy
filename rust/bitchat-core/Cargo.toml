@@ -39,3 +39,11 @@ windows = { version = "0.58", features = [
 [target.'cfg(target_os = "linux")'.dependencies]
 futures-util = "0.3"
 zbus = { version = "5", default-features = false, features = ["tokio"] }
+
+[dev-dependencies]
+# Independent Noise Protocol Framework oracle for Noise_XX_25519_ChaChaPoly_SHA256 (TEST-ONLY; never shipped in runtime wheels)
+snow = "=0.9.6"
+# Property-based regression testing (TEST-ONLY; never shipped in runtime wheels)
+proptest = "=1.6.0"
+# Immutable golden vector fixture loading (TEST-ONLY; never shipped in runtime wheels)
+serde_json = "=1.0.140"

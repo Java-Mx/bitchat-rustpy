@@ -1,0 +1,71 @@
+[package]
+name = "bitchat-core-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+_bitchat_core = { package = "bitchat-core", path = "..", default-features = false }
+
+[[bin]]
+name = "fuzz_decode_packet_raw"
+path = "fuzz_targets/fuzz_decode_packet_raw.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_ble_manufacturer_decoder"
+path = "fuzz_targets/fuzz_ble_manufacturer_decoder.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_ble_service_data_peer_id"
+path = "fuzz_targets/fuzz_ble_service_data_peer_id.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_fragment_header_parser"
+path = "fuzz_targets/fuzz_fragment_header_parser.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_fragment_reassembly"
+path = "fuzz_targets/fuzz_fragment_reassembly.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_encrypted_payload_decoder"
+path = "fuzz_targets/fuzz_encrypted_payload_decoder.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_noise_handshake_processor"
+path = "fuzz_targets/fuzz_noise_handshake_processor.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_legacy_peer_id_normalization"
+path = "fuzz_targets/fuzz_legacy_peer_id_normalization.rs"
+test = false
+doc = false
+bench = false
