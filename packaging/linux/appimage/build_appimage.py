@@ -23,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 DIST_DIR = REPO_ROOT / "dist"
 BUILD_DIR = REPO_ROOT / "build"
 APPIMAGE_PKG_DIR = REPO_ROOT / "packaging" / "linux" / "appimage"
+LINUX_ICONS_HICOLOR_DIR = REPO_ROOT / "packaging" / "linux" / "icons" / "hicolor"
 
 
 def get_authoritative_version() -> str:
@@ -58,9 +59,10 @@ def assemble_appdir(source_dir: Path) -> Path:
     usr_bin = appdir / "usr" / "bin"
     usr_lib = appdir / "usr" / "lib" / "bitchat"
     usr_share_apps = appdir / "usr" / "share" / "applications"
+    usr_share_icons = appdir / "usr" / "share" / "icons" / "hicolor"
     usr_share_meta = appdir / "usr" / "share" / "metainfo"
 
-    for d in (usr_bin, usr_lib, usr_share_apps, usr_share_meta):
+    for d in (usr_bin, usr_lib, usr_share_apps, usr_share_icons, usr_share_meta):
         d.mkdir(parents=True, exist_ok=True)
 
     print(f"[*] Assembling AppDir from {source_dir}...")
@@ -97,6 +99,29 @@ exec "$(dirname "$0")/../lib/bitchat/bitchat" "$@"
     if desktop_src.is_file():
         shutil.copy2(desktop_src, appdir / "bitchat.desktop")
         shutil.copy2(desktop_src, usr_share_apps / "bitchat.desktop")
+
+    # Canonical hicolor icons + AppDir root icon + .DirIcon
+    if not LINUX_ICONS_HICOLOR_DIR.is_dir():
+        raise FileNotFoundError(
+            f"Canonical hicolor icons dir missing at {LINUX_ICONS_HICOLOR_DIR}"
+        )
+    for icon_src in sorted(LINUX_ICONS_HICOLOR_DIR.rglob("*")):
+        if icon_src.is_file() and icon_src.suffix in (".png", ".svg"):
+            rel_icon = icon_src.relative_to(LINUX_ICONS_HICOLOR_DIR)
+            icon_dest = usr_share_icons / rel_icon
+            icon_dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(icon_src, icon_dest)
+            with contextlib.suppress(Exception):
+                icon_dest.chmod(0o644)
+
+    png_256 = LINUX_ICONS_HICOLOR_DIR / "256x256" / "apps" / "bitchat.png"
+    svg_scalable = LINUX_ICONS_HICOLOR_DIR / "scalable" / "apps" / "bitchat.svg"
+    if not png_256.is_file():
+        raise FileNotFoundError(f"Missing 256x256 icon at {png_256}")
+    shutil.copy2(png_256, appdir / "bitchat.png")
+    shutil.copy2(png_256, appdir / ".DirIcon")
+    if svg_scalable.is_file():
+        shutil.copy2(svg_scalable, appdir / "bitchat.svg")
 
     # Metainfo
     metainfo_src = (

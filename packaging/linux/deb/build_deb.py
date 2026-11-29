@@ -23,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 DIST_DIR = REPO_ROOT / "dist"
 BUILD_DIR = REPO_ROOT / "build"
 DEB_PKG_DIR = REPO_ROOT / "packaging" / "linux" / "deb"
+LINUX_ICONS_HICOLOR_DIR = REPO_ROOT / "packaging" / "linux" / "icons" / "hicolor"
 
 
 def get_authoritative_version() -> str:
@@ -157,9 +158,19 @@ def build_deb_package(
     usr_bin_dir = staging_dir / "usr" / "bin"
     usr_lib_dir = staging_dir / "usr" / "lib" / "bitchat"
     usr_apps_dir = staging_dir / "usr" / "share" / "applications"
+    usr_icons_dir = staging_dir / "usr" / "share" / "icons" / "hicolor"
+    usr_meta_dir = staging_dir / "usr" / "share" / "metainfo"
     usr_doc_dir = staging_dir / "usr" / "share" / "doc" / "bitchat"
 
-    for d in (debian_dir, usr_bin_dir, usr_lib_dir, usr_apps_dir, usr_doc_dir):
+    for d in (
+        debian_dir,
+        usr_bin_dir,
+        usr_lib_dir,
+        usr_apps_dir,
+        usr_icons_dir,
+        usr_meta_dir,
+        usr_doc_dir,
+    ):
         d.mkdir(parents=True, exist_ok=True)
 
     print(f"[*] Copying runtime files from {source_dir} to {usr_lib_dir}...")
@@ -189,6 +200,37 @@ exec /usr/lib/bitchat/bitchat "$@"
     desktop_src = DEB_PKG_DIR / "bitchat.desktop"
     if desktop_src.is_file():
         shutil.copy2(desktop_src, usr_apps_dir / "bitchat.desktop")
+
+    # Canonical hicolor theme icons under /usr/share/icons/hicolor/
+    if not LINUX_ICONS_HICOLOR_DIR.is_dir():
+        raise FileNotFoundError(
+            f"Canonical hicolor icons dir missing at {LINUX_ICONS_HICOLOR_DIR}"
+        )
+    installed_icons = 0
+    for icon_src in sorted(LINUX_ICONS_HICOLOR_DIR.rglob("*")):
+        if icon_src.is_file() and icon_src.suffix in (".png", ".svg"):
+            rel_icon = icon_src.relative_to(LINUX_ICONS_HICOLOR_DIR)
+            icon_dest = usr_icons_dir / rel_icon
+            icon_dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(icon_src, icon_dest)
+            with contextlib.suppress(Exception):
+                icon_dest.chmod(0o644)
+            installed_icons += 1
+    if installed_icons == 0:
+        raise FileNotFoundError(
+            f"No .png/.svg icons found under {LINUX_ICONS_HICOLOR_DIR}"
+        )
+
+    # AppStream metainfo in /usr/share/metainfo/
+    metainfo_src = (
+        REPO_ROOT
+        / "packaging"
+        / "linux"
+        / "flatpak"
+        / "io.github.java_mx.bitchat.metainfo.xml"
+    )
+    if metainfo_src.is_file():
+        shutil.copy2(metainfo_src, usr_meta_dir / metainfo_src.name)
 
     # Copyright documentation in /usr/share/doc/bitchat/copyright
     license_src = REPO_ROOT / "LICENSE"

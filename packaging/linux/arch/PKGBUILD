@@ -12,6 +12,7 @@ depends=(
   'dbus'
   'gcc-libs'
   'glibc'
+  'hicolor-icon-theme'
   'python>=3.12'
   'python-bleak'
   'python-cryptography'
@@ -49,6 +50,10 @@ package() {
     "${pkgdir}/usr/share/applications/io.github.java_mx.bitchat.desktop"
   install -Dm644 packaging/linux/flatpak/io.github.java_mx.bitchat.metainfo.xml \
     "${pkgdir}/usr/share/metainfo/io.github.java_mx.bitchat.metainfo.xml"
-  install -Dm644 assets/branding/bitchat_logo.png \
-    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/io.github.java_mx.bitchat.png"
+  for sz in 16x16 22x22 24x24 32x32 48x48 64x64 128x128 256x256 512x512; do
+    install -Dm644 "packaging/linux/icons/hicolor/${sz}/apps/bitchat.png" \
+      "${pkgdir}/usr/share/icons/hicolor/${sz}/apps/io.github.java_mx.bitchat.png"
+  done
+  install -Dm644 packaging/linux/icons/hicolor/scalable/apps/bitchat.svg \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps/io.github.java_mx.bitchat.svg"
 }

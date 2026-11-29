@@ -8,3 +8,4 @@ Icon=bitchat
 Terminal=true
 Categories=Network;Chat;ConsoleOnly;
 Keywords=bluetooth;ble;chat;mesh;p2p;terminal;
+StartupNotify=false
