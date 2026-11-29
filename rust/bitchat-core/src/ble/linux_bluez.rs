@@ -639,10 +639,12 @@ impl LinuxBluezBackend {
             Some(BITCHAT_CHARACTERISTIC_UUID_STR),
         )?;
 
-        let char_proxy = Proxy::new(
+        let char_obj_path = OwnedObjectPath::try_from(char_path.as_str())
+            .map_err(|e| format!("Invalid BlueZ characteristic path {}: {}", char_path, e))?;
+        let char_proxy: Proxy<'static> = Proxy::new(
             &conn,
             "org.bluez",
-            char_path.as_str(),
+            ObjectPath::from(char_obj_path),
             "org.bluez.GattCharacteristic1",
         )
         .await
