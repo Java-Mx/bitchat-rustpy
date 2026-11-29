@@ -469,8 +469,7 @@ def evaluate_windows_firewall_policy(
         status_code = "configured"
         prof_str = "/".join(active_names) if active_names else "Private"
         detail = (
-            f"Inbound UDP {udp_port} & TCP {tcp_port} allowed for {app_path} "
-            f"on active {prof_str} profile."
+            f"Inbound UDP {udp_port} & TCP {tcp_port} allowed ({prof_str} profile)."
         )
     elif pending_uac_elevation:
         status_code = "admin_required"

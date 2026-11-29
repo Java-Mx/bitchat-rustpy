@@ -9,6 +9,7 @@ import platform
 import re
 import socket
 import sys
+import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -787,13 +788,22 @@ def format_configure_report(report: SystemReport) -> str:
     lan_lines = [
         "",
         "LAN",
-        f"  UDP Discovery      {_badge(lan_sec.udp_discovery)}",
-        f"  TCP Transport      {_badge(lan_sec.tcp_transport)}",
+        f"  {'UDP Discovery':<19}{_badge(lan_sec.udp_discovery)}",
+        f"  {'TCP Transport':<19}{_badge(lan_sec.tcp_transport)}",
     ]
     if lan_sec.firewall and lan_sec.firewall != "Not applicable":
-        lan_lines.append(f"  Windows Firewall   {_badge(lan_sec.firewall)}")
+        lan_lines.append(f"  {'Windows Firewall':<19}{_badge(lan_sec.firewall)}")
         if lan_sec.firewall_detail:
-            lan_lines.append(f"  Firewall Detail    {lan_sec.firewall_detail}")
+            wrapped = textwrap.wrap(
+                lan_sec.firewall_detail,
+                width=52,
+                break_long_words=False,
+                break_on_hyphens=False,
+            )
+            if wrapped:
+                lan_lines.append(f"  {'Firewall Detail':<19}{wrapped[0]}")
+                for extra_line in wrapped[1:]:
+                    lan_lines.append(f"  {'':<19}{extra_line}")
     lines.extend(
         [
             *lan_lines,

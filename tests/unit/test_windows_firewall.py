@@ -560,6 +560,29 @@ def test_configure_report_renders_windows_firewall_status() -> None:
     assert "LAN Firewall: Blocked by Existing Rule" in rendered
     assert "Blocked by 2 explicit inbound Block rule(s)" in rendered
 
+    # Long firewall detail must wrap onto column-21 aligned continuation lines
+    long_report = SystemReport(
+        system=report.system,
+        bluetooth=report.bluetooth,
+        network=report.network,
+        lan=LanCapabilities(
+            udp_discovery="Available (Port 24024)",
+            tcp_transport="Available (Port 24025)",
+            firewall="LAN Firewall: Blocked by Existing Rule",
+            firewall_detail=(
+                "Blocked by 2 explicit inbound Block rule(s) matching "
+                "bitchat.exe. Explicit Block rules override Allow exceptions."
+            ),
+        ),
+        configuration=report.configuration,
+    )
+    long_lines = format_configure_report(long_report).splitlines()
+    detail_idx = next(
+        i for i, ln in enumerate(long_lines) if ln.startswith("  Firewall Detail")
+    )
+    assert long_lines[detail_idx].startswith("  Firewall Detail    ")
+    assert long_lines[detail_idx + 1].startswith(" " * 21)
+
 
 def test_cli_repair_firewall_flag_invokes_repair_and_exits_cleanly(
     capsys: pytest.CaptureFixture[str],
