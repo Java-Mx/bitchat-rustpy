@@ -41,7 +41,7 @@
 <!-- Release & Distribution -->
 [![Release](https://img.shields.io/github/v/release/Java-Mx/bitchat-rustpy?display_name=tag&label=Release&color=10B981&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Java-Mx/bitchat-rustpy/total?label=Downloads&color=0EA5E9&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases)
-[![WinGet](https://img.shields.io/badge/WinGet-v0.3.5%20PR%20%23492183-0EA5E9?style=flat-square)](https://github.com/microsoft/winget-pkgs/pull/492183)
+[![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20(v0.3.5%20Live)-0EA5E9?style=flat-square)](https://github.com/microsoft/winget-pkgs/pull/492183)
 [![License](https://img.shields.io/github/license/Java-Mx/bitchat-rustpy?label=License&color=2563EB&style=flat-square)](LICENSE)
 
 <!-- Repository & Community -->
@@ -135,8 +135,8 @@ BitChat provides dedicated distribution channels tailored for each platform:
 #### WinGet
 
 > [!NOTE]
-> **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`, initial `v0.1.0` merged in [microsoft/winget-pkgs#443445](https://github.com/microsoft/winget-pkgs/pull/443445); `v0.3.1` update with moniker `bitchat-rustpy` merged in [microsoft/winget-pkgs#481727](https://github.com/microsoft/winget-pkgs/pull/481727); `v0.3.3` merged in [microsoft/winget-pkgs#483934](https://github.com/microsoft/winget-pkgs/pull/483934); `v0.3.4` merged in [microsoft/winget-pkgs#484273](https://github.com/microsoft/winget-pkgs/pull/484273); **`v0.3.5` submitted in [microsoft/winget-pkgs#492183](https://github.com/microsoft/winget-pkgs/pull/492183)**).
-> Official WinGet manifests are maintained and validated in the repository at [`manifests/j/Java-Mx/BitChat/0.3.5/`](manifests/j/Java-Mx/BitChat/0.3.5/).
+> **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`, initial `v0.1.0` merged in [microsoft/winget-pkgs#443445](https://github.com/microsoft/winget-pkgs/pull/443445); `v0.3.1` update with moniker `bitchat-rustpy` merged in [microsoft/winget-pkgs#481727](https://github.com/microsoft/winget-pkgs/pull/481727); `v0.3.3` merged in [microsoft/winget-pkgs#483934](https://github.com/microsoft/winget-pkgs/pull/483934); `v0.3.4` merged in [microsoft/winget-pkgs#484273](https://github.com/microsoft/winget-pkgs/pull/484273); `v0.3.5` merged in [microsoft/winget-pkgs#492183](https://github.com/microsoft/winget-pkgs/pull/492183)).
+> `v0.4.0` WinGet manifests are prepared in [`manifests/j/Java-Mx/BitChat/0.4.0/`](manifests/j/Java-Mx/BitChat/0.4.0/) and await the Windows CI release build SHA-256 and upstream `microsoft/winget-pkgs` PR submission.
 
 Install via Microsoft WinGet:
 ```powershell
@@ -145,9 +145,9 @@ winget install bitchat-rustpy
 winget install --id Java-Mx.BitChat --exact
 ```
 
-To test or install directly from this repository's local manifest:
+To test or install directly from this repository's local manifest (once populated with the Windows CI SHA-256):
 ```powershell
-winget install --manifest manifests/j/Java-Mx/BitChat/0.3.5/
+winget install --manifest manifests/j/Java-Mx/BitChat/0.4.0/
 ```
 
 **Upgrade:**
@@ -162,12 +162,12 @@ winget uninstall --id Java-Mx.BitChat --exact
 
 #### GitHub Release Installer
 
-The self-contained Windows executable installer (`BitChat-<version>-windows-x64.exe`) bundles the Python runtime, BitChat package, Bleak WinRT Bluetooth stack, and native cryptographic libraries into a single setup program. No Python, Git, or Administrator privileges are required.
+The self-contained Windows executable installer (`BitChat-0.4.0-windows-x64.exe`) bundles the Python runtime, BitChat package, authoritative Rust native crypto/protocol/WinRT BLE core (`_bitchat_core`), and Textual TUI into a single setup program. No Python, Git, Rust, or Administrator privileges are required.
 
-1. Download `BitChat-<version>-windows-x64.exe` and `BitChat-<version>-windows-x64.exe.sha256` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) (see [`docs/DOWNLOAD.md`](docs/DOWNLOAD.md) and [`docs/platform/WINDOWS.md`](docs/platform/WINDOWS.md)).
+1. Download `BitChat-0.4.0-windows-x64.exe` and `BitChat-0.4.0-windows-x64.exe.sha256` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) (see [`docs/DOWNLOAD.md`](docs/DOWNLOAD.md) and [`docs/platform/WINDOWS.md`](docs/platform/WINDOWS.md)).
 2. Verify the SHA-256 checksum in PowerShell:
    ```powershell
-   Get-FileHash .\BitChat-0.3.5-windows-x64.exe -Algorithm SHA256
+   Get-FileHash .\BitChat-0.4.0-windows-x64.exe -Algorithm SHA256
    ```
 3. Run the installer. The 7-screen setup wizard presents the [Terms of Use](TERMS_OF_USE.md) and [Privacy Policy](PRIVACY_POLICY.md), defaults to user-scope installation (`%LOCALAPPDATA%\Programs\BitChat`), and lets you configure Desktop/Start Menu shortcuts, user `PATH` integration, post-install launch, and optional per-user Windows sign-in startup.
 4. Open a **new** PowerShell or Command Prompt terminal (existing terminals must be reopened to pick up `PATH` changes) and launch:
@@ -218,7 +218,7 @@ bitchat
 
 ## Linux
 
-BitChat provides native, sandboxed, and portable Linux distributables that bundle all runtime dependencies (CPython runtime, Rust `bitchat._bitchat_core` native extension, Textual TUI, Bleak BLE stack, and Cryptography). Manual Python, Rust, or pip installation is not required.
+BitChat provides native, sandboxed, and portable Linux distributables that bundle all runtime dependencies (CPython runtime, authoritative Rust `bitchat._bitchat_core` native crypto/protocol/BlueZ BLE extension, Textual TUI, and Bleak). Manual Python, Rust, or pip installation is not required, and Python `cryptography` is no longer a runtime dependency.
 
 ### Recommended
 
@@ -250,12 +250,13 @@ flatpak uninstall io.github.java_mx.bitchat
 
 ### Debian / Ubuntu (.deb)
 
-The primary native package for Debian, Ubuntu, Linux Mint, Pop!_OS, and derivatives. Installs the self-contained executable to `/usr/lib/bitchat`, integrates the `/usr/bin/bitchat` launcher, and adds desktop application shortcuts.
+The primary native package for Debian, Ubuntu, Linux Mint, Pop!_OS, and derivatives. Installs the self-contained executable to `/usr/lib/bitchat`, integrates the `/usr/bin/bitchat` launcher, and installs full hicolor desktop icons (`16px`–`512px` + `scalable` SVG) and desktop entry.
 
-1. Download `bitchat_<version>_amd64.deb` and its SHA-256 checksum from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
-2. Install via `apt` (automatically handles system permissions):
+1. Download `bitchat_0.4.0_amd64.deb` and `bitchat_0.4.0_amd64.deb.sha256` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
+2. Verify checksum and install via `apt`:
    ```bash
-   sudo apt install ./bitchat_<version>_amd64.deb
+   sha256sum -c bitchat_0.4.0_amd64.deb.sha256
+   sudo apt install ./bitchat_0.4.0_amd64.deb
    ```
 3. Launch BitChat directly from any terminal or application launcher:
    ```bash
@@ -276,19 +277,20 @@ The primary native package for Debian, Ubuntu, Linux Mint, Pop!_OS, and derivati
 
 A standalone universal executable that runs on any modern 64-bit Linux distribution without installation or root privileges.
 
-1. Download `BitChat-<version>-x86_64.AppImage` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
-2. Grant execution permissions:
+1. Download `BitChat-0.4.0-x86_64.AppImage` and `BitChat-0.4.0-x86_64.AppImage.sha256` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
+2. Verify checksum and grant execution permissions:
    ```bash
-   chmod +x BitChat-<version>-x86_64.AppImage
+   sha256sum -c BitChat-0.4.0-x86_64.AppImage.sha256
+   chmod +x BitChat-0.4.0-x86_64.AppImage
    ```
 3. Run BitChat:
    ```bash
-   ./BitChat-<version>-x86_64.AppImage
+   ./BitChat-0.4.0-x86_64.AppImage
    ```
 4. Check version or run hardware diagnostics:
    ```bash
-   ./BitChat-<version>-x86_64.AppImage --version
-   ./BitChat-<version>-x86_64.AppImage --configure
+   ./BitChat-0.4.0-x86_64.AppImage --version
+   ./BitChat-0.4.0-x86_64.AppImage --configure
    ```
 
 ---
@@ -485,7 +487,7 @@ Verify that BitChat is discoverable on your PATH and outputs the version:
 
 ```bash
 bitchat --version
-# Expected: bitchat 0.3.5
+# Expected: bitchat 0.4.0
 
 bitchat --help
 # Displays command-line options (--cli, --tui, --configure, --startup, --uninstall)
@@ -505,12 +507,13 @@ bitchat --cli
 - **Solution:** Windows Package Manager comes standard with Windows 11 and modern Windows 10 (build 17763+). If missing, install **App Installer** from the Microsoft Store, or download the latest `.msixbundle` installer directly from [microsoft/winget-cli Releases](https://github.com/microsoft/winget-cli/releases).
 
 ### 2. Package not found (`Java-Mx.BitChat`)
-- **What it means:** The package manifest has been submitted upstream ([microsoft/winget-pkgs#443445](https://github.com/microsoft/winget-pkgs/pull/443445)) and is pending Microsoft review/merge into the public repository.
+- **What it means:** Your local WinGet index may be stale, or the latest `v0.4.0` manifest PR may still be pending review (`v0.3.5` is already live via [microsoft/winget-pkgs#492183](https://github.com/microsoft/winget-pkgs/pull/492183)).
 - **Solution:**
-  - Fallback 1: Download `BitChat-<version>-windows-x64.exe` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) and run setup.
-  - Fallback 2: Install directly from the local repository manifest:
+  - Refresh WinGet sources: `winget source update`
+  - Fallback 1: Download `BitChat-0.4.0-windows-x64.exe` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) and run setup.
+  - Fallback 2: Install directly from the local repository manifest (once populated with the Windows CI SHA-256):
     ```powershell
-    winget install --manifest manifests/j/Java-Mx/BitChat/0.3.5/
+    winget install --manifest manifests/j/Java-Mx/BitChat/0.4.0/
     ```
 
 ### 3. Installation failed
@@ -616,7 +619,7 @@ bitchat --cli
 | Theme / density / accent customization | ✓ |
 | Command autocomplete palette | ✓ |
 | BLE → LAN fallback modal | ✓ |
-| Persistent message database | Planned |
+| Ephemeral in-memory chat log (no SQLite / no disk chat DB) | ✓ |
 
 ---
 
@@ -1138,7 +1141,7 @@ uv run --no-sync pyright
 uv run --no-sync pytest -q
 ```
 
-**1,250+ Python tests, 22 Python/Rust differential equivalence tests, and 4 Rust unit tests** covering protocol, Rust/Python differential equivalence, crypto, BLE mocks, LAN, mesh routing, TUI lifecycle, uninstallation, and documentation consistency.
+**1,320+ Python tests (including golden vectors, `v0.3.5` upgrade compatibility, and full encrypted DM E2E) plus 59 Rust unit, `snow` Noise XX oracle, `proptest` property, golden-vector, and fuzz-corpus regression tests** covering protocol, crypto, BLE mocks, LAN, mesh routing, TUI lifecycle, uninstallation, and documentation consistency.
 
 ---
 
@@ -1147,7 +1150,7 @@ uv run --no-sync pytest -q
 - **Documentation Index:** [`docs/INDEX.md`](docs/INDEX.md)
 - **Support & Troubleshooting:** [`SUPPORT.md`](SUPPORT.md)
 - **Rust Migration Roadmap:** [`docs/ROADMAP.md`](docs/ROADMAP.md)
-- **`v0.3.5` Release Notes & Migration Impact:** [`docs/release/V0.3.5-RELEASE-NOTES.md`](docs/release/V0.3.5-RELEASE-NOTES.md), [`docs/release/V0.3.4-RELEASE-NOTES.md`](docs/release/V0.3.4-RELEASE-NOTES.md), and [`docs/release/V0.3.4-RUST-MIGRATION-PERFORMANCE-AND-SECURITY-IMPACT.md`](docs/release/V0.3.4-RUST-MIGRATION-PERFORMANCE-AND-SECURITY-IMPACT.md)
+- **`v0.4.0` Release Notes & Verification Report:** [`docs/release/V0.4.0-RELEASE-NOTES.md`](docs/release/V0.4.0-RELEASE-NOTES.md) and [`docs/release/V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](docs/release/V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md) (previous releases: [`V0.3.5-RELEASE-NOTES.md`](docs/release/V0.3.5-RELEASE-NOTES.md), [`V0.3.4-RELEASE-NOTES.md`](docs/release/V0.3.4-RELEASE-NOTES.md), [`V0.3.4-RUST-MIGRATION-PERFORMANCE-AND-SECURITY-IMPACT.md`](docs/release/V0.3.4-RUST-MIGRATION-PERFORMANCE-AND-SECURITY-IMPACT.md))
 - **Security Policy & Vulnerability Reporting:** [`SECURITY.md`](SECURITY.md) and [`docs/security/THREAT_MODEL.md`](docs/security/THREAT_MODEL.md)
 - **Privacy Policy & Data Handling:** [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md) *(Draft)* and [`docs/security/DATA_HANDLING.md`](docs/security/DATA_HANDLING.md)
 - **Terms of Use:** [`TERMS_OF_USE.md`](TERMS_OF_USE.md) *(Draft)*
@@ -1159,7 +1162,7 @@ uv run --no-sync pytest -q
 
 ## Architecture & Reference Lineage
 
-BitChat `v0.3.5` uses a hybrid **Python + Rust (`rust/bitchat-core` / `bitchat._bitchat_core`)** architecture built with PyO3 and Maturin, with Rust now owning the authoritative Noise XX protocol engine (`NativeNoiseSession`, `NativeProtocolEngine`, `NativePeerStateEngine`, `NativeMeshRouter`, `NativeStoreAndForwardQueue`) and the authoritative native BLE transport manager (`NativeBleTransportManager` on Windows WinRT and Linux BlueZ) as part of the 7-stage engineering roadmap toward ~60% Rust architectural ownership and ultimately a 100% native Rust application (see [`docs/ROADMAP.md`](docs/ROADMAP.md)). Its binary wire framing and Noise XX handshake design originated from the BitChat v1 protocol specification ([`docs/protocol/COMPATIBILITY.md`](docs/protocol/COMPATIBILITY.md)).
+BitChat `v0.4.0` (Phase 3.1) consolidates the hybrid **Python + authoritative Rust (`rust/bitchat-core` / `bitchat._bitchat_core`)** architecture built with PyO3 and Maturin. Rust is now the **sole** production implementation of cryptography, Noise XX sessions, wire protocol encoding/decoding, fragmentation/reassembly, TCP framing, mesh routing, deduplication, rate limiting, peer state, store-and-forward queuing, ACK tracking, and native BLE transport (`NativeBleTransportManager` on Windows WinRT and Linux BlueZ). Duplicate production pure-Python fallback engines have been removed from `src/bitchat/` and Python `cryptography` is dev/test-only. See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/protocol/COMPATIBILITY.md`](docs/protocol/COMPATIBILITY.md).
 
 ---
 

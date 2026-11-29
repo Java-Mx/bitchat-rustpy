@@ -1,5 +1,5 @@
 Name:           bitchat
-Version:        0.3.5
+Version:        0.4.0
 Release:        1%{?dist}
 Summary:        Decentralized encrypted peer-to-peer BLE and LAN mesh terminal chat
 

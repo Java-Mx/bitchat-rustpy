@@ -273,7 +273,8 @@ class StorageInterface(ABC):
     """Abstract interface defining storage operations.
 
     Establishes a clean architectural boundary between the application core
-    and underlying persistence mechanisms (e.g. JSON files, SQLite).
+    and underlying persistence mechanisms (atomic local JSON files; BitChat
+    intentionally uses no SQLite database).
     """
 
     @abstractmethod

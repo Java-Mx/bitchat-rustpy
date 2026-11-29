@@ -28,6 +28,11 @@
     <binary>bitchat</binary>
   </provides>
   <releases>
+    <release version="0.4.0" date="2026-11-29">
+      <description>
+        <p>Phase 3.1 stabilization release: Enforced single authoritative Rust core across protocol, cryptography, Noise XX, and mesh routing (eliminating competing runtime Python crypto engines and moving cryptography to dev-only), added independent Rust snow Noise XX oracle, proptest property tests, 8 libFuzzer harnesses with CI corpus replay, immutable golden vectors, cross-platform Bluetooth Settings diagnostics fix, and complete Linux desktop icon/launcher integration.</p>
+      </description>
+    </release>
     <release version="0.3.5" date="2026-11-29">
       <description>
         <p>Phase 3 corrective release: Authoritative native Rust BLE runtime wiring across Windows WinRT and Linux BlueZ (zero competing Python BLE stack), nonblocking BLE role degradation warnings preserving working Central-only or Peripheral-only operation, preserved WinRT GATT status 3 (Aborted) diagnostics, fixed legacy 31-byte BLE companion advertisement payload, and live authoritative Bluetooth Settings telemetry.</p>

@@ -1,8 +1,8 @@
-# BitChat Development Guide (`v0.3.4`)
+# BitChat Development Guide (`v0.4.0`)
 
 ## 1. Prerequisites & Environment Setup
 
-- **Python**: `3.12+` (`3.12` / `3.13` tested in CI)
+- **Python**: `3.12+` (`3.12` / `3.13` tested in CI); runtime requires only `textual`, `bleak`, and `dbus-fast` on Linux (`cryptography` is a dev/test-only dependency for differential reference verification)
 - **Rust Toolchain**: Stable Rust (`rustc` & `cargo` via [rustup](https://rustup.rs/), edition 2021)
 - **Package Manager**: [uv](https://github.com/astral-sh/uv)
 - **Native Extension Builder**: [Maturin](https://www.maturin.rs/) (installed automatically in the `uv` dev group)
@@ -84,7 +84,9 @@ The process cannot access the file because it is being used by another process. 
 
 The test suite is organized under `tests/`:
 
-- `tests/unit/` — Unit tests for application core, TUI, storage, commands, platform detection, uninstaller, packaging, documentation, and Rust/Python differential parity (`test_native_core.py`).
+- `tests/unit/` — Unit tests for application core, TUI, storage, commands, platform detection, uninstaller, packaging, documentation, `v0.3.5` upgrade compatibility (`test_v0_3_5_upgrade_compatibility.py`), and Rust/reference parity (`test_native_core.py`).
+- `tests/support/py_reference/` — Relocated test-only pure-Python reference implementations used exclusively by differential parity and interoperability suites (never imported by production `src/bitchat/`).
+- `tests/vectors/v0_4_0_golden_vectors.json` — Immutable cross-language golden vectors verified by both Rust (`rust/bitchat-core/tests/golden_vectors.rs`) and Python (`tests/interoperability/test_golden_vectors.py`).
 - `tests/protocol/` — Binary wire encoding, decoding, padding, fragmentation, reassembly, and defensive bounds tests.
 - `tests/crypto/` — `Noise_XX_25519_ChaChaPoly_SHA256`, `AES-256-GCM`, `X25519`, `Ed25519`, `HKDF`, `PBKDF2`, and `LocalIdentity` tests.
 - `tests/ble/` & `tests/network/` — Simulated WinRT and BlueZ BLE transport tests, LAN UDP discovery, and TCP framing tests.
@@ -110,7 +112,7 @@ uv run --no-sync pytest tests/e2e/
 
 ### Rust Native Core Tests (`rust/bitchat-core`)
 
-> **Important:** Because `bitchat-core` is a `cdylib` PyO3 extension crate, run `cargo test` and `cargo clippy` with `--no-default-features` (which disables the `extension-module` linker flag during standalone Rust test compilation):
+> **Important:** Because `bitchat-core` is a `cdylib` PyO3 extension crate, run `cargo test` and `cargo clippy` with `--no-default-features` (which disables the `extension-module` linker flag during standalone Rust test compilation). The test suite includes unit tests, independent `snow` Noise XX oracle tests, `proptest` property suites, immutable golden-vector checks, and deterministic fuzz-corpus replay tests (`snow`, `proptest`, and `serde_json` are strictly `[dev-dependencies]`):
 
 ```bash
 cargo fmt --all -- --check

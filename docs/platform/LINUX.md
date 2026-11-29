@@ -6,8 +6,8 @@ This document details BitChat's Linux runtime architecture, D-Bus/BlueZ subsyste
 
 ## 1. Runtime Architecture
 
-BitChat operates across two independent local transport stacks on Linux, accelerated by the native Rust core (`bitchat._bitchat_core`):
-1. **Bluetooth Low Energy (BLE) Mesh:** Powered by `bleak` and `dbus-fast` interfacing directly with the Linux kernel's BlueZ daemon via the system D-Bus bus.
+BitChat `v0.4.0` operates across two independent local transport stacks on Linux, powered by the single authoritative native Rust core (`bitchat._bitchat_core`):
+1. **Bluetooth Low Energy (BLE) Mesh:** Powered natively in Rust via `NativeBleTransportManager` (`rust/bitchat-core/src/ble/linux_bluez.rs` using `zbus 5`) communicating directly with the Linux kernel's BlueZ daemon over the system D-Bus bus (with `dbus-fast` retained for `bitchat --configure` diagnostics and fake-BlueZ test harnesses).
 2. **Local Area Network (LAN) Mesh:** Direct peer discovery using UDP broadcast (default runtime port `41234`, configurable via `lan_discovery_port` in `~/.bitchat/config.json`) and direct framed TCP streaming connections (default runtime port `41235`, configurable via `lan_tcp_port`; diagnostic probe ports `24024` UDP / `24025` TCP).
 
 All private unicast user data transferred over both transports is secured end-to-end using the Noise Protocol Framework (`Noise_XX_25519_ChaChaPoly_SHA256` handshake with Curve25519, ChaCha20-Poly1305, and SHA-256).
@@ -96,12 +96,17 @@ bitchat --configure
 ## 5. Linux Distribution Packages
 
 ### 1. Debian / Ubuntu Native Package (`.deb`)
-- **Target:** Debian 12+, Ubuntu 22.04+, Linux Mint, Pop!_OS.
+- **Target:** Debian 12+, Ubuntu 22.04+, Ubuntu 24.04+, Ubuntu 26.04+, Linux Mint, Pop!_OS.
 - **Architecture:** `amd64`.
-- **Install Path:** `/usr/lib/bitchat/` with `/usr/bin/bitchat` launcher and `/usr/share/applications/bitchat.desktop`.
-- **Installation:**
+- **Install Path:** `/usr/lib/bitchat/` with `/usr/bin/bitchat` launcher, `/usr/share/applications/bitchat.desktop`, `/usr/share/metainfo/io.github.java_mx.bitchat.metainfo.xml`, and full hicolor desktop icons (`16x16`–`512x512` PNG + scalable SVG under `/usr/share/icons/hicolor/`).
+- **Installation & Upgrade (`v0.4.0`):**
   ```bash
-  sudo apt install ./bitchat_<version>_amd64.deb
+  sha256sum -c bitchat_0.4.0_amd64.deb.sha256
+  sudo apt install ./bitchat_0.4.0_amd64.deb
+  ```
+- **Removal:**
+  ```bash
+  sudo apt remove bitchat       # Preserves ~/.bitchat/identity.json & config.json
   ```
 - **Builder:** [`packaging/linux/deb/build_deb.py`](../../packaging/linux/deb/build_deb.py) (supports `dpkg-deb` and pure-Python POSIX `ar` packaging).
 
@@ -112,9 +117,15 @@ bitchat --configure
 - **Manifest:** [`packaging/linux/flatpak/io.github.java_mx.bitchat.yaml`](../../packaging/linux/flatpak/io.github.java_mx.bitchat.yaml).
 - **AppStream Metainfo:** [`packaging/linux/flatpak/io.github.java_mx.bitchat.metainfo.xml`](../../packaging/linux/flatpak/io.github.java_mx.bitchat.metainfo.xml).
 
-### 3. Portable AppImage (`BitChat-<version>-x86_64.AppImage`)
+### 3. Portable AppImage (`BitChat-0.4.0-x86_64.AppImage`)
 - **Target:** Universal portable single-file binary.
-- **Features:** Self-contained runtime, no external dependencies, universal POSIX runner.
+- **Features:** Self-contained runtime (no runtime Python `cryptography` dependency), embedded `bitchat.desktop` and `bitchat.png` icon, universal POSIX runner.
+- **Execution:**
+  ```bash
+  sha256sum -c BitChat-0.4.0-x86_64.AppImage.sha256
+  chmod +x BitChat-0.4.0-x86_64.AppImage
+  ./BitChat-0.4.0-x86_64.AppImage
+  ```
 - **Builder:** [`packaging/linux/appimage/build_appimage.py`](../../packaging/linux/appimage/build_appimage.py).
 
 ### 4. Canonical Snapcraft (`bitchat`)
@@ -124,13 +135,16 @@ bitchat --configure
 - **Evaluation:** Because `bluez` requires manual store assertion or manual user connection (`sudo snap connect bitchat:bluez`), Snap is maintained as a documented secondary target.
 - **Manifest:** [`packaging/linux/snap/snapcraft.yaml`](../../packaging/linux/snap/snapcraft.yaml).
 
-### 5. Fedora KDE & Red Hat Enterprise Linux / CentOS
+### 5. Fedora KDE & Red Hat Enterprise Linux / CentOS (`.rpm`)
 - **Target:** Fedora 39+, Fedora KDE Spin, RHEL 9+, CentOS Stream.
+- **RPM Spec:** [`packaging/linux/rpm/bitchat.spec`](../../packaging/linux/rpm/bitchat.spec).
 - **Native Installation & Dependencies:**
   ```bash
   sudo dnf install -y bluez bluez-libs-devel python3-dbus-fast gcc
   sudo systemctl enable --now bluetooth
   sudo usermod -aG bluetooth $USER
+  # If installing a built RPM package:
+  sudo dnf install ./bitchat-0.4.0-1.*.x86_64.rpm
   ```
 - **Firewalld Configuration:**
   ```bash

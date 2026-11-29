@@ -5,7 +5,7 @@
 </p>
 
 > **BLE LOGIC VERIFIED VIA MOCKS — PHYSICAL TWO-MACHINE HARDWARE TESTING PENDING**
-> **WINDOWS INSTALLER 2.0 (`BitChat-0.3.5-windows-x64.exe`) — VERIFIED ON WINDOWS 11 x64**
+> **WINDOWS INSTALLER 2.0 (`BitChat-0.4.0-windows-x64.exe`) — PACKAGING CONFIGURED FOR WINDOWS 10/11 x64 (`v0.4.0` BINARY BUILD PENDING WINDOWS CI)**
 
 ---
 
@@ -33,7 +33,7 @@
   - Wi-Fi or Ethernet Local Area Network (LAN) for runtime UDP discovery (default port `41234`) and framed TCP transport (default port `41235`), plus diagnostic probe ports (`24024`/`24025`).
 - **Disk Space:** Minimum 80 MB free disk space.
 - **Privileges:** Standard user account (default user-scope installation into `%LOCALAPPDATA%\Programs\BitChat` requires no Administrator privileges).
-- **Bundled Runtime:** Self-contained executable bundle (Python 3 runtime, Rust `bitchat._bitchat_core` native extension, Textual TUI, Bleak WinRT backend, and Cryptography are bundled; no manual Python, Rust, Git, or pip installation is required).
+- **Bundled Runtime:** Self-contained executable bundle (Python 3 runtime, authoritative Rust `bitchat._bitchat_core` native crypto/protocol/WinRT BLE extension, Textual TUI, and Bleak are bundled; no manual Python, Rust, Git, pip, or Python `cryptography` installation is required).
 
 ---
 
@@ -43,13 +43,13 @@ Official Windows installers are distributed through [GitHub Releases](https://gi
 
 - **Package Identifier:** `Java-Mx.BitChat`
 - **Publisher:** `Java-Mx`
-- **Current Installer:** `BitChat-0.3.5-windows-x64.exe`
+- **Current Installer:** `BitChat-0.4.0-windows-x64.exe`
 
-Before running the installer, verify its cryptographic SHA-256 checksum in PowerShell against the published `BitChat-0.3.5-windows-x64.exe.sha256` release asset:
+Before running the installer, verify its cryptographic SHA-256 checksum in PowerShell against the published `BitChat-0.4.0-windows-x64.exe.sha256` release asset:
 
 ```powershell
-Get-FileHash .\BitChat-0.3.5-windows-x64.exe -Algorithm SHA256
-Get-Content .\BitChat-0.3.5-windows-x64.exe.sha256
+Get-FileHash .\BitChat-0.4.0-windows-x64.exe -Algorithm SHA256
+Get-Content .\BitChat-0.4.0-windows-x64.exe.sha256
 ```
 
 ---
@@ -62,7 +62,7 @@ It is critical to distinguish between four separate Windows security concepts:
 
 | Mechanism | What It Proves | How It Is Verified |
 |---|---|---|
-| **1. Authenticode Signature Validity** | The binary has not been modified or tampered with since it was signed, and the signing certificate chain is valid (plus an RFC3161 timestamp proving when it was signed). | `Get-AuthenticodeSignature .\BitChat-0.3.5-windows-x64.exe` (`Status: Valid`, `TimeStamperCertificate` present). |
+| **1. Authenticode Signature Validity** | The binary has not been modified or tampered with since it was signed, and the signing certificate chain is valid (plus an RFC3161 timestamp proving when it was signed). | `Get-AuthenticodeSignature .\BitChat-0.4.0-windows-x64.exe` (`Status: Valid`, `TimeStamperCertificate` present). |
 | **2. Publisher Identity** | Identifies the legal entity or developer (`SignerCertificate.Subject`) holding the code-signing certificate issued by a trusted Certificate Authority (CA). | Inspecting `SignerCertificate.Subject` and `SignerCertificate.Issuer` in `Get-AuthenticodeSignature` or File Properties → Digital Signatures. |
 | **3. Windows Defender SmartScreen Reputation** | Microsoft's cloud reputation scoring for downloaded executables based on aggregate download volume, certificate history, and telemetry across Windows devices. | A valid Authenticode signature provides publisher identity and integrity, **not** immediate SmartScreen reputation. Newly signed certificates (and unsigned open-source binaries) may still display a SmartScreen prompt until download reputation is established. |
 | **4. WinGet / Microsoft Store Distribution Trust** | Package manifest validation and automated malware scanning performed by Microsoft's `winget-pkgs` pipeline or Microsoft Store certification. | `winget validate` and upstream PR review in [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs). |
@@ -82,7 +82,7 @@ It is critical to distinguish between four separate Windows security concepts:
 ### Verifying a Signed Installer
 
 ```powershell
-$sig = Get-AuthenticodeSignature .\BitChat-0.3.5-windows-x64.exe
+$sig = Get-AuthenticodeSignature .\BitChat-0.4.0-windows-x64.exe
 $sig | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 ```
 
@@ -92,9 +92,9 @@ $sig | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertific
 
 ### Interactive Setup Wizard (7 Screens)
 
-Running `BitChat-0.3.5-windows-x64.exe` launches the BitChat Setup Wizard:
+Running `BitChat-0.4.0-windows-x64.exe` launches the BitChat Setup Wizard:
 
-1. **Screen 1 — Welcome:** Displays official BitChat branding, version (`0.3.5`), publisher (`Java-Mx`), application summary, and official repository links.
+1. **Screen 1 — Welcome:** Displays official BitChat branding, version (`0.4.0`), publisher (`Java-Mx`), application summary, and official repository links.
 2. **Screen 2 — Terms of Use:** Displays the [`TERMS_OF_USE.md`](../../TERMS_OF_USE.md) draft with a clickable link to the online document and a required, initially unchecked checkbox (`I have read and agree to the BitChat Terms of Use.`). The **Next** button stays disabled until checked.
 3. **Screen 3 — Privacy Policy:** Displays the [`PRIVACY_POLICY.md`](../../PRIVACY_POLICY.md) draft with a clickable link and required acknowledgment checkbox (`I have read the BitChat Privacy Policy.`). Clarifies that BitChat collects zero telemetry or account data and that acknowledgment is never consent to tracking or marketing.
 4. **Screen 4 — Installation Location:** Defaults to `%LOCALAPPDATA%\Programs\BitChat` (user scope, no admin elevation required). Validates write permissions, free disk space (≥ 80 MB), existing installations, and blocks conflicting paths (drive roots, Windows system folders, or `~/.bitchat` user data directory).
@@ -112,24 +112,28 @@ Running `BitChat-0.3.5-windows-x64.exe` launches the BitChat Setup Wizard:
 6. **Screen 6 — Installation Progress:** Extracts runtime files, updates shortcuts/environment, and safely rolls back incomplete installations if cancelled or interrupted.
 7. **Screen 7 — Completion:** Summarizes the installed version, installation location, `PATH` status, Windows startup state, user data preservation status, and provides the **Launch BitChat** checkbox and **Finish** button.
 
-### WinGet Installation
+### WinGet Installation & Upgrade
 
 ```powershell
-# Once upstream PR (microsoft/winget-pkgs) is merged:
-winget install Java-Mx.BitChat
+# Install via WinGet (v0.3.5 is live in microsoft/winget-pkgs#492183; v0.4.0 PR follows Windows CI build):
+winget install bitchat-rustpy
+winget install --id Java-Mx.BitChat --exact
 
-# Or install directly using the local manifest in this repository:
-winget install --manifest manifests/j/Java-Mx/BitChat/0.3.5/
+# Upgrade an existing WinGet installation:
+winget upgrade --id Java-Mx.BitChat --exact
+
+# Or install directly using the local manifest in this repository (once SHA-256 is populated):
+winget install --manifest manifests/j/Java-Mx/BitChat/0.4.0/
 ```
 
 ### Unattended / Silent CLI Installation
 
 ```powershell
 # Silent install to default user directory (%LOCALAPPDATA%\Programs\BitChat):
-.\BitChat-0.3.5-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+.\BitChat-0.4.0-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 
 # Silent install to a custom directory with Windows sign-in startup enabled:
-.\BitChat-0.3.5-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Apps\BitChat" /TASKS="desktopicon,startmenuicon,envPath,startupicon,uninstallentry,!launchapp"
+.\BitChat-0.4.0-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Apps\BitChat" /TASKS="desktopicon,startmenuicon,envPath,startupicon,uninstallentry,!launchapp"
 ```
 
 ---
@@ -167,7 +171,7 @@ bitchat --configure
      bitchat --startup enable
      bitchat --startup disable
      ```
-  2. **From Installer Maintenance Mode:** Re-run `BitChat-0.3.5-windows-x64.exe` and check or uncheck **Start BitChat automatically when Windows starts**.
+  2. **From Installer Maintenance Mode:** Re-run `BitChat-0.4.0-windows-x64.exe` and check or uncheck **Start BitChat automatically when Windows starts**.
   3. **From Windows Settings:** Toggle or remove `BitChat.lnk` in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`.
 
 ---
@@ -239,7 +243,7 @@ The uninstaller removes:
 
 1. **Windows SmartScreen Warning ("Windows protected your PC"):**
    - Because community builds are compiled without a commercial EV/OV certificate (`Status: NotSigned`), Windows Defender SmartScreen displays an unknown publisher prompt.
-   - Verify the SHA-256 hash using `Get-FileHash .\BitChat-0.3.5-windows-x64.exe -Algorithm SHA256` against `BitChat-0.3.5-windows-x64.exe.sha256`. If it matches, click **More info → Run anyway**. Never disable SmartScreen or Microsoft Defender system-wide.
+   - Verify the SHA-256 hash using `Get-FileHash .\BitChat-0.4.0-windows-x64.exe -Algorithm SHA256` against `BitChat-0.4.0-windows-x64.exe.sha256`. If it matches, click **More info → Run anyway**. Never disable SmartScreen or Microsoft Defender system-wide.
 2. **`bitchat` is not recognized in PowerShell:**
    - Close and reopen your terminal window so the updated user `PATH` is loaded, or refresh it in your current session:
      ```powershell
@@ -249,5 +253,5 @@ The uninstaller removes:
    - Ensure you selected a user-writable directory such as `%LOCALAPPDATA%\Programs\BitChat`, or run the installer as Administrator if installing to `C:\Program Files\BitChat`.
    - Generate a diagnostic setup log with:
      ```powershell
-     .\BitChat-0.3.5-windows-x64.exe /LOG="bitchat-install.log"
+     .\BitChat-0.4.0-windows-x64.exe /LOG="bitchat-install.log"
      ```

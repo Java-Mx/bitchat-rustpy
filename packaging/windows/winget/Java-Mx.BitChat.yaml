@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.28.0.schema.json
 
 PackageIdentifier: Java-Mx.BitChat
-PackageVersion: 0.3.5
+PackageVersion: 0.4.0
 PackageLocale: en-US
 Publisher: Java-Mx
 PublisherUrl: https://github.com/Java-Mx
@@ -14,7 +14,7 @@ Copyright: Copyright (c) BitChat Contributors
 ShortDescription: Decentralized encrypted peer-to-peer mesh terminal chat client built with Python and Rust
 Description: |-
   BitChat RustPy is a decentralized, end-to-end encrypted peer-to-peer mesh chat application for the terminal operating over Bluetooth Low Energy (BLE) and local area networks (LAN).
-  Built with Python and a native Rust core (_bitchat_core), it features authenticated Noise XX sessions, multi-hop mesh routing,
+  Built with Python and a single authoritative native Rust core (_bitchat_core), it features authenticated Noise XX sessions, multi-hop mesh routing,
   and an interactive Textual terminal user interface with no servers or accounts required.
 Moniker: bitchat-rustpy
 Tags:
@@ -30,13 +30,13 @@ Tags:
   - rust
   - terminal
   - tui
-ReleaseNotesUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.3.5
+ReleaseNotesUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.0
 Installers:
   - Architecture: x64
     InstallerType: inno
     Scope: user
-    InstallerUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.3.5/BitChat-0.3.5-windows-x64.exe
-    InstallerSha256: 6B13585BDBC59F9C09F31E36BD59EC85C7876F2FA4B980F4C0AF2EE222298230
+    InstallerUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.4.0/BitChat-0.4.0-windows-x64.exe
+    InstallerSha256: PENDING_WINDOWS_CI_BUILD_SHA256
     UpgradeBehavior: install
 ManifestType: singleton
 ManifestVersion: 1.28.0
