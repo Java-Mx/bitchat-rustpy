@@ -207,6 +207,9 @@ class BluetoothTransport(BaseTransport):
         if self._native_ble is None or self._uses_injected_test_backend():
             return False
         if self._native_ble_injected:
+            supports_fn = getattr(self._native_ble, "supports_native_runtime", None)
+            if callable(supports_fn):
+                return bool(supports_fn())
             return True
         if not self._native_matches_current_platform():
             return False
@@ -2009,6 +2012,10 @@ class BluetoothTransport(BaseTransport):
             "advertising_active": self.ble_server.is_advertising,
             "companion_advertising_active": bool(
                 server_telem.get("has_publisher", False)
+            ),
+            "gatt_service_created": bool(server_telem.get("service_registered", False)),
+            "gatt_characteristic_created": bool(
+                server_telem.get("characteristic_registered", False)
             ),
             "peripheral_error": self._peripheral_error_message,
             "central_error": self._central_error_message,

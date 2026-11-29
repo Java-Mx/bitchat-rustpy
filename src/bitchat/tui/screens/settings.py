@@ -1082,15 +1082,14 @@ class SettingsScreen(ModalScreen[None]):
             or "Not initialized"
         )
         svc_registered = bool(
-            telem.get(
-                "gatt_service_created", gatt_info.get("service_registered", False)
-            )
+            gatt_info["service_registered"]
+            if "service_registered" in gatt_info
+            else telem.get("gatt_service_created", gatt_adv_active)
         )
         char_registered = bool(
-            telem.get(
-                "gatt_characteristic_created",
-                gatt_info.get("characteristic_registered", False),
-            )
+            gatt_info["characteristic_registered"]
+            if "characteristic_registered" in gatt_info
+            else telem.get("gatt_characteristic_created", gatt_adv_active)
         )
         gatt_display = (
             f"{gatt_status} | "
@@ -1148,6 +1147,7 @@ class SettingsScreen(ModalScreen[None]):
 
         # Truthful native Rust BLE runtime status (never assumes HAS_NATIVE_CORE == active)
         native_runtime_active = bool(telem.get("native_runtime_active", False))
+        native_runtime_supported = bool(telem.get("native_runtime_supported", False))
         rust_ble_active = bool(telem.get("rust_ble_active", False))
         native_probed = bool(telem.get("native_adapter_probed", False))
         python_fallback = bool(telem.get("python_fallback_active", False))
@@ -1155,6 +1155,8 @@ class SettingsScreen(ModalScreen[None]):
             rust_status_label = "Active (Production Native Runtime)"
         elif rust_ble_active and native_probed:
             rust_status_label = "Probed (Native Manager Ready)"
+        elif python_fallback and native_probed and not native_runtime_supported:
+            rust_status_label = "Hybrid (Rust Probe + Python Central Bridge)"
         elif python_fallback:
             rust_status_label = "Python Fallback Active"
         elif native_probed:
