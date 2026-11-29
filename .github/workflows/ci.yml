@@ -63,7 +63,7 @@ jobs:
           py_v = tomllib.load(open('pyproject.toml', 'rb'))['project']['version']
           rs_v = tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version']
           init_text = open('src/bitchat/__init__.py', encoding='utf-8').read()
-          m = re.search(r'^__version__\s*=\s*\"([^\"]+)\"', init_text, re.M)
+          m = re.search(r'^__version__\s*=\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]', init_text, re.M)
           assert m is not None, 'Missing __version__'
           init_v = m.group(1)
           assert py_v == rs_v == init_v, f'Version mismatch: pyproject={py_v}, Cargo={rs_v}, __init__={init_v}'

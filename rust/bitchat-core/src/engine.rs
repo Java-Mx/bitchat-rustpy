@@ -802,7 +802,7 @@ impl NativePeerStateEngine {
 // ---------------------------------------------------------------------------
 
 /// Result of processing a single inbound wire frame through `NativeProtocolEngine`.
-#[pyclass(module = "bitchat._bitchat_core")]
+#[pyclass(module = "bitchat._bitchat_core", from_py_object)]
 #[derive(Debug, Clone, Default)]
 pub struct NativeInboundResult {
     #[pyo3(get)]

@@ -585,7 +585,7 @@ pub fn tokio_send_framed_packet(
     let addr_str = format!("{}:{}", host, port);
     let timeout = Duration::from_millis(timeout_ms.max(100));
 
-    py.allow_threads(|| {
+    py.detach(|| {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -621,7 +621,7 @@ pub fn tokio_udp_broadcast_beacon(
     port: u16,
 ) -> PyResult<usize> {
     let data = payload.to_vec();
-    let count = py.allow_threads(|| {
+    let count = py.detach(|| {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

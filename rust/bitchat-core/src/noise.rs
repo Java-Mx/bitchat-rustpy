@@ -68,7 +68,7 @@ pub fn determine_handshake_role_raw(
 // NativeNoiseCipherState
 // ---------------------------------------------------------------------------
 
-#[pyclass(module = "bitchat._bitchat_core")]
+#[pyclass(module = "bitchat._bitchat_core", from_py_object)]
 #[derive(Clone)]
 pub struct NativeNoiseCipherState {
     key: Option<[u8; 32]>,
@@ -355,7 +355,7 @@ impl NativeNoiseCipherState {
 // NativeNoiseSymmetricState
 // ---------------------------------------------------------------------------
 
-#[pyclass(module = "bitchat._bitchat_core")]
+#[pyclass(module = "bitchat._bitchat_core", from_py_object)]
 #[derive(Clone)]
 pub struct NativeNoiseSymmetricState {
     hash: [u8; 32],
@@ -1802,7 +1802,7 @@ impl ObservableSessionPhase {
     }
 }
 
-#[pyclass(module = "bitchat._bitchat_core")]
+#[pyclass(module = "bitchat._bitchat_core", from_py_object)]
 #[derive(Clone)]
 pub struct NativeHandshakeStateMachine {
     peer_id: String,

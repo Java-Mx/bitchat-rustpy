@@ -451,7 +451,7 @@ pub fn encode_packet_raw<'py>(
     add_padding: bool,
 ) -> PyResult<Bound<'py, PyBytes>> {
     let encoded = if payload.len() >= 2048 {
-        py.allow_threads(|| {
+        py.detach(|| {
             encode_packet_bytes(
                 version,
                 message_type,

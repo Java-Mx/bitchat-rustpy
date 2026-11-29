@@ -725,7 +725,7 @@ impl NativeMeshRouter {
 // ---------------------------------------------------------------------------
 
 struct NativeQueuedEntry {
-    item: PyObject,
+    item: Py<PyAny>,
     enqueued_at: f64,
     byte_size: usize,
 }
@@ -858,7 +858,7 @@ impl NativeStoreAndForwardQueue {
     pub fn enqueue(
         &mut self,
         target_peer_id: &str,
-        packet: PyObject,
+        packet: Py<PyAny>,
         payload_len: usize,
         now: f64,
     ) -> bool {
@@ -906,7 +906,7 @@ impl NativeStoreAndForwardQueue {
         true
     }
 
-    pub fn dequeue_for_peer(&mut self, target_peer_id: &str, now: f64) -> Vec<PyObject> {
+    pub fn dequeue_for_peer(&mut self, target_peer_id: &str, now: f64) -> Vec<Py<PyAny>> {
         let peer_key = Self::normalize_peer_id(target_peer_id);
         let queue = match self.queues.remove(&peer_key) {
             Some(q) => q,

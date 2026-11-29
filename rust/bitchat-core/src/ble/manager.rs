@@ -120,7 +120,7 @@ fn adapter_snapshot_to_pydict(py: Python<'_>, snap: &BleAdapterSnapshot) -> PyRe
 /// Standalone GIL-free native BLE adapter probe returning a Python dictionary.
 #[pyfunction]
 pub fn probe_native_ble_adapter_raw(py: Python<'_>) -> PyResult<Py<PyDict>> {
-    let snap = py.allow_threads(probe_native_adapter_sync);
+    let snap = py.detach(probe_native_adapter_sync);
     adapter_snapshot_to_pydict(py, &snap)
 }
 
@@ -645,7 +645,7 @@ impl NativeBleTransportManager {
 
     /// Probe hardware Bluetooth adapter/radio without holding Python's GIL.
     pub fn probe_adapter(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
-        let snap = py.allow_threads(probe_native_adapter_sync);
+        let snap = py.detach(probe_native_adapter_sync);
         if let Ok(mut s) = self.state.lock() {
             s.last_adapter = Some(snap.clone());
             s.probe_completed = true;
@@ -670,7 +670,7 @@ impl NativeBleTransportManager {
 
     pub fn start_scan(&self, py: Python<'_>) -> PyResult<()> {
         let state = Arc::clone(&self.state);
-        let res = py.allow_threads(move || {
+        let res = py.detach(move || {
             let mut s = state
                 .lock()
                 .map_err(|_| "BLE state lock poisoned".to_string())?;
@@ -700,7 +700,7 @@ impl NativeBleTransportManager {
 
     pub fn stop_scan(&self, py: Python<'_>) {
         let state = Arc::clone(&self.state);
-        py.allow_threads(move || {
+        py.detach(move || {
             if let Ok(mut s) = state.lock() {
                 s.backend.stop_scan();
                 Self::push_diagnostic(
@@ -723,7 +723,7 @@ impl NativeBleTransportManager {
 
     pub fn start_peripheral(&self, py: Python<'_>) -> PyResult<(bool, bool, String, String)> {
         let state = Arc::clone(&self.state);
-        let res = py.allow_threads(move || {
+        let res = py.detach(move || {
             let mut s = state
                 .lock()
                 .map_err(|_| "BLE state lock poisoned".to_string())?;
@@ -755,7 +755,7 @@ impl NativeBleTransportManager {
 
     pub fn stop_peripheral(&self, py: Python<'_>) {
         let state = Arc::clone(&self.state);
-        py.allow_threads(move || {
+        py.detach(move || {
             if let Ok(mut s) = state.lock() {
                 s.backend.stop_peripheral();
                 Self::push_diagnostic(
@@ -772,7 +772,7 @@ impl NativeBleTransportManager {
     pub fn connect_peer(&self, py: Python<'_>, address: &str) -> PyResult<(usize, String)> {
         let state = Arc::clone(&self.state);
         let addr_owned = address.to_string();
-        let res = py.allow_threads(move || {
+        let res = py.detach(move || {
             let mut s = state
                 .lock()
                 .map_err(|_| "BLE state lock poisoned".to_string())?;
@@ -804,7 +804,7 @@ impl NativeBleTransportManager {
     pub fn disconnect_peer(&self, py: Python<'_>, address: &str) {
         let state = Arc::clone(&self.state);
         let addr_owned = address.to_string();
-        py.allow_threads(move || {
+        py.detach(move || {
             if let Ok(mut s) = state.lock() {
                 s.backend.disconnect_peer(&addr_owned);
                 s.registry
@@ -825,7 +825,7 @@ impl NativeBleTransportManager {
         let state = Arc::clone(&self.state);
         let addr_owned = address.to_string();
         let payload = data.to_vec();
-        let res = py.allow_threads(move || {
+        let res = py.detach(move || {
             let mut s = state
                 .lock()
                 .map_err(|_| "BLE state lock poisoned".to_string())?;
@@ -848,7 +848,7 @@ impl NativeBleTransportManager {
     pub fn notify_clients(&self, py: Python<'_>, data: &[u8]) -> PyResult<usize> {
         let state = Arc::clone(&self.state);
         let payload = data.to_vec();
-        let res = py.allow_threads(move || {
+        let res = py.detach(move || {
             let mut s = state
                 .lock()
                 .map_err(|_| "BLE state lock poisoned".to_string())?;
@@ -1188,7 +1188,7 @@ impl NativeBleTransportManager {
 
     pub fn shutdown(&self, py: Python<'_>) {
         let state = Arc::clone(&self.state);
-        py.allow_threads(move || {
+        py.detach(move || {
             if let Ok(mut s) = state.lock() {
                 s.backend.shutdown();
                 s.registry.clear();

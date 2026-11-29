@@ -347,8 +347,39 @@ async def test_macos_hybrid_bluetooth_settings_renders_truthfully_and_visibly() 
         discovered_count=0,
         active_mtu=185,
     )
-    app, _, bt, py_mgr, _ = _build_app(mac_double)
-    # Simulate active Bleak Central scanning on macOS hybrid bridge
+    app, _, bt, py_mgr, py_srv = _build_app(mac_double)
+    # Simulate active Bleak Central scanning on macOS hybrid bridge without
+    # touching the host OS Bluetooth stack (headless CI runners have no radio).
+    from bitchat.ble.adapter import AdapterInfo
+
+    mac_adapter_info = AdapterInfo(
+        is_available=True,
+        radio_state="on",
+        is_central_supported=True,
+        is_peripheral_supported=False,
+        device_id="CoreBluetooth",
+        name="Apple Bluetooth Controller",
+        address="Protected by macOS CoreBluetooth",
+        backend_name="macOS CoreBluetooth (Rust probe + Bleak central bridge)",
+    )
+    py_mgr.adapter_manager._current_info = mac_adapter_info
+
+    async def _mac_check_adapter() -> AdapterInfo:
+        return mac_adapter_info
+
+    async def _mac_start_discovery() -> None:
+        py_mgr.scanner._is_scanning = True
+
+    async def _mac_stop_discovery() -> None:
+        py_mgr.scanner._is_scanning = False
+
+    async def _mac_srv_start() -> bool:
+        return False
+
+    py_mgr.adapter_manager.check_adapter = _mac_check_adapter  # type: ignore[method-assign]
+    py_mgr.start_discovery = _mac_start_discovery  # type: ignore[method-assign]
+    py_mgr.stop_discovery = _mac_stop_discovery  # type: ignore[method-assign]
+    py_srv.start = _mac_srv_start  # type: ignore[method-assign]
     py_mgr.scanner._is_scanning = True
 
     async with app.run_test(size=(140, 50)) as pilot:

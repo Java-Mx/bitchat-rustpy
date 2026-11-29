@@ -27,7 +27,7 @@
 <!-- Languages & Native Architecture -->
 [![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13%20%28CI%29-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![Rust](https://img.shields.io/badge/Rust-Native%20Core-B7410E?style=flat-square&logo=rust&logoColor=white)](rust/bitchat-core/Cargo.toml)
-[![PyO3](https://img.shields.io/badge/PyO3-0.24%20ABI3-CE422B?style=flat-square&logo=rust&logoColor=white)](rust/bitchat-core/Cargo.toml)
+[![PyO3](https://img.shields.io/badge/PyO3-0.29%20ABI3-CE422B?style=flat-square&logo=rust&logoColor=white)](rust/bitchat-core/Cargo.toml)
 [![Maturin](https://img.shields.io/badge/Maturin-Build%20Backend-2F6F4E?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![Cargo](https://img.shields.io/badge/Cargo-Workspace-8C4A2F?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
 
