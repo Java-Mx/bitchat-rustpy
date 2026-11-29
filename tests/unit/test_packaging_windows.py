@@ -171,7 +171,39 @@ def test_legal_documents_and_inno_setup_script() -> None:
     assert "StopRunningBitChatInDir" in iss_content
     assert 'Name: "startupicon"' in iss_content
     assert 'Name: "uninstallentry"' in iss_content
+    assert 'Name: "firewall"' in iss_content
+    assert 'Name: "firewallpublic"' in iss_content
+    assert "Flags: unchecked" in iss_content
+    assert "PrivilegesRequired=lowest" in iss_content
+    assert "{B17CHA70-B1EC-4E87-99B7-4DA78D0B7001}" in iss_content
+    assert "bitchat-fw-helper.exe" in iss_content
+    assert "ConfigureWindowsFirewallOnInstall" in iss_content
+    assert "CleanupWindowsFirewallOnUninstall" in iss_content
+    assert "ErrorCode = 1223" in iss_content
+    assert "SKIPFIREWALL" in iss_content
+    assert "ALLOWPUBLICFIREWALL" in iss_content
     assert "/REMOVEUSERDATA" in iss_content
+
+
+def test_verify_manifest_elevation_enforces_least_privilege(tmp_path: Path) -> None:
+    """bitchat.exe must stay unelevated while bitchat-fw-helper.exe requires admin."""
+    normal_exe = tmp_path / "bitchat.exe"
+    normal_exe.write_bytes(b"MZ...asInvoker...")
+    helper_exe = tmp_path / "bitchat-fw-helper.exe"
+    helper_exe.write_bytes(b"MZ...requireAdministrator...")
+
+    windows_build.verify_manifest_elevation(normal_exe, expect_require_admin=False)
+    windows_build.verify_manifest_elevation(helper_exe, expect_require_admin=True)
+
+    with pytest.raises(RuntimeError, match="must remain unelevated"):
+        windows_build.verify_manifest_elevation(helper_exe, expect_require_admin=False)
+
+    with pytest.raises(RuntimeError, match="requireAdministrator"):
+        windows_build.verify_manifest_elevation(normal_exe, expect_require_admin=True)
+
+    built_helper = REPO_ROOT / "target" / "release" / "bitchat-fw-helper.exe"
+    if sys.platform == "win32" and built_helper.is_file():
+        windows_build.verify_manifest_elevation(built_helper, expect_require_admin=True)
 
 
 def test_download_page_generation(tmp_path: Path) -> None:
