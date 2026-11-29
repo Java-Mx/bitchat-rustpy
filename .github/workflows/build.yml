@@ -40,10 +40,10 @@ jobs:
       - name: "Build: uv build"
         run: uv build
 
-      - name: Verify wheel/sdist created
+      - name: Verify wheel/sdist created and isolated native extension import
         run: |
           ls -la dist/
-          uv run python -c "
+          uv run --no-project python -c "
           import glob, sys
           wheels = glob.glob('dist/*.whl')
           sdists = glob.glob('dist/*.tar.gz')
@@ -54,6 +54,14 @@ jobs:
           print(f'Build verification succeeded: found {len(wheels)} wheel(s) and {len(sdists)} sdist(s).')
           for artifact in wheels + sdists:
               print(f'  - {artifact}')
+          "
+          WHEEL=$(ls dist/*.whl | head -n 1)
+          uv run --no-project --with "$WHEEL" python -c "
+          import bitchat
+          from bitchat._native import HAS_NATIVE_CORE, _core
+          assert HAS_NATIVE_CORE is True and _core is not None
+          assert _core.native_core_version() == bitchat.__version__
+          print('Isolated wheel import verified:', _core.native_core_version())
           "
 
   package-windows:

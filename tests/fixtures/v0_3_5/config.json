@@ -1,0 +1,27 @@
+{
+  "nickname": "v035-UpgradeUser",
+  "debug": false,
+  "density": "compact",
+  "show_timestamps": true,
+  "accent": "emerald",
+  "transport": "bluetooth",
+  "security_mode": "normal",
+  "max_hops": 5,
+  "inter_fragment_delay_ms": 25,
+  "lan_discovery_port": 41234,
+  "lan_tcp_port": 41235,
+  "keybindings": {
+    "help": "f1",
+    "edit_theme": "f2",
+    "settings": "f3",
+    "peers": "f4",
+    "clear_chat": "ctrl+l",
+    "quit": "ctrl+q",
+    "scroll_up": "pageup",
+    "scroll_down": "pagedown"
+  },
+  "contacts": {
+    "a1b2c3d4e5f60708": "eefd63cd950a9dcafc803c0b887ff5eba5aa573dd613c18aadf0e2bc8e102114",
+    "deadbeef00000000": "4bc9874695838e272273bedd80fadcb27df2a0cc3d4f328adc02c2afa499ca6c"
+  }
+}

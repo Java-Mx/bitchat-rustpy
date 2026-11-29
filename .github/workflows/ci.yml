@@ -20,8 +20,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        python-version: ["3.12", "3.13"]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.13"
+          - os: windows-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.13"
+          - os: macos-latest
+            python-version: "3.12"
     env:
       UV_PYTHON: ${{ matrix.python-version }}
 
@@ -47,17 +56,53 @@ jobs:
       - name: Set up Python (use uv)
         run: uv python install ${{ matrix.python-version }}
 
+      - name: Validate version consistency (pyproject.toml, Cargo.toml, __init__.py)
+        run: |
+          uv run --no-project python -c "
+          import re, tomllib
+          py_v = tomllib.load(open('pyproject.toml', 'rb'))['project']['version']
+          rs_v = tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version']
+          init_text = open('src/bitchat/__init__.py', encoding='utf-8').read()
+          m = re.search(r'^__version__\s*=\s*\"([^\"]+)\"', init_text, re.M)
+          assert m is not None, 'Missing __version__'
+          init_v = m.group(1)
+          assert py_v == rs_v == init_v, f'Version mismatch: pyproject={py_v}, Cargo={rs_v}, __init__={init_v}'
+          print(f'Version consistency OK: {py_v}')
+          "
+
       - name: "Run: cargo fmt --all -- --check"
         run: cargo fmt --all -- --check
 
       - name: "Run: cargo clippy"
         run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
 
-      - name: "Run: cargo test"
+      - name: "Run: cargo test (unit, snow Noise oracle, proptest, golden vectors, fuzz corpus)"
         run: cargo test --workspace --no-default-features
 
       - name: Install dependencies (uv sync --all-groups)
         run: uv sync --all-groups
+
+      - name: Verify compiled Rust native extension import
+        run: |
+          uv run python -c "
+          import bitchat
+          from bitchat._native import HAS_NATIVE_CORE, _core
+          assert HAS_NATIVE_CORE is True and _core is not None
+          assert _core.native_core_version() == bitchat.__version__
+          print('Native Rust core loaded:', _core.native_core_version())
+          "
+
+      - name: Validate Linux desktop entries & icons
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update && sudo apt-get install -y desktop-file-utils
+          for f in \
+            packaging/linux/deb/bitchat.desktop \
+            packaging/linux/appimage/bitchat.desktop \
+            packaging/linux/flatpak/io.github.java_mx.bitchat.desktop \
+            packaging/linux/snap/bitchat.desktop; do
+            desktop-file-validate "$f"
+          done
 
       - name: "Run: ruff check ."
         run: uv run ruff check .
