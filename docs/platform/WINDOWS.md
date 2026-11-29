@@ -20,8 +20,9 @@
 7. [Upgrades & Identity Preservation](#7-upgrades--identity-preservation)
 8. [Uninstallation & User Data Management](#8-uninstallation--user-data-management)
 9. [Legal Documents (Terms of Use & Privacy Policy)](#9-legal-documents-terms-of-use--privacy-policy)
-10. [BLE & WinRT Architecture on Windows](#10-ble--winrt-architecture-on-windows)
-11. [Troubleshooting](#11-troubleshooting)
+10. [Windows Defender Firewall & LAN Discovery Architecture](#10-windows-defender-firewall--lan-discovery-architecture)
+11. [BLE & WinRT Architecture on Windows](#11-ble--winrt-architecture-on-windows)
+12. [Troubleshooting](#12-troubleshooting)
 
 ---
 
@@ -223,7 +224,50 @@ The uninstaller removes:
 
 ---
 
-## 10. BLE & WinRT Architecture on Windows
+## 10. Windows Defender Firewall & LAN Discovery Architecture
+
+BitChat's LAN transport uses two configurable ports (verified from `src/bitchat/network/`):
+
+- **UDP `41234`** — Local subnet peer discovery beacons (`SO_BROADCAST`, `0.0.0.0:41234`).
+- **TCP `41235`** — Encrypted Noise XX peer-to-peer messaging listener (`0.0.0.0:41235`).
+
+### Scoped Elevated Helper (`bitchat-fw-helper.exe`)
+
+- The BitChat desktop application (`bitchat.exe`) **never** runs with Administrator privileges (`asInvoker` / unelevated), and installation remains **user-scope** (`PrivilegesRequired=lowest`, `%LOCALAPPDATA%\Programs\BitChat`).
+- Instead, the Windows installer bundles a dedicated, narrowly scoped native Rust helper (`bitchat-fw-helper.exe`) that embeds a `requireAdministrator` UAC manifest and uses the supported Windows Firewall COM API (`INetFwPolicy2` / `INetFwRule`).
+- During installation (strictly **before** `bitchat.exe` is launched for the first time), Setup prompts via UAC to create two tightly scoped inbound `Allow` rules bound strictly to the exact installed `bitchat.exe` path:
+  - `BitChat LAN Discovery (UDP 41234)` — Inbound, Allow, UDP, `LocalSubnet` remote addresses, `Lan,Wireless` interfaces, `EdgeTraversal=false`, `Private` & `Domain` profiles by default.
+  - `BitChat LAN Messaging (TCP 41235)` — Inbound, Allow, TCP, `LocalSubnet` remote addresses, `Lan,Wireless` interfaces, `EdgeTraversal=false`, `Private` & `Domain` profiles by default.
+- **Public Networks:** Disabled by default. Users on Wi-Fi classified as `Public` can explicitly opt in during Setup (`Also allow BitChat LAN on Public networks`) or later via **Settings → Network & Connectivity → Repair Windows Firewall Rules** (`LocalSubnet` only). BitChat never automatically changes your Windows network profile (`Set-NetConnectionProfile`).
+- **UAC Cancellation:** Declining the UAC prompt never fails installation. BitChat records a pending status (`LAN Firewall: Administrative Permission Required`) so you can run one-click repair anytime in **Settings → Network & Connectivity** or via `bitchat --repair-firewall`.
+- **Conflict Detection & Consent:** Windows Defender Firewall gives explicit inbound `Block` rules (such as Windows-generated `Query User` TCP/UDP rules) precedence over `Allow` rules. BitChat detects conflicting `Block` rules by normalized `bitchat.exe` path and requires explicit user confirmation before removing ONLY those BitChat-matching Block rules. Rules for unrelated applications and enterprise Group Policy / MDM rules (`LAN Firewall: Managed by Organization`) are never modified.
+- **Silent / Unattended Switches:**
+  - `/SKIPFIREWALL` — Skip firewall configuration during setup.
+  - `/CONFIGUREFIREWALL` — Configure `Private`/`Domain` firewall rules during silent install.
+  - `/ALLOWPUBLICFIREWALL` — Explicit opt-in to also include `Public` profile (`LocalSubnet` only) during silent install.
+  - `/REMEDIATEFIREWALLCONFLICTS` — Explicitly authorize removing conflicting BitChat-matching Block rules during silent install.
+- **Clean Uninstall:** Uninstalling BitChat removes ONLY BitChat-owned rules matching that exact installed `bitchat.exe` path while preserving user data (`%USERPROFILE%\.bitchat\`) and unrelated firewall rules.
+
+### Router / AP Isolation Diagnostics
+
+If Windows Defender Firewall reports `LAN Firewall: Configured` on both machines yet peers still cannot discover each other over Wi-Fi, check for Wi-Fi **AP / Client Isolation** or guest-VLAN segmentation on your router, VPN split-tunneling, or third-party endpoint firewalls:
+
+```powershell
+# Verify BitChat LAN diagnostics & effective Windows Firewall status:
+bitchat --configure
+
+# Repair Windows Firewall rules from CLI (add --allow-public for Public Wi-Fi):
+bitchat --repair-firewall
+
+# Test direct TCP reachability to another peer on your subnet:
+Test-NetConnection -ComputerName <PEER_LAN_IP> -Port 41235
+```
+
+> **Note:** The Windows Firewall helper integration is committed on `main` following `v0.4.0` and will ship in the next Windows release after `v0.4.0` (the already-published `v0.4.0` installer artifact predates this integration).
+
+---
+
+## 11. BLE & WinRT Architecture on Windows
 
 ### BLE Considerations
 - Requires Windows 10 (version 1809+) or Windows 11.
@@ -239,7 +283,7 @@ The uninstaller removes:
 
 ---
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 1. **Windows SmartScreen Warning ("Windows protected your PC"):**
    - Because community builds are compiled without a commercial EV/OV certificate (`Status: NotSigned`), Windows Defender SmartScreen displays an unknown publisher prompt.

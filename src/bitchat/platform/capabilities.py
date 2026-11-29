@@ -95,6 +95,8 @@ class LanCapabilities:
 
     udp_discovery: str
     tcp_transport: str
+    firewall: str = "Not applicable"
+    firewall_detail: str = ""
 
 
 @dataclass(frozen=True)
@@ -465,8 +467,11 @@ def detect_network_info(snapshot: NetworkInfo | None = None) -> NetworkCapabilit
 def detect_lan_capabilities(
     udp_port: int = DEFAULT_UDP_PORT,
     tcp_port: int = DEFAULT_TCP_PORT,
+    *,
+    firewall_udp_port: int | None = None,
+    firewall_tcp_port: int | None = None,
 ) -> LanCapabilities:
-    """Validate UDP broadcast binding and TCP transport listening."""
+    """Validate UDP broadcast binding, TCP listening, and Windows Firewall."""
     udp_status = "Available"
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -495,9 +500,27 @@ def detect_lan_capabilities(
         else:
             tcp_status = f"Failed ({e})"
 
+    fw_status = "Not applicable"
+    fw_detail = ""
+    if sys.platform == "win32":
+        from bitchat.platform.windows_firewall import (
+            DEFAULT_LAN_TCP_PORT,
+            DEFAULT_LAN_UDP_PORT,
+            inspect_windows_firewall,
+        )
+
+        fw_diag = inspect_windows_firewall(
+            udp_port=firewall_udp_port or DEFAULT_LAN_UDP_PORT,
+            tcp_port=firewall_tcp_port or DEFAULT_LAN_TCP_PORT,
+        )
+        fw_status = fw_diag.status_label
+        fw_detail = fw_diag.detail
+
     return LanCapabilities(
         udp_discovery=udp_status,
         tcp_transport=tcp_status,
+        firewall=fw_status,
+        firewall_detail=fw_detail,
     )
 
 
@@ -635,11 +658,23 @@ def format_configure_report(report: SystemReport) -> str:
     def _badge(val: str) -> str:
         # Determine checkmark vs cross/warning icon
         lower = val.lower()
+        if any(
+            x in lower
+            for x in (
+                "blocked by existing rule",
+                "not configured",
+                "administrative permission required",
+                "managed by organization",
+                "inspection error",
+            )
+        ):
+            return f"{cross_sym} {val}"
         if (
             any(
                 x in lower
                 for x in (
                     "available",
+                    "configured",
                     "enabled",
                     "connected",
                     "granted",
@@ -749,12 +784,19 @@ def format_configure_report(report: SystemReport) -> str:
             lines.extend(
                 f"  Collection warning {error}" for error in snapshot.collection_errors
             )
+    lan_lines = [
+        "",
+        "LAN",
+        f"  UDP Discovery      {_badge(lan_sec.udp_discovery)}",
+        f"  TCP Transport      {_badge(lan_sec.tcp_transport)}",
+    ]
+    if lan_sec.firewall and lan_sec.firewall != "Not applicable":
+        lan_lines.append(f"  Windows Firewall   {_badge(lan_sec.firewall)}")
+        if lan_sec.firewall_detail:
+            lan_lines.append(f"  Firewall Detail    {lan_sec.firewall_detail}")
     lines.extend(
         [
-            "",
-            "LAN",
-            f"  UDP Discovery      {_badge(lan_sec.udp_discovery)}",
-            f"  TCP Transport      {_badge(lan_sec.tcp_transport)}",
+            *lan_lines,
             "",
             "Configuration",
             f"  BLE                {_badge(cfg_sec.ble)}",

@@ -34,6 +34,30 @@ def main() -> None:
         help="Run system configuration, hardware detection, and diagnostics",
     )
     parser.add_argument(
+        "--repair-firewall",
+        action="store_true",
+        help=(
+            "Configure or repair Windows Defender Firewall rules for BitChat "
+            "LAN discovery & messaging via the elevated helper"
+        ),
+    )
+    parser.add_argument(
+        "--allow-public",
+        action="store_true",
+        help=(
+            "Optional opt-in with --repair-firewall to also allow LocalSubnet "
+            "LAN traffic on Public networks"
+        ),
+    )
+    parser.add_argument(
+        "--remediate-conflicts",
+        action="store_true",
+        help=(
+            "Explicitly authorize removing conflicting inbound Block rules "
+            "matching bitchat.exe during --repair-firewall"
+        ),
+    )
+    parser.add_argument(
         "--startup",
         choices=["enable", "disable", "status"],
         help="Manage per-user Windows sign-in startup (enable, disable, status)",
@@ -129,6 +153,56 @@ def main() -> None:
         else:
             print(format_startup_status())
         sys.exit(0)
+
+    if args.repair_firewall:
+        from bitchat.platform.windows_firewall import (
+            run_windows_firewall_repair,
+        )
+        from bitchat.storage.config import FileConfigStorage
+
+        cfg = FileConfigStorage().load_config()
+        result = run_windows_firewall_repair(
+            operation="repair",
+            udp_port=cfg.lan_discovery_port,
+            tcp_port=cfg.lan_tcp_port,
+            allow_public=bool(args.allow_public),
+            remediate_conflicts=bool(args.remediate_conflicts),
+        )
+        if (
+            result.status == "conflicts_detected"
+            and result.conflicts
+            and not args.remediate_conflicts
+            and sys.stdin.isatty()
+        ):
+            print("Conflicting Windows Defender Firewall inbound Block rule(s) found:")
+            for conflict in result.conflicts:
+                print(
+                    f"  - {conflict.display_name} ({conflict.application_name}): "
+                    f"{conflict.reason}"
+                )
+            reply = (
+                input(
+                    "Remove ONLY these conflicting BitChat Block rule(s) "
+                    "and retry? [y/N]: "
+                )
+                .strip()
+                .lower()
+            )
+            if reply in {"y", "yes"}:
+                result = run_windows_firewall_repair(
+                    operation="repair",
+                    udp_port=cfg.lan_discovery_port,
+                    tcp_port=cfg.lan_tcp_port,
+                    allow_public=bool(args.allow_public),
+                    remediate_conflicts=True,
+                )
+
+        if result.post_diagnostics is not None:
+            print(result.post_diagnostics.status_label)
+            print(result.post_diagnostics.detail)
+        else:
+            print(result.message)
+        sys.exit(0 if result.succeeded else 1)
 
     if args.configure:
         import asyncio

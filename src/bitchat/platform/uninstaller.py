@@ -93,6 +93,7 @@ class UninstallReport:
     removed_shortcuts: list[str] = field(default_factory=list)
     removed_registry_keys: list[str] = field(default_factory=list)
     removed_path_entries: list[str] = field(default_factory=list)
+    removed_firewall_rules: list[str] = field(default_factory=list)
     removed_user_data: list[str] = field(default_factory=list)
     preserved_user_data: list[str] = field(default_factory=list)
     deferred_reboot_deletions: list[str] = field(default_factory=list)
@@ -1031,6 +1032,25 @@ def run_uninstaller(
         else:
             _remove_file_safe(mod_path, report)
 
+    # 4b. Remove BitChat-owned Windows Defender Firewall rules BEFORE deleting helper
+    if include_system_paths and sys.platform == "win32":
+        from bitchat.platform.windows_firewall import run_windows_firewall_repair
+
+        for sdir in discovered.standalone_dirs:
+            helper_exe = sdir / "bitchat-fw-helper.exe"
+            app_exe = sdir / "bitchat.exe"
+            if helper_exe.is_file() and app_exe.is_file():
+                if dry_run:
+                    report.removed_firewall_rules.append(
+                        f"BitChat LAN Firewall rules for {app_exe}"
+                    )
+                else:
+                    fw_res = run_windows_firewall_repair(
+                        operation="uninstall",
+                        app_path=str(app_exe),
+                    )
+                    report.removed_firewall_rules.extend(fw_res.rules_removed)
+
     # 5. Remove standalone installation directories
     for sdir in discovered.standalone_dirs:
         _remove_dir_safe(sdir, report)
@@ -1167,6 +1187,12 @@ def format_uninstall_report(report: UninstallReport) -> str:
         )
         for pe in report.removed_path_entries:
             lines.append(f"  - {pe}")
+    if report.removed_firewall_rules:
+        lines.append(
+            f"Removed Windows Firewall rules ({len(report.removed_firewall_rules)}):"
+        )
+        for fw in report.removed_firewall_rules:
+            lines.append(f"  - {fw}")
     if report.removed_user_data:
         lines.append(
             f"Removed user data directories ({len(report.removed_user_data)}):"

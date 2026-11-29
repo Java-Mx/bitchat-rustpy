@@ -31,6 +31,11 @@ from bitchat.network.adapter import (
     get_cached_network_info_snapshot,
     get_network_info_snapshot,
 )
+from bitchat.platform.windows_firewall import (
+    WindowsFirewallDiagnostics,
+    inspect_windows_firewall,
+    run_windows_firewall_repair,
+)
 from bitchat.protocol.constants import (
     BITCHAT_CHARACTERISTIC_UUID,
     BITCHAT_SERVICE_UUID,
@@ -224,6 +229,88 @@ class UnsavedChangesModal(ModalScreen[bool]):
         self.dismiss(False)
 
 
+class FirewallRepairConfirmModal(ModalScreen[tuple[bool, bool] | None]):
+    """Explicit user consent dialog for conflict removal and/or Public opt-in."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("escape", "cancel", "Cancel", priority=True),
+    ]
+
+    def __init__(self, diagnostics: WindowsFirewallDiagnostics) -> None:
+        super().__init__()
+        self._diag = diagnostics
+
+    def compose(self) -> ComposeResult:
+        lines: list[str] = []
+        if self._diag.conflicting_blocks:
+            lines.append(
+                f"Detected {len(self._diag.conflicting_blocks)} explicit inbound "
+                f"Block rule(s) matching:\n  {self._diag.app_path}\n"
+            )
+            for conflict in self._diag.conflicting_blocks[:4]:
+                lines.append(f"  - {conflict.display_name}: {conflict.reason}")
+            lines.append(
+                "\nExplicit Block rules override Allow rules. Approving repair "
+                "removes ONLY these BitChat-matching Block rules; unrelated "
+                "applications are never modified."
+            )
+        needs_public_choice = (
+            "Public" in self._diag.active_profiles
+            and not self._diag.public_profile_allowed
+        )
+        if needs_public_choice:
+            lines.append(
+                "\nYour active network is currently classified as Public. "
+                "BitChat defaults to Private/Domain networks only, or you may "
+                "explicitly opt in to LocalSubnet LAN access on Public networks."
+            )
+
+        with Vertical(id="unsaved-changes-dialog"):
+            yield Label(
+                "[bold #d29922]Confirm Windows Defender Firewall Repair[/bold #d29922]",
+                id="fw-confirm-title",
+            )
+            yield Static("\n".join(lines), id="fw-confirm-desc")
+            with Horizontal(id="fw-confirm-actions"):
+                if needs_public_choice:
+                    yield Button(
+                        "Allow Private + Public (LocalSubnet)",
+                        id="btn-fw-allow-public",
+                        classes="action-btn",
+                    )
+                    yield Button(
+                        "Allow Private/Domain Only",
+                        id="btn-fw-private-only",
+                        classes="action-btn",
+                    )
+                else:
+                    yield Button(
+                        "Remove Conflicting BitChat Rules & Repair",
+                        id="btn-fw-remediate",
+                        classes="action-btn",
+                    )
+                yield Button(
+                    "Cancel",
+                    id="btn-fw-cancel",
+                    classes="action-btn",
+                )
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        bid = event.button.id
+        has_conflicts = bool(self._diag.conflicting_blocks)
+        if bid == "btn-fw-allow-public":
+            self.dismiss((True, has_conflicts))
+        elif bid == "btn-fw-private-only":
+            self.dismiss((False, has_conflicts))
+        elif bid == "btn-fw-remediate":
+            self.dismiss((self._diag.public_profile_allowed, True))
+        else:
+            self.dismiss(None)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
 class SettingsScreen(ModalScreen[None]):
     """Dedicated settings screen with categories and persistent save indicators."""
 
@@ -296,6 +383,9 @@ class SettingsScreen(ModalScreen[None]):
         self._network_info: Any | None = None
         self._network_info_worker: Any | None = None
         self._network_error: str | None = None
+        self._firewall_info: WindowsFirewallDiagnostics | None = None
+        self._firewall_repair_worker: Any | None = None
+        self._firewall_action_message: str | None = None
         self._bluetooth_info: dict[str, Any] | None = None
         self._bluetooth_info_worker: Any | None = None
         self._bluetooth_error: str | None = None
@@ -656,11 +746,28 @@ class SettingsScreen(ModalScreen[None]):
                         yield Static(
                             id="settings-network-error", classes="safe-ident-display"
                         )
-                        yield Button(
-                            "Retry LAN Transport",
-                            id="btn-settings-network-retry",
-                            classes="action-btn",
+                        yield Label("Windows Defender Firewall (LAN):")
+                        yield Static(
+                            "LAN Firewall: Checking...",
+                            id="settings-network-firewall",
+                            classes="safe-ident-display",
                         )
+                        yield Static(
+                            "",
+                            id="settings-network-firewall-detail",
+                            classes="safe-ident-display",
+                        )
+                        with Horizontal(classes="settings-inline-actions"):
+                            yield Button(
+                                "Retry LAN Transport",
+                                id="btn-settings-network-retry",
+                                classes="action-btn",
+                            )
+                            yield Button(
+                                "Repair Windows Firewall Rules",
+                                id="btn-settings-firewall-repair",
+                                classes="action-btn",
+                            )
 
                     # Category 5: Messaging
                     with Vertical(
@@ -1245,8 +1352,22 @@ class SettingsScreen(ModalScreen[None]):
             exit_on_error=False,
         )
 
+    def _configured_lan_ports(self) -> tuple[int, int]:
+        cfg = self._custom_config or getattr(self.app, "config", None) or AppConfig()
+        udp_port = int(getattr(cfg, "lan_discovery_port", 41234) or 41234)
+        tcp_port = int(getattr(cfg, "lan_tcp_port", 41235) or 41235)
+        with contextlib.suppress(NoMatches, ValueError):
+            u = int(self.query_one("#settings-input-udp-port", Input).value.strip())
+            if 1024 <= u <= 65535:
+                udp_port = u
+        with contextlib.suppress(NoMatches, ValueError):
+            t = int(self.query_one("#settings-input-tcp-port", Input).value.strip())
+            if 1024 <= t <= 65535:
+                tcp_port = t
+        return (udp_port, tcp_port)
+
     async def _refresh_network_information(self, *, force: bool = False) -> None:
-        """Refresh host interface data with a bounded query and visible errors."""
+        """Refresh host interface data and Windows Firewall status asynchronously."""
         started = time.perf_counter()
         try:
             self._network_info = await asyncio.wait_for(
@@ -1263,6 +1384,20 @@ class SettingsScreen(ModalScreen[None]):
         except Exception as error:
             self._network_error = str(error)
             logger.warning("Settings network diagnostics failed: %s", error)
+
+        try:
+            udp_port, tcp_port = self._configured_lan_ports()
+            self._firewall_info = await asyncio.wait_for(
+                asyncio.to_thread(
+                    inspect_windows_firewall,
+                    udp_port=udp_port,
+                    tcp_port=tcp_port,
+                ),
+                timeout=NETWORK_DIAGNOSTICS_TIMEOUT_SECONDS,
+            )
+        except Exception as fw_error:
+            logger.debug("Settings Windows Firewall inspection failed: %s", fw_error)
+
         self._render_network_information()
 
     def _render_network_information(self) -> None:
@@ -1357,10 +1492,33 @@ class SettingsScreen(ModalScreen[None]):
                 "Last initialization/runtime error: "
                 f"{self._network_error or telemetry.get('error_message') or 'None'}"
             ),
+            "#settings-network-firewall": (
+                self._firewall_info.status_label
+                if self._firewall_info is not None
+                else (
+                    "LAN Firewall: Checking..."
+                    if sys.platform == "win32"
+                    else "LAN Firewall: Not Applicable (Non-Windows)"
+                )
+            ),
+            "#settings-network-firewall-detail": (
+                self._firewall_action_message
+                or (
+                    self._firewall_info.detail
+                    if self._firewall_info is not None
+                    else ""
+                )
+            ),
         }
         for selector, value in values.items():
             with contextlib.suppress(NoMatches):
                 self.query_one(selector, Static).update(value)
+
+        with contextlib.suppress(NoMatches):
+            repair_btn = self.query_one("#btn-settings-firewall-repair", Button)
+            repair_btn.disabled = sys.platform != "win32" or (
+                self._firewall_info is not None and self._firewall_info.managed_by_gpo
+            )
 
     def _focus_category(self, category_id: str) -> None:
         """Focus a category button without changing the displayed category."""
@@ -1714,6 +1872,9 @@ class SettingsScreen(ModalScreen[None]):
             if coord is not None and hasattr(coord, "switch_transport"):
                 await coord.switch_transport("lan")
                 self._schedule_network_information_refresh(force=True)
+        elif bid == "btn-settings-firewall-repair":
+            event.stop()
+            await self._handle_repair_windows_firewall()
         elif bid in ("btn-settings-cancel", "btn-settings-back"):
             event.stop()
             self._handle_cancel_or_back()
@@ -1723,6 +1884,97 @@ class SettingsScreen(ModalScreen[None]):
         elif bid == "btn-settings-save":
             event.stop()
             self._save_settings()
+
+    async def _handle_repair_windows_firewall(self) -> None:
+        """Launch explicit user-consented elevated Windows Firewall repair."""
+        if sys.platform != "win32":
+            self._firewall_action_message = (
+                "Windows Defender Firewall repair is only available on Windows."
+            )
+            self._render_network_information()
+            return
+
+        udp_port, tcp_port = self._configured_lan_ports()
+        if self._firewall_info is None:
+            self._firewall_info = await asyncio.to_thread(
+                inspect_windows_firewall,
+                udp_port=udp_port,
+                tcp_port=tcp_port,
+            )
+
+        diag = self._firewall_info
+        if diag is not None and diag.managed_by_gpo:
+            self._firewall_action_message = diag.detail
+            self._render_network_information()
+            return
+
+        needs_confirm = diag is not None and (
+            bool(diag.conflicting_blocks)
+            or ("Public" in diag.active_profiles and not diag.public_profile_allowed)
+        )
+        if needs_confirm and diag is not None:
+
+            def _on_confirm(choice: tuple[bool, bool] | None) -> None:
+                if choice is None:
+                    self._firewall_action_message = (
+                        "Firewall repair cancelled. Existing rules were not modified."
+                    )
+                    self._render_network_information()
+                    return
+                allow_public, remediate_conflicts = choice
+                self._schedule_firewall_repair_worker(
+                    allow_public=allow_public,
+                    remediate_conflicts=remediate_conflicts,
+                )
+
+            self.app.push_screen(FirewallRepairConfirmModal(diag), _on_confirm)
+        else:
+            self._schedule_firewall_repair_worker(
+                allow_public=bool(diag.public_profile_allowed) if diag else False,
+                remediate_conflicts=False,
+            )
+
+    def _schedule_firewall_repair_worker(
+        self, *, allow_public: bool, remediate_conflicts: bool
+    ) -> None:
+        self._firewall_action_message = (
+            "Launching elevated BitChat firewall helper (awaiting Administrator UAC)..."
+        )
+        self._render_network_information()
+        self._firewall_repair_worker = self.run_worker(
+            self._run_firewall_repair(
+                allow_public=allow_public,
+                remediate_conflicts=remediate_conflicts,
+            ),
+            name="settings-firewall-repair",
+            group="settings-firewall-repair",
+            exclusive=True,
+            exit_on_error=False,
+        )
+
+    async def _run_firewall_repair(
+        self, *, allow_public: bool, remediate_conflicts: bool
+    ) -> None:
+        udp_port, tcp_port = self._configured_lan_ports()
+        result = await asyncio.to_thread(
+            run_windows_firewall_repair,
+            operation="repair",
+            udp_port=udp_port,
+            tcp_port=tcp_port,
+            allow_public=allow_public,
+            remediate_conflicts=remediate_conflicts,
+        )
+        if result.post_diagnostics is not None:
+            self._firewall_info = result.post_diagnostics
+        if result.succeeded:
+            self._firewall_action_message = (
+                f"Verified: {self._firewall_info.detail}"
+                if self._firewall_info is not None
+                else result.message
+            )
+        else:
+            self._firewall_action_message = result.message
+        self._render_network_information()
 
     def _restore_defaults(self) -> None:
         """Reset inputs to documented factory defaults and recalculate dirty state."""
