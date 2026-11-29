@@ -28,6 +28,11 @@
     <binary>bitchat</binary>
   </provides>
   <releases>
+    <release version="0.3.5" date="2026-11-29">
+      <description>
+        <p>Phase 3 corrective release: Authoritative native Rust BLE runtime wiring across Windows WinRT and Linux BlueZ (zero competing Python BLE stack), nonblocking BLE role degradation warnings preserving working Central-only or Peripheral-only operation, preserved WinRT GATT status 3 (Aborted) diagnostics, fixed legacy 31-byte BLE companion advertisement payload, and live authoritative Bluetooth Settings telemetry.</p>
+      </description>
+    </release>
     <release version="0.3.4" date="2026-11-19">
       <description>
         <p>Phase 3 release: Native Rust BLE transport architecture (Windows WinRT, Linux BlueZ zbus, macOS CoreBluetooth probe), decoupled Windows GATT provider and companion advertisement lifecycle, bitchat-tui binary DM payload interoperability, live Bluetooth Settings diagnostics with canonical UUIDs, and mouse-click navigation jitter elimination.</p>

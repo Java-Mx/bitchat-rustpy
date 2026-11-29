@@ -5,6 +5,17 @@ All notable changes to this project will be documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.5] - 2026-11-29
+
+### Fixed
+- **Authoritative Native Rust BLE Runtime Integration (`src/bitchat/transport/bluetooth.py`, `src/bitchat/app/session_coordinator.py`, `src/bitchat/app/application.py`):** Wired `BluetoothTransport` on Windows (WinRT) and Linux (BlueZ D-Bus) to delegate all BLE operations (`probe_adapter`, `start_scan`, `stop_scan`, `start_peripheral`, `stop_peripheral`, `connect_peer`, `disconnect_peer`, `write_peer`, `notify_clients`, `drain_events`, `get_telemetry`, `shutdown`) directly to a single authoritative `NativeBleTransportManager` initialized with real local peer identity and nickname, eliminating parallel Python `BLEManager`/`BLEServer` runtime competition.
+- **Persistent Blocking BLE Error Dialog on Nonfatal Peripheral Failures (`src/bitchat/tui/app.py`, `src/bitchat/tui/screens/connection.py`, `src/bitchat/transport/bluetooth.py`):** Fixed `on_ble_warning_reported()`, `ConnectionModal.action_select_ble()`, and `_handle_transport_switch()` so nonfatal Peripheral-only or Central-only degradation continues in `Operational (Central-only)` / `Operational (Peripheral-only)` mode with concise deduplicated nonblocking warnings while preserving `BLEErrorModal` for genuine fatal failures (both roles failed, radio off, or adapter missing) and isolating LAN/Offline modes from stale BLE warnings.
+- **Native Rust GATT Status 3 Failure Preservation & Legacy 31-Byte Companion Adv Fix (`rust/bitchat-core/src/ble/windows_winrt.rs`, `manager.rs`, `types.rs`, `linux_bluez.rs`, `macos_corebt.rs`):** Added `PeripheralDiagnostics` so WinRT GATT advertising status `3` (`Aborted`), failed stage, error source, and HRESULT persist across `get_telemetry()` and `refresh_diagnostics()` calls instead of reverting to `"Stopped"` / `"Idle (Supported)"`; removed the over-limit 9-byte `LocalName` from the 26-byte companion manufacturer publisher payload so companion advertising starts cleanly (`Active (Started (2))`) on Intel AX211 hardware while keeping `advertising_active` strictly tied to GATT Peripheral status.
+- **Live Authoritative Bluetooth Settings Telemetry (`src/bitchat/tui/screens/settings.py`):** Bound Settings Bluetooth refresh directly to the authoritative production `BluetoothTransport` (`refresh_diagnostics()` serialized with an asyncio lock), added full native runtime capability/active breakdown and GATT error/stage/code/HRESULT fields, added safe worker cancellation on category switch/unmount, and surfaced probe exceptions visibly.
+
+### Added
+- **Phase 3 Corrective Verification Suite (`tests/unit/test_phase3_corrective_native_ble_and_severity.py`, `rust/bitchat-core/src/ble/mod.rs`):** Added spy-backed native BLE wiring assertions proving zero Python BLE runtime competition, explicit Cases A–F warning-vs-fatal dialog tests, full Settings lifecycle telemetry tests, and end-to-end Noise XX + fragmented bidirectional encrypted DM + reconnect tests over the real `BluetoothTransport` native event path.
+
 ## [0.3.4] - 2026-11-19
 
 ### Added

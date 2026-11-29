@@ -9,15 +9,15 @@
 | Field | Value |
 |---|---|
 | **Application** | BitChat (`Java-Mx.BitChat`) |
-| **Version** | `0.3.4` |
+| **Version** | `0.3.5` |
 | **Publisher** | `Java-Mx` |
 | **Platform / Architecture** | Windows 10 (1809+) & Windows 11 (`x64`) |
-| **Installer Filename** | `BitChat-0.3.4-windows-x64.exe` |
-| **Installer File Size** | 18.74 MB (19,647,759 bytes) |
-| **Release Date** | `2026-11-19` |
-| **SHA-256 Checksum** | `87E534E94D5BA73C08352D34B29D594B82174BE77AEA3EF9584B3E881FDE8C92` |
+| **Installer Filename** | `BitChat-0.3.5-windows-x64.exe` |
+| **Installer File Size** | Pending `v0.3.5` canonical build |
+| **Release Date** | `2026-11-29` |
+| **SHA-256 Checksum** | `0000000000000000000000000000000000000000000000000000000000000000` |
 | **Digital Signature Status** | NotSigned — No commercial code-signing certificate configured yet. Do not treat as a Microsoft-verified publisher until a real certificate signature is verified. Always verify the SHA-256 checksum below. |
-| **Official Download URL** | [https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.3.4/BitChat-0.3.4-windows-x64.exe](https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.3.4/BitChat-0.3.4-windows-x64.exe) |
+| **Official Download URL** | [https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.3.5/BitChat-0.3.5-windows-x64.exe](https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.3.5/BitChat-0.3.5-windows-x64.exe) |
 | **All Releases** | [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) |
 
 ---
@@ -44,32 +44,33 @@ Before downloading or installing BitChat, please review:
 
 ---
 
-## All Official `v0.3.4` Release Assets & SHA-256 Checksums
+## All Official `v0.3.5` Release Assets & SHA-256 Checksums
 
-All official release artifacts are available on the [Official GitHub Release (`v0.3.4`)](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.3.4):
+All official release artifacts are available on the [Official GitHub Release (`v0.3.5`)](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.3.5):
 
 | Platform / Format | Asset Filename | SHA-256 Checksum |
 |---|---|---|
-| **Windows x64 Installer** | `BitChat-0.3.4-windows-x64.exe` | `87E534E94D5BA73C08352D34B29D594B82174BE77AEA3EF9584B3E881FDE8C92` |
-| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.3.4_amd64.deb` | `87E534E94D5BA73C08352D34B29D594B82174BE77AEA3EF9584B3E881FDE8C92` |
-| **Linux AppImage (`x86_64`)** | `BitChat-0.3.4-x86_64.AppImage` | `87E534E94D5BA73C08352D34B29D594B82174BE77AEA3EF9584B3E881FDE8C92` |
-| **Windows Wheel (`cp312-abi3`)** | `bitchat-0.3.4-cp312-abi3-win_amd64.whl` | `87E534E94D5BA73C08352D34B29D594B82174BE77AEA3EF9584B3E881FDE8C92` |
-| **Linux Wheel (`cp312-abi3`)** | `bitchat-0.3.4-cp312-abi3-linux_x86_64.whl` | `87E534E94D5BA73C08352D34B29D594B82174BE77AEA3EF9584B3E881FDE8C92` |
-| **Source Archive (`sdist`)** | `bitchat-0.3.4.tar.gz` | `87E534E94D5BA73C08352D34B29D594B82174BE77AEA3EF9584B3E881FDE8C92` |
+| **Windows x64 Installer** | `BitChat-0.3.5-windows-x64.exe` | `0000000000000000000000000000000000000000000000000000000000000000` |
+| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.3.5_amd64.deb` | `0000000000000000000000000000000000000000000000000000000000000000` |
+| **Linux AppImage (`x86_64`)** | `BitChat-0.3.5-x86_64.AppImage` | `0000000000000000000000000000000000000000000000000000000000000000` |
+| **Windows Wheel (`cp312-abi3`)** | `bitchat-0.3.5-cp312-abi3-win_amd64.whl` | `0000000000000000000000000000000000000000000000000000000000000000` |
+| **Linux Wheel (`cp312-abi3`)** | `bitchat-0.3.5-cp312-abi3-linux_x86_64.whl` | `0000000000000000000000000000000000000000000000000000000000000000` |
+| **macOS Apple Silicon Wheel (`cp312-abi3`)** | `bitchat-0.3.5-cp312-abi3-macosx_11_0_arm64.whl` | `0000000000000000000000000000000000000000000000000000000000000000` |
+| **Source Archive (`sdist`)** | `bitchat-0.3.5.tar.gz` | `0000000000000000000000000000000000000000000000000000000000000000` |
 
 ---
 
 ## Checksum & Signature Verification
 
-After downloading `BitChat-0.3.4-windows-x64.exe`, verify its integrity in PowerShell before running Setup:
+After downloading `BitChat-0.3.5-windows-x64.exe`, verify its integrity in PowerShell before running Setup:
 
 ```powershell
 # 1. Verify SHA-256 Checksum
-Get-FileHash .\BitChat-0.3.4-windows-x64.exe -Algorithm SHA256
-# Expected: 87E534E94D5BA73C08352D34B29D594B82174BE77AEA3EF9584B3E881FDE8C92
+Get-FileHash .\BitChat-0.3.5-windows-x64.exe -Algorithm SHA256
+# Expected: 0000000000000000000000000000000000000000000000000000000000000000
 
 # 2. Inspect Authenticode Signature
-Get-AuthenticodeSignature .\BitChat-0.3.4-windows-x64.exe | Format-List *
+Get-AuthenticodeSignature .\BitChat-0.3.5-windows-x64.exe | Format-List *
 ```
 
 ---
@@ -77,8 +78,8 @@ Get-AuthenticodeSignature .\BitChat-0.3.4-windows-x64.exe | Format-List *
 ## Installation, Startup, Upgrade & Uninstallation
 
 ### Interactive Setup Wizard
-Run `BitChat-0.3.4-windows-x64.exe` to step through the 7-screen setup wizard:
-1. **Welcome** — BitChat branding, version `0.3.4`, and publisher (`Java-Mx`).
+Run `BitChat-0.3.5-windows-x64.exe` to step through the 7-screen setup wizard:
+1. **Welcome** — BitChat branding, version `0.3.5`, and publisher (`Java-Mx`).
 2. **Terms of Use** — Scrollable Terms of Use with required acceptance checkbox.
 3. **Privacy Policy** — Scrollable Privacy Policy with required acknowledgment checkbox.
 4. **Installation Location** — Defaults to `%LOCALAPPDATA%\Programs\BitChat` with permission, disk-space, and conflict validation.
