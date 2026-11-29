@@ -863,16 +863,21 @@ class SettingsScreen(ModalScreen[None]):
             exit_on_error=False,
         )
 
+    def _get_bluetooth_transport(self) -> Any | None:
+        """Return the coordinator's authoritative Bluetooth transport if available."""
+        coord = getattr(self.app, "coordinator", None)
+        if coord is None:
+            return None
+        transports = getattr(coord, "_transports", None)
+        if isinstance(transports, dict) and transports.get("bluetooth") is not None:
+            return transports.get("bluetooth")
+        return getattr(coord, "ble_transport", None)
+
     async def _refresh_bluetooth_information(self) -> None:
         """Query live telemetry from the authoritative BluetoothTransport manager."""
         started = time.perf_counter()
         try:
-            coord = getattr(self.app, "coordinator", None)
-            bt_trans = (
-                coord._transports.get("bluetooth")
-                if coord is not None and hasattr(coord, "_transports")
-                else None
-            )
+            bt_trans = self._get_bluetooth_transport()
             if bt_trans is not None and hasattr(bt_trans, "refresh_diagnostics"):
                 telem = await asyncio.wait_for(
                     bt_trans.refresh_diagnostics(),
@@ -966,13 +971,8 @@ class SettingsScreen(ModalScreen[None]):
         self._render_bluetooth_information()
 
     def _render_bluetooth_information(self) -> None:
-        """Render all 24 live Bluetooth diagnostics truthfully with zero blank boxes."""
-        coord = getattr(self.app, "coordinator", None)
-        bt_trans = (
-            coord._transports.get("bluetooth")
-            if coord is not None and hasattr(coord, "_transports")
-            else None
-        )
+        """Render all live Bluetooth diagnostics truthfully with zero blank boxes."""
+        bt_trans = self._get_bluetooth_transport()
         live_telem: dict[str, Any] = {}
         if bt_trans is not None and hasattr(bt_trans, "get_telemetry"):
             with contextlib.suppress(Exception):
@@ -982,12 +982,24 @@ class SettingsScreen(ModalScreen[None]):
         if self._bluetooth_info:
             telem.update(self._bluetooth_info)
         if live_telem:
-            for key, val in live_telem.items():
-                if (
-                    val not in (None, "", "Not checked", "Not initialized")
-                    or key not in telem
-                ):
-                    telem[key] = val
+            live_is_authoritative = bool(
+                live_telem.get("native_adapter_probed")
+                or live_telem.get("native_runtime_active")
+                or live_telem.get("adapter_available")
+            )
+            if live_is_authoritative:
+                telem.update(live_telem)
+            else:
+                for key, val in live_telem.items():
+                    if (
+                        val not in (None, "", "Not checked", "Not initialized")
+                        or key not in telem
+                    ):
+                        telem[key] = val
+
+        gatt_info: dict[str, Any] = (
+            dict(telem["gatt"]) if isinstance(telem.get("gatt"), dict) else {}
+        )
 
         default_backend = (
             "Windows WinRT (Rust native)"
@@ -998,15 +1010,27 @@ class SettingsScreen(ModalScreen[None]):
         )
         backend_name = str(telem.get("backend_name") or default_backend)
         overall_status = str(telem.get("overall_ble_status") or "Not initialized")
-        adapter_avail = bool(telem.get("adapter_available", False))
+        adapter_avail = bool(
+            telem.get("adapter_available", telem.get("adapter_present", False))
+        )
         ble_avail = bool(telem.get("ble_supported", adapter_avail))
         adapter_name = str(
             telem.get("adapter_name")
-            or ("Detected" if adapter_avail else "Not initialized")
+            or ("Detected" if adapter_avail else "Unavailable")
         )
         adapter_addr = str(telem.get("adapter_address") or "Unavailable")
-        adapter_id = str(telem.get("adapter_id") or "Unavailable")
-        radio_state = str(telem.get("adapter_state") or "Not initialized")
+        adapter_id = str(
+            telem.get("adapter_id") or telem.get("device_id") or "Unavailable"
+        )
+        radio_state = str(
+            telem.get("adapter_state")
+            or (
+                str(telem["radio_state"]).capitalize()
+                if telem.get("radio_state")
+                else "Not initialized"
+            )
+        )
+        radio_off = radio_state.lower() in ("off", "disabled")
         central_sup = bool(telem.get("central_supported", False))
         periph_sup = bool(telem.get("peripheral_supported", False))
         central_status = str(
@@ -1014,23 +1038,75 @@ class SettingsScreen(ModalScreen[None]):
             or (
                 "Active (Scanning)"
                 if telem.get("scanner_status") == "Active"
+                or telem.get("native_scanner_running")
+                else "Bluetooth disabled"
+                if adapter_avail and radio_off
                 else "Idle (Supported)"
-                if central_sup
-                else "Not initialized"
+                if adapter_avail and central_sup
+                else "Not supported"
+                if adapter_avail
+                else "Unavailable"
             )
+        )
+        gatt_adv_active = bool(
+            telem.get(
+                "advertising_active",
+                telem.get(
+                    "native_peripheral_running",
+                    gatt_info.get("is_advertising", False),
+                ),
+            )
+        )
+        peripheral_err_raw = telem.get("peripheral_error") or gatt_info.get(
+            "last_error"
         )
         peripheral_status = str(
             telem.get("peripheral_status")
             or (
                 "Active (GATT Ready)"
-                if telem.get("advertising_active")
+                if gatt_adv_active
+                else f"Failed — {peripheral_err_raw}"
+                if peripheral_err_raw
+                else "Bluetooth disabled"
+                if adapter_avail and radio_off
                 else "Idle (Supported)"
-                if periph_sup
+                if adapter_avail and periph_sup
                 else "Not supported"
+                if adapter_avail
+                else "Unavailable"
             )
         )
-        gatt_status = str(telem.get("gatt_server_status") or "Not initialized")
-        adv_status = str(telem.get("discovery_advertisement_status") or "Inactive")
+        gatt_status = str(
+            telem.get("gatt_server_status")
+            or gatt_info.get("gatt_server_status")
+            or "Not initialized"
+        )
+        svc_registered = bool(
+            telem.get(
+                "gatt_service_created", gatt_info.get("service_registered", False)
+            )
+        )
+        char_registered = bool(
+            telem.get(
+                "gatt_characteristic_created",
+                gatt_info.get("characteristic_registered", False),
+            )
+        )
+        gatt_display = (
+            f"{gatt_status} | "
+            f"Service: {'Registered' if svc_registered else 'Not registered'} | "
+            f"Characteristic: {'Registered' if char_registered else 'Not registered'}"
+        )
+        companion_adv_active = bool(telem.get("companion_advertising_active", False))
+        adv_status = str(
+            telem.get("discovery_advertisement_status")
+            or gatt_info.get("discovery_advertisement_status")
+            or ("Active" if companion_adv_active else "Inactive")
+        )
+        adv_display = (
+            f"Advertising: {'Active' if gatt_adv_active else 'Inactive'} | "
+            f"Companion: {adv_status}"
+        )
         svc_uuid = str(telem.get("service_uuid") or BITCHAT_SERVICE_UUID.upper())
         char_uuid = str(
             telem.get("characteristic_uuid") or BITCHAT_CHARACTERISTIC_UUID.upper()
@@ -1044,20 +1120,30 @@ class SettingsScreen(ModalScreen[None]):
             or 0
         )
         server_clients = int(telem.get("connected_server_clients_count", 0) or 0)
-        mtu_val = int(telem.get("active_mtu", 185) or 185)
+        mtu_raw = telem.get("active_mtu")
+        mtu_display = (
+            f"{int(mtu_raw)}B"
+            if isinstance(mtu_raw, (int, float)) and int(mtu_raw) > 0
+            else "Unavailable"
+        )
 
         last_err = (
             self._bluetooth_error
-            or telem.get("peripheral_error")
+            or peripheral_err_raw
             or telem.get("central_error")
             or telem.get("error_message")
             or "None"
         )
-        failed_stage = telem.get("failed_stage") or "None"
-        error_code = (
-            str(telem["error_code"]) if telem.get("error_code") is not None else "None"
+        failed_stage = (
+            telem.get("failed_stage") or gatt_info.get("failed_stage") or "None"
         )
-        hresult = telem.get("hresult") or "None"
+        raw_err_code = (
+            telem.get("error_code")
+            if telem.get("error_code") is not None
+            else gatt_info.get("error_code")
+        )
+        error_code = str(raw_err_code) if raw_err_code is not None else "None"
+        hresult = telem.get("hresult") or gatt_info.get("hresult") or "None"
         err_display = f"{last_err} | Stage: {failed_stage} | Code: {error_code} | HRESULT: {hresult}"
 
         # Truthful native Rust BLE runtime status (never assumes HAS_NATIVE_CORE == active)
@@ -1117,10 +1203,10 @@ class SettingsScreen(ModalScreen[None]):
                 f"[dim #e6edf3]{peripheral_status}[/dim #e6edf3]"
             ),
             "#settings-static-ble-gatt-status": (
-                f"[dim #e6edf3]{gatt_status}[/dim #e6edf3]"
+                f"[dim #e6edf3]{gatt_display}[/dim #e6edf3]"
             ),
             "#settings-static-ble-adv-status": (
-                f"[dim #e6edf3]{adv_status}[/dim #e6edf3]"
+                f"[dim #e6edf3]{adv_display}[/dim #e6edf3]"
             ),
             "#settings-static-ble-central": (
                 f"[dim #e6edf3]{central_status}[/dim #e6edf3]"
@@ -1129,7 +1215,7 @@ class SettingsScreen(ModalScreen[None]):
                 f"[dim #e6edf3]Discovered: {disc_count} | "
                 f"Connected Central: {central_count} | "
                 f"Server Clients: {server_clients} | "
-                f"ATT MTU: {mtu_val}B[/dim #e6edf3]"
+                f"ATT MTU: {mtu_display}[/dim #e6edf3]"
             ),
             "#settings-static-ble-error": f"[dim #e6edf3]{err_display}[/dim #e6edf3]",
             "#settings-static-ble-refresh": f"[dim #8b949e]{refresh_str}[/dim #8b949e]",
