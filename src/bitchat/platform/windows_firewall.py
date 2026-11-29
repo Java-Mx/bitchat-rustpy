@@ -555,6 +555,15 @@ def resolve_bitchat_executable_path(explicit_path: str | None = None) -> str:
         if default_exe.is_file():
             return str(default_exe.resolve())
 
+    # Fallback to locally built standalone bundle or venv launcher bitchat.exe
+    repo_root = Path(__file__).resolve().parent.parent.parent.parent
+    for extra in (
+        repo_root / "dist" / "bitchat" / "bitchat.exe",
+        Path(sys.executable).resolve().parent / "bitchat.exe",
+    ):
+        if extra.is_file():
+            return str(extra.resolve())
+
     return str(Path(sys.executable).resolve())
 
 
@@ -869,7 +878,7 @@ def inspect_windows_firewall(
             conflicting_blocks=(),
             third_party_firewalls=(),
             helper_path=helper_str,
-            detail=f"Could not inspect Windows Defender Firewall: {exc}",
+            detail="Unable to query Windows Defender Firewall status right now.",
             error=str(exc),
         )
 
@@ -1028,15 +1037,30 @@ def run_windows_firewall_repair(
         )
 
     resolved_app = resolve_bitchat_executable_path(app_path)
-    helper_exe = locate_firewall_helper(resolved_app)
+    try:
+        validated_app = validate_bitchat_exe_path(resolved_app)
+    except ValueError as exc:
+        logger.debug("Firewall repair skipped for non-bitchat executable: %s", exc)
+        return FirewallRepairResult(
+            succeeded=False,
+            status="app_not_installed",
+            exit_code=EXIT_INVALID_ARGS,
+            message=(
+                "Windows Firewall auto-repair applies to the installed BitChat "
+                "Windows app (bitchat.exe). Install BitChat using the official "
+                "Windows installer or run the standalone bitchat.exe."
+            ),
+        )
+
+    helper_exe = locate_firewall_helper(validated_app)
     if helper_exe is None:
         return FirewallRepairResult(
             succeeded=False,
             status="helper_missing",
             exit_code=EXIT_FIREWALL_API_ERROR,
             message=(
-                "BitChat Windows Firewall helper (bitchat-fw-helper.exe) was not "
-                "found. Reinstall BitChat using the official Windows installer."
+                "BitChat Windows Firewall helper was not found. "
+                "Reinstall BitChat using the official Windows installer."
             ),
         )
 
@@ -1047,7 +1071,7 @@ def run_windows_firewall_repair(
     try:
         args = build_helper_cli_arguments(
             operation,
-            resolved_app,
+            validated_app,
             udp_port=udp_port,
             tcp_port=tcp_port,
             allow_public=allow_public,
@@ -1109,11 +1133,15 @@ def run_windows_firewall_repair(
             post_diagnostics=post_diag,
         )
     except Exception as exc:
+        logger.warning("Failed running Windows Firewall helper: %s", exc)
         return FirewallRepairResult(
             succeeded=False,
             status="error",
             exit_code=EXIT_FIREWALL_API_ERROR,
-            message=f"Failed running Windows Firewall helper: {exc}",
+            message=(
+                "Unable to complete Windows Defender Firewall repair. "
+                "Verify Administrator permission (UAC) and try again."
+            ),
         )
     finally:
         with contextlib.suppress(OSError):

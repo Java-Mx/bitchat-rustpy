@@ -604,8 +604,33 @@ def test_cli_repair_firewall_flag_invokes_repair_and_exits_cleanly(
 
 
 class _SettingsHostApp(App[None]):
+    CSS_PATH = str(
+        Path(__file__).resolve().parent.parent.parent
+        / "src"
+        / "bitchat"
+        / "tui"
+        / "styles"
+        / "app.tcss"
+    )
+
     def compose(self) -> ComposeResult:
         yield Static("host")
+
+
+def test_repair_with_non_bitchat_python_exe_returns_clean_message(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Never expose raw .venv / python.exe / code paths in firewall UI errors."""
+    monkeypatch.setattr(sys, "platform", "win32")
+    res = run_windows_firewall_repair(
+        app_path=r"D:\bitchat-python\.venv\Scripts\python.exe"
+    )
+    assert res.succeeded is False
+    assert res.status == "app_not_installed"
+    assert ".venv" not in res.message
+    assert "python.exe" not in res.message
+    assert "D:\\" not in res.message
+    assert "bitchat.exe" in res.message
 
 
 @pytest.mark.asyncio
@@ -701,8 +726,25 @@ async def test_settings_network_ui_displays_firewall_and_requires_consent_on_con
         assert isinstance(app.screen, FirewallRepairConfirmModal)
         assert repair_calls == []
 
-        # Approving Private + Public (LocalSubnet) triggers repair with explicit flags
-        app.screen.query_one("#btn-fw-allow-public", Button).press()
+        # Verify modal is centered with transparent backdrop and unclipped buttons
+        modal_screen = app.screen
+        dialog = modal_screen.query_one("#fw-confirm-dialog")
+        assert dialog.region.x > 0
+        assert dialog.region.y > 0
+        assert dialog.region.right <= app.size.width
+        assert modal_screen.styles.background.a < 1.0
+        for btn_id in (
+            "#btn-fw-allow-public",
+            "#btn-fw-private-only",
+            "#btn-fw-cancel",
+        ):
+            btn = modal_screen.query_one(btn_id, Button)
+            assert btn.region.x >= dialog.region.x
+            assert btn.region.right <= dialog.region.right
+            assert btn.region.width >= 8
+
+        # Approving Private + Public triggers repair with explicit flags
+        modal_screen.query_one("#btn-fw-allow-public", Button).press()
         await pilot.pause(0.25)
 
         assert len(repair_calls) == 1

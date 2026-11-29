@@ -245,7 +245,7 @@ class FirewallRepairConfirmModal(ModalScreen[tuple[bool, bool] | None]):
         if self._diag.conflicting_blocks:
             lines.append(
                 f"Detected {len(self._diag.conflicting_blocks)} explicit inbound "
-                f"Block rule(s) matching:\n  {self._diag.app_path}\n"
+                "Block rule(s) targeting BitChat:"
             )
             for conflict in self._diag.conflicting_blocks[:4]:
                 lines.append(f"  - {conflict.display_name}: {conflict.reason}")
@@ -259,33 +259,47 @@ class FirewallRepairConfirmModal(ModalScreen[tuple[bool, bool] | None]):
             and not self._diag.public_profile_allowed
         )
         if needs_public_choice:
+            if lines:
+                lines.append("")
             lines.append(
-                "\nYour active network is currently classified as Public. "
+                "Your active network is currently classified as Public. "
                 "BitChat defaults to Private/Domain networks only, or you may "
                 "explicitly opt in to LocalSubnet LAN access on Public networks."
             )
 
-        with Vertical(id="unsaved-changes-dialog"):
+        grid_classes = (
+            "footer-action-grid"
+            if needs_public_choice
+            else "footer-action-grid two-col"
+        )
+
+        with Vertical(id="fw-confirm-dialog"):
             yield Label(
                 "[bold #d29922]Confirm Windows Defender Firewall Repair[/bold #d29922]",
                 id="fw-confirm-title",
             )
             yield Static("\n".join(lines), id="fw-confirm-desc")
-            with Horizontal(id="fw-confirm-actions"):
+            with (
+                Horizontal(id="fw-confirm-actions"),
+                Grid(
+                    id="fw-confirm-footer-buttons",
+                    classes=grid_classes,
+                ),
+            ):
                 if needs_public_choice:
                     yield Button(
-                        "Allow Private + Public (LocalSubnet)",
+                        "Allow Private + Public",
                         id="btn-fw-allow-public",
                         classes="action-btn",
                     )
                     yield Button(
-                        "Allow Private/Domain Only",
+                        "Private / Domain Only",
                         id="btn-fw-private-only",
                         classes="action-btn",
                     )
                 else:
                     yield Button(
-                        "Remove Conflicting BitChat Rules & Repair",
+                        "Repair & Remove Blocks",
                         id="btn-fw-remediate",
                         classes="action-btn",
                     )
