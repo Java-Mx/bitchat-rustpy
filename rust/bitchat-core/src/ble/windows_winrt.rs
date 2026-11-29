@@ -15,10 +15,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use tokio::sync::mpsc;
-use windows::core::{GUID, HSTRING};
+use windows::core::GUID;
 use windows::Devices::Bluetooth::Advertisement::{
-    BluetoothLEAdvertisement, BluetoothLEAdvertisementDataSection,
-    BluetoothLEAdvertisementDataTypes, BluetoothLEAdvertisementPublisher,
+    BluetoothLEAdvertisement, BluetoothLEAdvertisementDataTypes, BluetoothLEAdvertisementPublisher,
     BluetoothLEAdvertisementPublisherStatus, BluetoothLEAdvertisementReceivedEventArgs,
     BluetoothLEAdvertisementWatcher, BluetoothLEAdvertisementWatcherStoppedEventArgs,
     BluetoothLEManufacturerData, BluetoothLEScanningMode,
@@ -42,10 +41,14 @@ use crate::ble::advertisement::{
     validate_gatt_characteristic,
 };
 use crate::ble::types::{
-    BleAdapterSnapshot, BleRuntimeEvent, BleWriteMode, BITCHAT_CHARACTERISTIC_UUID_STR,
-    BITCHAT_CHARACTERISTIC_UUID_U128, BITCHAT_MANUFACTURER_ID, BITCHAT_SERVICE_UUID_STR,
-    BITCHAT_SERVICE_UUID_U128, DEFAULT_BLE_MTU, MIN_BLE_MTU,
+    now_unix_seconds, BleAdapterSnapshot, BleRuntimeEvent, BleWriteMode, PeripheralDiagnostics,
+    BITCHAT_CHARACTERISTIC_UUID_STR, BITCHAT_CHARACTERISTIC_UUID_U128, BITCHAT_MANUFACTURER_ID,
+    BITCHAT_SERVICE_UUID_STR, BITCHAT_SERVICE_UUID_U128, DEFAULT_BLE_MTU, MIN_BLE_MTU,
 };
+
+fn format_winrt_hresult(err: &windows::core::Error) -> String {
+    format!("0x{:08X}", err.code().0 as u32)
+}
 
 fn guid_from_u128(v: u128) -> GUID {
     GUID::from_u128(v)
@@ -301,11 +304,8 @@ struct ActiveCentralLink {
 struct PeripheralRuntime {
     provider: GattServiceProvider,
     characteristic: GattLocalCharacteristic,
-    companion_publisher: Option<BluetoothLEAdvertisementPublisher>,
     gatt_active: bool,
-    companion_active: bool,
     gatt_status_text: String,
-    companion_status_text: String,
     last_value: Arc<Mutex<Vec<u8>>>,
 }
 
@@ -317,6 +317,8 @@ pub struct WindowsBleBackend {
     watcher_stopped_token: Option<EventRegistrationToken>,
     central_links: HashMap<String, ActiveCentralLink>,
     peripheral: Option<PeripheralRuntime>,
+    companion_publisher: Option<BluetoothLEAdvertisementPublisher>,
+    peripheral_diag: PeripheralDiagnostics,
     local_peer_id_hex: String,
 }
 
@@ -329,8 +331,31 @@ impl WindowsBleBackend {
             watcher_stopped_token: None,
             central_links: HashMap::new(),
             peripheral: None,
+            companion_publisher: None,
+            peripheral_diag: PeripheralDiagnostics::default(),
             local_peer_id_hex: String::new(),
         }
+    }
+
+    fn record_peripheral_failure(
+        &mut self,
+        stage: &str,
+        source: &str,
+        status_label: String,
+        error_message: String,
+        error_code: Option<i32>,
+        hresult: Option<String>,
+    ) -> String {
+        self.peripheral_diag.init_state = "Failed".to_string();
+        self.peripheral_diag.gatt_advertising_active = false;
+        self.peripheral_diag.gatt_advertisement_status = status_label;
+        self.peripheral_diag.last_gatt_error = Some(error_message.clone());
+        self.peripheral_diag.last_gatt_error_code = error_code;
+        self.peripheral_diag.last_gatt_hresult = hresult;
+        self.peripheral_diag.last_gatt_stage = Some(stage.to_string());
+        self.peripheral_diag.last_gatt_error_source = Some(source.to_string());
+        self.peripheral_diag.last_diagnostic_timestamp = now_unix_seconds();
+        error_message
     }
 
     pub fn set_identity(&mut self, peer_id_hex: &str) {
@@ -703,70 +728,238 @@ impl WindowsBleBackend {
     /// Start native Windows WinRT GATT Peripheral server AND decoupled optional
     /// companion manufacturer advertisement.
     ///
+    /// Preserves exact WinRT GATT failure state (including status 3 / Aborted)
+    /// across subsequent telemetry queries instead of collapsing failures to
+    /// `"Stopped"`.
+    ///
     /// Returns `(gatt_active, companion_active, gatt_status_text, companion_status_text)`.
     pub fn start_peripheral(&mut self) -> Result<(bool, bool, String, String), String> {
-        if let Some(p) = &self.peripheral {
+        if self.peripheral.is_some() {
+            let diag = self.peripheral_diagnostics();
             return Ok((
-                p.gatt_active,
-                p.companion_active,
-                p.gatt_status_text.clone(),
-                p.companion_status_text.clone(),
+                diag.gatt_advertising_active,
+                diag.companion_advertising_active,
+                diag.gatt_advertisement_status,
+                diag.companion_advertisement_status,
             ));
         }
+
+        // Stop any stale companion publisher before starting a fresh attempt.
+        if let Some(pub_) = self.companion_publisher.take() {
+            let _ = pub_.Stop();
+        }
+        self.peripheral_diag = PeripheralDiagnostics {
+            init_state: "Starting".to_string(),
+            gatt_advertisement_status: "Starting".to_string(),
+            companion_advertisement_status: "Inactive".to_string(),
+            last_diagnostic_timestamp: now_unix_seconds(),
+            ..PeripheralDiagnostics::default()
+        };
 
         let service_guid = guid_from_u128(BITCHAT_SERVICE_UUID_U128);
-        let create_result = GattServiceProvider::CreateAsync(service_guid)
-            .map_err(|e| format!("GattServiceProvider::CreateAsync failed: {}", e))?
-            .get()
-            .map_err(|e| format!("GattServiceProvider creation error: {}", e))?;
+        let create_op = match GattServiceProvider::CreateAsync(service_guid) {
+            Ok(op) => op,
+            Err(e) => {
+                let hr = format_winrt_hresult(&e);
+                let msg = format!("GattServiceProvider::CreateAsync failed: {}", e);
+                return Err(self.record_peripheral_failure(
+                    "gatt_service_create",
+                    "winrt.GattServiceProvider.CreateAsync",
+                    format!("Failed — CreateAsync ({})", hr),
+                    msg,
+                    None,
+                    Some(hr),
+                ));
+            }
+        };
+        let create_result = match create_op.get() {
+            Ok(res) => res,
+            Err(e) => {
+                let hr = format_winrt_hresult(&e);
+                let msg = format!("GattServiceProvider creation error: {}", e);
+                return Err(self.record_peripheral_failure(
+                    "gatt_service_create",
+                    "winrt.GattServiceProvider.CreateAsync",
+                    format!("Failed — Creation error ({})", hr),
+                    msg,
+                    None,
+                    Some(hr),
+                ));
+            }
+        };
 
-        let err_code = create_result
-            .Error()
-            .map_err(|e| format!("Failed checking GattServiceProvider error: {}", e))?;
+        let err_code = match create_result.Error() {
+            Ok(code) => code,
+            Err(e) => {
+                let hr = format_winrt_hresult(&e);
+                let msg = format!("Failed checking GattServiceProvider error: {}", e);
+                return Err(self.record_peripheral_failure(
+                    "gatt_service_create",
+                    "winrt.GattServiceProvider.CreateAsync",
+                    format!("Failed — Error check ({})", hr),
+                    msg,
+                    None,
+                    Some(hr),
+                ));
+            }
+        };
         if err_code != BluetoothError::Success {
-            return Err(format!(
+            let msg = format!(
                 "GattServiceProvider creation rejected (BluetoothError={})",
                 err_code.0
+            );
+            return Err(self.record_peripheral_failure(
+                "gatt_service_create",
+                "winrt.GattServiceProvider.create_async",
+                format!("Failed — BluetoothError {}", err_code.0),
+                msg,
+                Some(err_code.0),
+                None,
             ));
         }
-        let provider = create_result
-            .ServiceProvider()
-            .map_err(|e| format!("Failed retrieving GattServiceProvider: {}", e))?;
-        let service = provider
-            .Service()
-            .map_err(|e| format!("Failed retrieving GattLocalService: {}", e))?;
+        let provider = match create_result.ServiceProvider() {
+            Ok(p) => p,
+            Err(e) => {
+                let hr = format_winrt_hresult(&e);
+                let msg = format!("Failed retrieving GattServiceProvider: {}", e);
+                return Err(self.record_peripheral_failure(
+                    "gatt_service_create",
+                    "winrt.GattServiceProvider",
+                    format!("Failed — ServiceProvider ({})", hr),
+                    msg,
+                    None,
+                    Some(hr),
+                ));
+            }
+        };
+        let service = match provider.Service() {
+            Ok(s) => s,
+            Err(e) => {
+                let hr = format_winrt_hresult(&e);
+                let msg = format!("Failed retrieving GattLocalService: {}", e);
+                return Err(self.record_peripheral_failure(
+                    "gatt_service_create",
+                    "winrt.GattLocalService",
+                    format!("Failed — LocalService ({})", hr),
+                    msg,
+                    None,
+                    Some(hr),
+                ));
+            }
+        };
+        self.peripheral_diag.gatt_service_created = true;
 
-        let params = GattLocalCharacteristicParameters::new()
-            .map_err(|e| format!("Failed creating GattLocalCharacteristicParameters: {}", e))?;
+        let params = match GattLocalCharacteristicParameters::new() {
+            Ok(p) => p,
+            Err(e) => {
+                let hr = format_winrt_hresult(&e);
+                let msg = format!("Failed creating GattLocalCharacteristicParameters: {}", e);
+                return Err(self.record_peripheral_failure(
+                    "characteristic_create",
+                    "winrt.GattLocalCharacteristicParameters",
+                    format!("Failed — Characteristic params ({})", hr),
+                    msg,
+                    None,
+                    Some(hr),
+                ));
+            }
+        };
         let props = GattCharacteristicProperties::Read
             | GattCharacteristicProperties::Write
             | GattCharacteristicProperties::WriteWithoutResponse
             | GattCharacteristicProperties::Notify;
-        params
-            .SetCharacteristicProperties(props)
-            .map_err(|e| format!("Failed setting characteristic properties: {}", e))?;
-        params
-            .SetReadProtectionLevel(GattProtectionLevel::Plain)
-            .map_err(|e| format!("Failed setting read protection level: {}", e))?;
-        params
-            .SetWriteProtectionLevel(GattProtectionLevel::Plain)
-            .map_err(|e| format!("Failed setting write protection level: {}", e))?;
-
-        let char_guid = guid_from_u128(BITCHAT_CHARACTERISTIC_UUID_U128);
-        let char_result = service
-            .CreateCharacteristicAsync(char_guid, &params)
-            .map_err(|e| format!("CreateCharacteristicAsync failed: {}", e))?
-            .get()
-            .map_err(|e| format!("Failed creating GattLocalCharacteristic: {}", e))?;
-        if char_result.Error().ok() != Some(BluetoothError::Success) {
-            return Err(format!(
-                "CreateCharacteristicAsync rejected (BluetoothError={:?})",
-                char_result.Error().ok()
+        if let Err(e) = params.SetCharacteristicProperties(props) {
+            let hr = format_winrt_hresult(&e);
+            return Err(self.record_peripheral_failure(
+                "characteristic_create",
+                "winrt.GattLocalCharacteristicParameters",
+                format!("Failed — Properties ({})", hr),
+                format!("Failed setting characteristic properties: {}", e),
+                None,
+                Some(hr),
             ));
         }
-        let characteristic = char_result
-            .Characteristic()
-            .map_err(|e| format!("Failed accessing GattLocalCharacteristic: {}", e))?;
+        if let Err(e) = params.SetReadProtectionLevel(GattProtectionLevel::Plain) {
+            let hr = format_winrt_hresult(&e);
+            return Err(self.record_peripheral_failure(
+                "characteristic_create",
+                "winrt.GattLocalCharacteristicParameters",
+                format!("Failed — ReadProtection ({})", hr),
+                format!("Failed setting read protection level: {}", e),
+                None,
+                Some(hr),
+            ));
+        }
+        if let Err(e) = params.SetWriteProtectionLevel(GattProtectionLevel::Plain) {
+            let hr = format_winrt_hresult(&e);
+            return Err(self.record_peripheral_failure(
+                "characteristic_create",
+                "winrt.GattLocalCharacteristicParameters",
+                format!("Failed — WriteProtection ({})", hr),
+                format!("Failed setting write protection level: {}", e),
+                None,
+                Some(hr),
+            ));
+        }
+
+        let char_guid = guid_from_u128(BITCHAT_CHARACTERISTIC_UUID_U128);
+        let char_op = match service.CreateCharacteristicAsync(char_guid, &params) {
+            Ok(op) => op,
+            Err(e) => {
+                let hr = format_winrt_hresult(&e);
+                return Err(self.record_peripheral_failure(
+                    "characteristic_create",
+                    "winrt.GattLocalService.CreateCharacteristicAsync",
+                    format!("Failed — CreateCharacteristic ({})", hr),
+                    format!("CreateCharacteristicAsync failed: {}", e),
+                    None,
+                    Some(hr),
+                ));
+            }
+        };
+        let char_result = match char_op.get() {
+            Ok(res) => res,
+            Err(e) => {
+                let hr = format_winrt_hresult(&e);
+                return Err(self.record_peripheral_failure(
+                    "characteristic_create",
+                    "winrt.GattLocalService.CreateCharacteristicAsync",
+                    format!("Failed — Characteristic creation ({})", hr),
+                    format!("Failed creating GattLocalCharacteristic: {}", e),
+                    None,
+                    Some(hr),
+                ));
+            }
+        };
+        if char_result.Error().ok() != Some(BluetoothError::Success) {
+            let code = char_result.Error().ok().map(|c| c.0);
+            return Err(self.record_peripheral_failure(
+                "characteristic_create",
+                "winrt.GattLocalService.CreateCharacteristicAsync",
+                format!("Failed — BluetoothError {:?}", code),
+                format!(
+                    "CreateCharacteristicAsync rejected (BluetoothError={:?})",
+                    char_result.Error().ok()
+                ),
+                code,
+                None,
+            ));
+        }
+        let characteristic = match char_result.Characteristic() {
+            Ok(ch) => ch,
+            Err(e) => {
+                let hr = format_winrt_hresult(&e);
+                return Err(self.record_peripheral_failure(
+                    "characteristic_create",
+                    "winrt.GattLocalCharacteristic",
+                    format!("Failed — Characteristic access ({})", hr),
+                    format!("Failed accessing GattLocalCharacteristic: {}", e),
+                    None,
+                    Some(hr),
+                ));
+            }
+        };
+        self.peripheral_diag.characteristic_created = true;
 
         let last_value = Arc::new(Mutex::new(Vec::<u8>::new()));
 
@@ -896,18 +1089,55 @@ impl WindowsBleBackend {
         });
         let _ = provider.AdvertisementStatusChanged(&adv_status_handler);
 
-        let adv_params = GattServiceProviderAdvertisingParameters::new()
-            .map_err(|e| format!("Failed creating GATT advertising params: {}", e))?;
-        adv_params
-            .SetIsDiscoverable(true)
-            .map_err(|e| format!("Failed setting IsDiscoverable: {}", e))?;
-        adv_params
-            .SetIsConnectable(true)
-            .map_err(|e| format!("Failed setting IsConnectable: {}", e))?;
+        let adv_params = match GattServiceProviderAdvertisingParameters::new() {
+            Ok(p) => p,
+            Err(e) => {
+                let hr = format_winrt_hresult(&e);
+                return Err(self.record_peripheral_failure(
+                    "gatt_advertising_start",
+                    "winrt.GattServiceProviderAdvertisingParameters",
+                    format!("Failed — Advertising params ({})", hr),
+                    format!("Failed creating GATT advertising params: {}", e),
+                    None,
+                    Some(hr),
+                ));
+            }
+        };
+        if let Err(e) = adv_params.SetIsDiscoverable(true) {
+            let hr = format_winrt_hresult(&e);
+            return Err(self.record_peripheral_failure(
+                "gatt_advertising_start",
+                "winrt.GattServiceProviderAdvertisingParameters",
+                format!("Failed — SetIsDiscoverable ({})", hr),
+                format!("Failed setting IsDiscoverable: {}", e),
+                None,
+                Some(hr),
+            ));
+        }
+        if let Err(e) = adv_params.SetIsConnectable(true) {
+            let hr = format_winrt_hresult(&e);
+            return Err(self.record_peripheral_failure(
+                "gatt_advertising_start",
+                "winrt.GattServiceProviderAdvertisingParameters",
+                format!("Failed — SetIsConnectable ({})", hr),
+                format!("Failed setting IsConnectable: {}", e),
+                None,
+                Some(hr),
+            ));
+        }
 
-        provider
-            .StartAdvertisingWithParameters(&adv_params)
-            .map_err(|e| format!("GattServiceProvider::StartAdvertising failed: {}", e))?;
+        if let Err(e) = provider.StartAdvertisingWithParameters(&adv_params) {
+            let hr = format_winrt_hresult(&e);
+            let _ = provider.StopAdvertising();
+            return Err(self.record_peripheral_failure(
+                "gatt_advertising_start",
+                "winrt.GattServiceProvider.StartAdvertisingWithParameters",
+                format!("Failed — StartAdvertising ({})", hr),
+                format!("GattServiceProvider::StartAdvertising failed: {}", e),
+                None,
+                Some(hr),
+            ));
+        }
 
         // Poll up to 400ms for WinRT asynchronous Created(0)/Stopped(1) -> Started(2)/Aborted(3) transition.
         let mut gatt_status = provider
@@ -933,28 +1163,54 @@ impl WindowsBleBackend {
                 | GattServiceProviderAdvertisementStatus::StartedWithoutAllAdvertisementData
         );
 
+        // Decoupled OPTIONAL companion manufacturer advertisement publisher.
+        // Started independently so its status is reported accurately even when
+        // unpackaged Win32 GattServiceProvider returns status 3 (Aborted).
+        let (companion_publisher, companion_active, companion_status_text) =
+            self.try_start_companion_publisher(gatt_active);
+        self.companion_publisher = companion_publisher;
+        self.peripheral_diag.companion_advertising_active = companion_active;
+        self.peripheral_diag.companion_advertisement_status = companion_status_text.clone();
+
         if !gatt_active {
             let _ = provider.StopAdvertising();
-            return Err(format!(
+            let short_status = if gatt_status == GattServiceProviderAdvertisementStatus::Aborted {
+                "Failed — Windows status 3 (Aborted)".to_string()
+            } else {
+                format!(
+                    "Failed — Windows status {} ({})",
+                    gatt_status.0, gatt_status_text
+                )
+            };
+            let err_msg = format!(
                 "Windows GATT Service Provider failed to advertise: {}",
                 gatt_status_text
+            );
+            return Err(self.record_peripheral_failure(
+                "gatt_advertising_start",
+                "winrt.GattServiceProviderAdvertisementStatus",
+                short_status,
+                err_msg,
+                Some(gatt_status.0),
+                None,
             ));
         }
 
-        // Decoupled OPTIONAL companion manufacturer advertisement publisher.
-        // If this fails (e.g. Windows Aborted / status 5 or advertisement slot limit),
-        // clean up ONLY the companion publisher and KEEP the active GattServiceProvider!
-        let (companion_publisher, companion_active, companion_status_text) =
-            self.try_start_companion_publisher();
+        self.peripheral_diag.init_state = "Active".to_string();
+        self.peripheral_diag.gatt_advertising_active = true;
+        self.peripheral_diag.gatt_advertisement_status = gatt_status_text.clone();
+        self.peripheral_diag.last_gatt_error = None;
+        self.peripheral_diag.last_gatt_error_code = None;
+        self.peripheral_diag.last_gatt_hresult = None;
+        self.peripheral_diag.last_gatt_stage = None;
+        self.peripheral_diag.last_gatt_error_source = None;
+        self.peripheral_diag.last_diagnostic_timestamp = now_unix_seconds();
 
         self.peripheral = Some(PeripheralRuntime {
             provider,
             characteristic,
-            companion_publisher,
             gatt_active,
-            companion_active,
             gatt_status_text: gatt_status_text.clone(),
-            companion_status_text: companion_status_text.clone(),
             last_value,
         });
 
@@ -968,7 +1224,13 @@ impl WindowsBleBackend {
 
     fn try_start_companion_publisher(
         &self,
+        gatt_active: bool,
     ) -> (Option<BluetoothLEAdvertisementPublisher>, bool, String) {
+        let gatt_suffix = if gatt_active {
+            " — GATT service remains active"
+        } else {
+            ""
+        };
         let peer_bytes: Option<Vec<u8>> = if self.local_peer_id_hex.len() == 16 {
             (0..8)
                 .map(|i| u8::from_str_radix(&self.local_peer_id_hex[i * 2..i * 2 + 2], 16).ok())
@@ -1031,20 +1293,15 @@ impl WindowsBleBackend {
             let _ = mfg_list.Append(&mfg);
         }
 
-        // Also include local name hint safely if short enough
-        let _ = adv.SetLocalName(&HSTRING::from("BitChat"));
-        let _ = BluetoothLEAdvertisementDataSection::new();
-
+        // Do NOT append LocalName when ManufacturerData is already 26B (30B AD total);
+        // exceeding the 31-byte legacy BLE advertisement limit causes WinRT E_INVALIDARG (0x80070057).
         let publisher = match BluetoothLEAdvertisementPublisher::Create(&adv) {
             Ok(p) => p,
             Err(e) => {
                 return (
                     None,
                     false,
-                    format!(
-                        "Failed (Publisher::Create error: {} — GATT service remains active)",
-                        e
-                    ),
+                    format!("Failed (Publisher::Create error: {}{})", e, gatt_suffix),
                 );
             }
         };
@@ -1054,10 +1311,7 @@ impl WindowsBleBackend {
             return (
                 None,
                 false,
-                format!(
-                    "Failed (Publisher::Start error: {} — GATT service remains active)",
-                    e
-                ),
+                format!("Failed (Publisher::Start error: {}{})", e, gatt_suffix),
             );
         }
 
@@ -1081,14 +1335,10 @@ impl WindowsBleBackend {
         let active = pub_status == BluetoothLEAdvertisementPublisherStatus::Started;
         if !active {
             let _ = publisher.Stop();
-            return (
-                None,
-                false,
-                format!("{} — GATT service remains active", label),
-            );
+            return (None, false, format!("{}{}", label, gatt_suffix));
         }
 
-        (Some(publisher), true, label)
+        (Some(publisher), true, format!("Active ({})", label))
     }
 
     pub fn notify_clients(&self, data: &[u8]) -> Result<usize, String> {
@@ -1111,41 +1361,78 @@ impl WindowsBleBackend {
     }
 
     pub fn stop_peripheral(&mut self) {
+        if let Some(pub_) = self.companion_publisher.take() {
+            let _ = pub_.Stop();
+        }
         if let Some(p) = self.peripheral.take() {
-            if let Some(pub_) = p.companion_publisher {
-                let _ = pub_.Stop();
-            }
             let _ = p.provider.StopAdvertising();
+        }
+        self.peripheral_diag.gatt_advertising_active = false;
+        self.peripheral_diag.companion_advertising_active = false;
+        self.peripheral_diag.companion_advertisement_status = "Inactive".to_string();
+        if self.peripheral_diag.init_state != "Failed" {
+            self.peripheral_diag.init_state = "Stopped".to_string();
+            self.peripheral_diag.gatt_advertisement_status = "Stopped".to_string();
         }
     }
 
-    pub fn peripheral_status(&self) -> (bool, bool, String, String) {
+    pub fn peripheral_diagnostics(&self) -> PeripheralDiagnostics {
+        let mut diag = self.peripheral_diag.clone();
         if let Some(p) = &self.peripheral {
-            let live_gatt_status = p
-                .provider
-                .AdvertisementStatus()
-                .map(gatt_adv_status_label)
-                .unwrap_or_else(|_| p.gatt_status_text.clone());
-            let live_gatt_active = p
-                .provider
-                .AdvertisementStatus()
-                .map(|s| {
-                    matches!(
-                        s,
-                        GattServiceProviderAdvertisementStatus::Started
-                            | GattServiceProviderAdvertisementStatus::StartedWithoutAllAdvertisementData
-                    )
-                })
-                .unwrap_or(p.gatt_active);
-            (
-                live_gatt_active,
-                p.companion_active,
-                live_gatt_status,
-                p.companion_status_text.clone(),
-            )
-        } else {
-            (false, false, "Stopped".to_string(), "Inactive".to_string())
+            if let Ok(status) = p.provider.AdvertisementStatus() {
+                let live_active = matches!(
+                    status,
+                    GattServiceProviderAdvertisementStatus::Started
+                        | GattServiceProviderAdvertisementStatus::StartedWithoutAllAdvertisementData
+                );
+                diag.gatt_advertising_active = live_active;
+                if live_active {
+                    diag.init_state = "Active".to_string();
+                    diag.gatt_advertisement_status = gatt_adv_status_label(status);
+                } else if status == GattServiceProviderAdvertisementStatus::Aborted {
+                    diag.init_state = "Failed".to_string();
+                    diag.gatt_advertisement_status =
+                        "Failed — Windows status 3 (Aborted)".to_string();
+                    diag.last_gatt_error_code = Some(status.0);
+                    diag.last_gatt_stage = Some("gatt_advertising_start".to_string());
+                    diag.last_gatt_error_source =
+                        Some("winrt.GattServiceProviderAdvertisementStatus".to_string());
+                    if diag.last_gatt_error.is_none() {
+                        diag.last_gatt_error = Some(format!(
+                            "Windows GATT Service Provider failed to advertise: {}",
+                            gatt_adv_status_label(status)
+                        ));
+                    }
+                } else {
+                    diag.gatt_advertisement_status = gatt_adv_status_label(status);
+                }
+            } else {
+                diag.gatt_advertising_active = p.gatt_active;
+                diag.gatt_advertisement_status = p.gatt_status_text.clone();
+            }
         }
+        if let Some(pub_) = &self.companion_publisher {
+            if let Ok(st) = pub_.Status() {
+                let active = st == BluetoothLEAdvertisementPublisherStatus::Started;
+                diag.companion_advertising_active = active;
+                diag.companion_advertisement_status = if active {
+                    format!("Active ({})", publisher_status_label(st))
+                } else {
+                    publisher_status_label(st)
+                };
+            }
+        }
+        diag
+    }
+
+    pub fn peripheral_status(&self) -> (bool, bool, String, String) {
+        let diag = self.peripheral_diagnostics();
+        (
+            diag.gatt_advertising_active,
+            diag.companion_advertising_active,
+            diag.gatt_advertisement_status,
+            diag.companion_advertisement_status,
+        )
     }
 
     pub fn shutdown(&mut self) {

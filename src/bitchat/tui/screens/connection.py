@@ -203,8 +203,12 @@ class ConnectionModal(ModalScreen[str | None]):
                     else {}
                 )
                 peripheral_err = telem.get("peripheral_error")
+                central_err = telem.get("central_error")
 
-                if success and not peripheral_err:
+                if success:
+                    # Central-only or Peripheral-only degraded startup is usable:
+                    # enter chat cleanly and surface any role degradation as a
+                    # nonblocking warning instead of a blocking recovery modal.
                     app_config = getattr(self.app, "config", None)
                     storage = getattr(self.app, "storage", None)
                     if app_config is not None:
@@ -216,24 +220,34 @@ class ConnectionModal(ModalScreen[str | None]):
                     if callable(refresh):
                         refresh()
                     self.dismiss("chat")
+                    role_warning = peripheral_err or central_err
+                    if role_warning and hasattr(self.app, "post_message"):
+                        from bitchat.tui.app import BleWarningReported
+
+                        self.app.post_message(
+                            BleWarningReported(
+                                str(role_warning),
+                                getattr(coord, "transport_generation", None),
+                            )
+                        )
                 else:
                     self._is_connecting = False
                     self.dismiss(None)
                     err = (
-                        peripheral_err
-                        or coord.ble_error_message
+                        coord.ble_error_message
+                        or peripheral_err
                         or msg
                         or "Bluetooth adapter unavailable"
                     )
                     if hasattr(self.app, "post_message"):
-                        if peripheral_err:
-                            from bitchat.tui.app import BleWarningReported
+                        from bitchat.tui.app import BleErrorReported
 
-                            self.app.post_message(BleWarningReported(err))
-                        else:
-                            from bitchat.tui.app import BleErrorReported
-
-                            self.app.post_message(BleErrorReported(err))
+                        self.app.post_message(
+                            BleErrorReported(
+                                str(err),
+                                getattr(coord, "transport_generation", None),
+                            )
+                        )
             except Exception as e:
                 logger.warning("BLE initialization failed: %s", e)
                 self._is_connecting = False

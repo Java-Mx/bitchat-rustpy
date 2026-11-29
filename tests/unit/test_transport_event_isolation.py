@@ -4,7 +4,7 @@ import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from textual.widgets import Button, Input
+from textual.widgets import Input
 
 from bitchat.app.session_coordinator import SessionCoordinator
 from bitchat.ble.manager import BLEManager
@@ -347,13 +347,14 @@ async def test_ble_warning_during_explicit_switch_shows_recovery_choices() -> No
             await app._transport_switch_task
             await pilot.pause()
 
-            assert isinstance(app.screen, BLEErrorModal)
-            button_ids = {button.id for button in app.screen.query(Button)}
-            assert button_ids == {
-                "btn-ble-retry",
-                "btn-ble-lan",
-                "btn-ble-close",
-            }
+            # Central-only switch succeeded: BLE stays active without blocking modal,
+            # and nonblocking warning is recorded in ChatView.
+            assert coordinator.active_transport_name == "bluetooth"
+            assert not any(isinstance(s, BLEErrorModal) for s in app._screen_stack)
+            history_text = " ".join(
+                m.text for m in app.query_one(ChatView)._message_history
+            )
+            assert "Central-only mode active" in history_text
 
 
 @pytest.mark.asyncio

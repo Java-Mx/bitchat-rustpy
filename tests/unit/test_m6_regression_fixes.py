@@ -35,7 +35,7 @@ from bitchat.network.transport import LANTransport
 from bitchat.storage.config import AppConfig, FileConfigStorage
 from bitchat.transport.base import TransportState
 from bitchat.transport.bluetooth import BluetoothTransport
-from bitchat.tui.app import BitChatApp, BleWarningReported
+from bitchat.tui.app import BitChatApp
 from bitchat.tui.screens.ble_error import BLEErrorModal
 from bitchat.tui.screens.home import HomeScreen
 
@@ -466,7 +466,9 @@ async def test_lan_transport_tcp_listen_port_failure_diagnostics(
 async def test_ble_error_modal_presented_on_homescreen(
     local_identity: LocalIdentity, mock_storage: FileConfigStorage
 ) -> None:
-    """Posting BleWarningReported when HomeScreen is active properly presents BLEErrorModal."""
+    """Fatal BleErrorReported presents BLEErrorModal on HomeScreen (including when no role is usable)."""
+    from bitchat.tui.app import BleErrorReported
+
     coord = SessionCoordinator(
         local_identity=local_identity,
         ble_manager=BLEManager(sender_id=local_identity.peer_id),
@@ -486,18 +488,14 @@ async def test_ble_error_modal_presented_on_homescreen(
     async with app.run_test() as pilot:
         assert isinstance(app.screen, HomeScreen)
 
-        # Trigger BLE warning (such as WinRT error 3 aborted)
+        # Fatal BLE error MUST be presented on top of HomeScreen!
         app.post_message(
-            BleWarningReported(
-                "BLE peripheral advertising failed: GATT service advertising failed with status 3 (Aborted)"
-            )
+            BleErrorReported("Bluetooth startup failed: no usable BLE role available")
         )
         await pilot.pause()
 
-        # Modal MUST be presented on top of HomeScreen!
         assert isinstance(app.screen, BLEErrorModal)
-        assert "status 3 (Aborted)" in app.screen.error_message
-        assert app.screen.peripheral_failure is True
+        assert "no usable BLE role available" in app.screen.error_message
 
         # Dismiss modal
         await pilot.press("escape")
@@ -684,20 +682,19 @@ async def test_connection_modal_ble_peripheral_abort_presents_error_modal(
 
             # Select BLE (Option 1 / index 0)
             app.screen.action_select_ble()
-            for _ in range(5):
-                await pilot.pause()
-                if isinstance(app.screen, BLEErrorModal):
-                    break
+            await pilot.pause(0.2)
 
-            # ConnectionModal must NOT swallow error or navigate to Chat!
-            # BLEErrorModal must be presented with status 3 diagnostics!
-            assert isinstance(app.screen, BLEErrorModal)
-            assert app.screen.peripheral_failure is True
-            assert app.screen.error_code == 3
-            assert app.screen.failed_stage == "advertising_start"
+            # Central-only mode succeeded despite peripheral status 3 abort:
+            # ConnectionModal dismisses into Chat with NO blocking BLEErrorModal,
+            # while status 3 diagnostics remain preserved in transport telemetry.
+            assert not any(isinstance(s, BLEErrorModal) for s in app._screen_stack)
+            assert not isinstance(app.screen, ConnectionModal)
+            telem = coord.active_transport.get_telemetry()
+            assert telem["scanner_status"] == "Active"
+            assert telem["error_code"] == 3
+            assert telem["failed_stage"] == "advertising_start"
             assert (
-                app.screen.error_source
-                == "winrt.GattServiceProviderAdvertisementStatus"
+                telem["error_source"] == "winrt.GattServiceProviderAdvertisementStatus"
             )
 
 

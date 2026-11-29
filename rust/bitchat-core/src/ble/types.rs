@@ -158,6 +158,48 @@ pub enum BleRuntimeEvent {
     },
 }
 
+/// Separate, persistent BLE Peripheral & GATT Server diagnostic state.
+///
+/// Preserves exact OS/driver failures (such as Windows WinRT GATT status 3 /
+/// Aborted) across telemetry refreshes rather than collapsing failed GATT
+/// startups into a generic `"Stopped"` status.
+#[derive(Debug, Clone)]
+pub struct PeripheralDiagnostics {
+    pub init_state: String,
+    pub gatt_service_created: bool,
+    pub characteristic_created: bool,
+    pub gatt_advertising_active: bool,
+    pub companion_advertising_active: bool,
+    pub gatt_advertisement_status: String,
+    pub companion_advertisement_status: String,
+    pub last_gatt_error: Option<String>,
+    pub last_gatt_error_code: Option<i32>,
+    pub last_gatt_hresult: Option<String>,
+    pub last_gatt_stage: Option<String>,
+    pub last_gatt_error_source: Option<String>,
+    pub last_diagnostic_timestamp: f64,
+}
+
+impl Default for PeripheralDiagnostics {
+    fn default() -> Self {
+        Self {
+            init_state: "NotInitialized".to_string(),
+            gatt_service_created: false,
+            characteristic_created: false,
+            gatt_advertising_active: false,
+            companion_advertising_active: false,
+            gatt_advertisement_status: "Not initialized".to_string(),
+            companion_advertisement_status: "Inactive".to_string(),
+            last_gatt_error: None,
+            last_gatt_error_code: None,
+            last_gatt_hresult: None,
+            last_gatt_stage: None,
+            last_gatt_error_source: None,
+            last_diagnostic_timestamp: 0.0,
+        }
+    }
+}
+
 /// Truthful point-in-time BLE transport telemetry snapshot for UI & diagnostics.
 #[derive(Debug, Clone)]
 pub struct BleTransportTelemetry {

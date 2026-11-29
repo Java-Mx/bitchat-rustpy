@@ -31,8 +31,8 @@ use crate::ble::advertisement::compute_ble_write_chunk_size;
 use crate::ble::connection::BlePeerRegistry;
 use crate::ble::types::{
     now_unix_seconds, BleAdapterSnapshot, BleDiagnosticEntry, BleDiscoveredPeer, BleRuntimeEvent,
-    BleWriteMode, BITCHAT_CHARACTERISTIC_UUID_STR, BITCHAT_SERVICE_UUID_STR, DEFAULT_BLE_MTU,
-    MAX_BLE_EVENTS, MAX_DIAGNOSTIC_TRACE,
+    BleWriteMode, PeripheralDiagnostics, BITCHAT_CHARACTERISTIC_UUID_STR, BITCHAT_SERVICE_UUID_STR,
+    DEFAULT_BLE_MTU, MAX_BLE_EVENTS, MAX_DIAGNOSTIC_TRACE,
 };
 use crate::errors::CoreError;
 
@@ -392,30 +392,41 @@ impl PlatformBackendImpl {
         }
     }
 
-    fn peripheral_status(&self) -> (bool, bool, String, String) {
+    fn supports_native_runtime(&self) -> bool {
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        {
+            true
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+        {
+            false
+        }
+    }
+
+    fn peripheral_diagnostics(&self) -> PeripheralDiagnostics {
         #[cfg(target_os = "windows")]
         {
             let Self::Windows(b) = self;
-            b.peripheral_status()
+            b.peripheral_diagnostics()
         }
         #[cfg(target_os = "linux")]
         {
             let Self::Linux(b) = self;
-            b.peripheral_status()
+            b.peripheral_diagnostics()
         }
         #[cfg(target_os = "macos")]
         {
             let Self::Macos(b) = self;
-            b.peripheral_status()
+            b.peripheral_diagnostics()
         }
         #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
         {
-            (
-                false,
-                false,
-                "Unsupported".to_string(),
-                "Unsupported".to_string(),
-            )
+            PeripheralDiagnostics {
+                init_state: "Unsupported".to_string(),
+                gatt_advertisement_status: "Unsupported".to_string(),
+                companion_advertisement_status: "Unsupported".to_string(),
+                ..PeripheralDiagnostics::default()
+            }
         }
     }
 
@@ -443,9 +454,14 @@ impl PlatformBackendImpl {
 struct SharedState {
     backend: PlatformBackendImpl,
     registry: BlePeerRegistry,
+    local_peer_id: String,
+    local_nickname: String,
     last_adapter: Option<BleAdapterSnapshot>,
+    probe_completed: bool,
+    native_runtime_initialized: bool,
     last_refresh_ts: f64,
     last_error: Option<String>,
+    central_scan_error: Option<String>,
     packets_sent: u64,
     packets_received: u64,
     active_mtu: usize,
@@ -480,6 +496,86 @@ impl NativeBleTransportManager {
     }
 }
 
+/// Compute truthful Central/Peripheral/Overall operational status labels.
+///
+/// Always evaluates recorded runtime failures BEFORE hardware capability flags
+/// so a failed GATT startup (e.g. Windows status 3 / Aborted) is never masked
+/// as `"Idle (Supported)"` or `"Stopped"`.
+pub fn compute_role_status_labels(
+    probe_completed: bool,
+    adapter: &BleAdapterSnapshot,
+    scanning: bool,
+    central_scan_error: Option<&str>,
+    pdiag: &PeripheralDiagnostics,
+) -> (String, String, String) {
+    let radio_lower = adapter.radio_state.to_ascii_lowercase();
+    let radio_disabled =
+        adapter.adapter_present && matches!(radio_lower.as_str(), "off" | "disabled");
+    let radio_on = adapter.adapter_present && radio_lower == "on";
+
+    let central_status = if scanning {
+        "Active (Scanning)".to_string()
+    } else if let Some(err) = central_scan_error {
+        format!("Failed — {}", err)
+    } else if !probe_completed {
+        "Not initialized".to_string()
+    } else if !adapter.adapter_present {
+        "Unavailable".to_string()
+    } else if radio_disabled {
+        "Bluetooth disabled".to_string()
+    } else if !radio_on {
+        "Unavailable".to_string()
+    } else if adapter.central_supported {
+        "Idle (Supported)".to_string()
+    } else {
+        "Not supported".to_string()
+    };
+
+    let peripheral_status = if pdiag.gatt_advertising_active {
+        "Active (GATT Ready)".to_string()
+    } else if pdiag.init_state == "Failed" {
+        pdiag.gatt_advertisement_status.clone()
+    } else if pdiag.init_state == "Unsupported" {
+        "Not supported".to_string()
+    } else if !probe_completed {
+        "Not initialized".to_string()
+    } else if !adapter.adapter_present {
+        "Unavailable".to_string()
+    } else if radio_disabled {
+        "Bluetooth disabled".to_string()
+    } else if !radio_on {
+        "Unavailable".to_string()
+    } else if !adapter.peripheral_supported {
+        "Not supported".to_string()
+    } else if pdiag.init_state == "Stopped" {
+        "Stopped".to_string()
+    } else {
+        "Idle (Supported)".to_string()
+    };
+
+    let overall_status = if !probe_completed && !scanning && !pdiag.gatt_advertising_active {
+        "Not initialized".to_string()
+    } else if probe_completed && !adapter.adapter_present {
+        "Unavailable (No Bluetooth adapter)".to_string()
+    } else if radio_disabled {
+        "Bluetooth disabled".to_string()
+    } else if scanning && pdiag.gatt_advertising_active {
+        "Operational (Central + Peripheral)".to_string()
+    } else if scanning {
+        "Operational (Central-only)".to_string()
+    } else if pdiag.gatt_advertising_active {
+        "Operational (Peripheral-only)".to_string()
+    } else if pdiag.init_state == "Failed" && central_scan_error.is_some() {
+        "Failed (No usable BLE role)".to_string()
+    } else if radio_on {
+        "Idle (Adapter ready)".to_string()
+    } else {
+        "Unavailable".to_string()
+    };
+
+    (central_status, peripheral_status, overall_status)
+}
+
 #[pymethods]
 impl NativeBleTransportManager {
     #[new]
@@ -508,9 +604,14 @@ impl NativeBleTransportManager {
             state: Arc::new(Mutex::new(SharedState {
                 backend,
                 registry: BlePeerRegistry::default(),
+                local_peer_id: local_peer_id.trim().to_ascii_lowercase(),
+                local_nickname: local_nickname.to_string(),
                 last_adapter: None,
+                probe_completed: false,
+                native_runtime_initialized: false,
                 last_refresh_ts: 0.0,
                 last_error: None,
+                central_scan_error: None,
                 packets_sent: 0,
                 packets_received: 0,
                 active_mtu: DEFAULT_BLE_MTU,
@@ -527,8 +628,17 @@ impl NativeBleTransportManager {
             .unwrap_or_else(|_| "Unknown".to_string())
     }
 
-    pub fn set_identity(&self, peer_id_hex: &str, _nickname: &str) {
+    pub fn supports_native_runtime(&self) -> bool {
+        self.state
+            .lock()
+            .map(|s| s.backend.supports_native_runtime())
+            .unwrap_or(false)
+    }
+
+    pub fn set_identity(&self, peer_id_hex: &str, nickname: &str) {
         if let Ok(mut s) = self.state.lock() {
+            s.local_peer_id = peer_id_hex.trim().to_ascii_lowercase();
+            s.local_nickname = nickname.to_string();
             s.backend.set_identity(peer_id_hex);
         }
     }
@@ -538,6 +648,7 @@ impl NativeBleTransportManager {
         let snap = py.allow_threads(probe_native_adapter_sync);
         if let Ok(mut s) = self.state.lock() {
             s.last_adapter = Some(snap.clone());
+            s.probe_completed = true;
             s.last_refresh_ts = now_unix_seconds();
             if let Some(err) = &snap.error_message {
                 s.last_error = Some(err.clone());
@@ -565,14 +676,19 @@ impl NativeBleTransportManager {
                 .map_err(|_| "BLE state lock poisoned".to_string())?;
             let r = s.backend.start_scan();
             match &r {
-                Ok(()) => Self::push_diagnostic(
-                    &mut s,
-                    "central_scan_start",
-                    "local",
-                    "ok",
-                    "Native Rust BLE advertisement scanner started",
-                ),
+                Ok(()) => {
+                    s.native_runtime_initialized = true;
+                    s.central_scan_error = None;
+                    Self::push_diagnostic(
+                        &mut s,
+                        "central_scan_start",
+                        "local",
+                        "ok",
+                        "Native Rust BLE advertisement scanner started",
+                    );
+                }
                 Err(e) => {
+                    s.central_scan_error = Some(e.clone());
                     s.last_error = Some(e.clone());
                     Self::push_diagnostic(&mut s, "central_scan_start", "local", "error", e);
                 }
@@ -613,17 +729,21 @@ impl NativeBleTransportManager {
                 .map_err(|_| "BLE state lock poisoned".to_string())?;
             let r = s.backend.start_peripheral();
             match &r {
-                Ok((gatt_ok, adv_ok, gatt_msg, adv_msg)) => Self::push_diagnostic(
-                    &mut s,
-                    "peripheral_start",
-                    "local",
-                    if *gatt_ok { "ok" } else { "degraded" },
-                    &format!(
-                        "GATT={} ({}); CompanionAdv={} ({})",
-                        gatt_ok, gatt_msg, adv_ok, adv_msg
-                    ),
-                ),
+                Ok((gatt_ok, adv_ok, gatt_msg, adv_msg)) => {
+                    s.native_runtime_initialized = true;
+                    Self::push_diagnostic(
+                        &mut s,
+                        "peripheral_start",
+                        "local",
+                        if *gatt_ok { "ok" } else { "degraded" },
+                        &format!(
+                            "GATT={} ({}); CompanionAdv={} ({})",
+                            gatt_ok, gatt_msg, adv_ok, adv_msg
+                        ),
+                    );
+                }
                 Err(e) => {
+                    s.native_runtime_initialized = true;
                     s.last_error = Some(e.clone());
                     Self::push_diagnostic(&mut s, "peripheral_start", "local", "error", e);
                 }
@@ -952,50 +1072,95 @@ impl NativeBleTransportManager {
         let Ok(s) = self.state.lock() else {
             return Ok(d.unbind());
         };
-        let (gatt_active, companion_active, gatt_status, adv_status) =
-            s.backend.peripheral_status();
+        let pdiag = s.backend.peripheral_diagnostics();
         let scanning = s.backend.is_scanning();
+        let runtime_supported = s.backend.supports_native_runtime();
         let adapter = s.last_adapter.clone().unwrap_or_else(|| {
             BleAdapterSnapshot::unavailable(s.backend.backend_label(), "Adapter not yet probed")
         });
+        let (central_status, peripheral_status, overall_status) = compute_role_status_labels(
+            s.probe_completed,
+            &adapter,
+            scanning,
+            s.central_scan_error.as_deref(),
+            &pdiag,
+        );
+        let native_runtime_active = runtime_supported
+            && (scanning
+                || pdiag.gatt_advertising_active
+                || !s.registry.connected_central.is_empty()
+                || !s.registry.server_clients.is_empty());
+        let rust_ble_active = runtime_supported
+            && (s.probe_completed || s.native_runtime_initialized || native_runtime_active);
 
         d.set_item("backend_name", s.backend.backend_label())?;
-        d.set_item("rust_ble_active", true)?;
+        d.set_item("rust_ble_active", rust_ble_active)?;
+        d.set_item("native_core_available", true)?;
+        d.set_item("native_manager_constructed", true)?;
+        d.set_item("native_runtime_supported", runtime_supported)?;
+        d.set_item("native_adapter_probed", s.probe_completed)?;
+        d.set_item("native_scanner_running", scanning)?;
+        d.set_item("native_peripheral_running", pdiag.gatt_advertising_active)?;
+        d.set_item("native_runtime_active", native_runtime_active)?;
+        d.set_item("overall_ble_status", &overall_status)?;
         d.set_item("adapter_present", adapter.adapter_present)?;
+        d.set_item("adapter_available", adapter.adapter_present)?;
         d.set_item("adapter_name", &adapter.adapter_name)?;
         d.set_item("adapter_address", &adapter.adapter_address)?;
         d.set_item("device_id", &adapter.device_id)?;
-        d.set_item("adapter_state", &adapter.radio_state)?;
-        d.set_item("radio_state", &adapter.radio_state)?;
+        d.set_item("adapter_id", &adapter.device_id)?;
+        d.set_item(
+            "adapter_state",
+            if s.probe_completed {
+                adapter.radio_state.as_str()
+            } else {
+                "Not initialized"
+            },
+        )?;
+        d.set_item(
+            "radio_state",
+            if s.probe_completed {
+                adapter.radio_state.to_ascii_lowercase()
+            } else {
+                "not_initialized".to_string()
+            },
+        )?;
         d.set_item("ble_supported", adapter.ble_supported)?;
         d.set_item("central_supported", adapter.central_supported)?;
         d.set_item("peripheral_supported", adapter.peripheral_supported)?;
+        d.set_item(
+            "advertisement_offload_supported",
+            adapter.advertisement_offload_supported,
+        )?;
         d.set_item("scanning_active", scanning)?;
         d.set_item(
-            "central_status",
-            if scanning {
-                "Active (Scanning)"
-            } else if adapter.central_supported {
-                "Idle (Supported)"
-            } else {
-                "Unsupported"
-            },
+            "scanner_status",
+            if scanning { "Active" } else { "Stopped" },
         )?;
+        d.set_item("central_status", &central_status)?;
+        d.set_item("central_error", s.central_scan_error.as_deref())?;
+        d.set_item("peripheral_status", &peripheral_status)?;
+        d.set_item("peripheral_init_state", &pdiag.init_state)?;
+        d.set_item("gatt_service_created", pdiag.gatt_service_created)?;
+        d.set_item("gatt_characteristic_created", pdiag.characteristic_created)?;
+        d.set_item("gatt_server_status", &pdiag.gatt_advertisement_status)?;
         d.set_item(
-            "peripheral_status",
-            if gatt_active {
-                "Active (GATT Ready)"
-            } else if adapter.peripheral_supported {
-                "Idle (Supported)"
-            } else {
-                "Unsupported"
-            },
+            "discovery_advertisement_status",
+            &pdiag.companion_advertisement_status,
         )?;
-        d.set_item("gatt_server_status", &gatt_status)?;
-        d.set_item("discovery_advertisement_status", &adv_status)?;
-        d.set_item("gatt_service_registered", gatt_active)?;
-        d.set_item("advertising_active", gatt_active || companion_active)?;
-        d.set_item("companion_advertising_active", companion_active)?;
+        d.set_item("gatt_service_registered", pdiag.gatt_advertising_active)?;
+        // advertising_active strictly reflects GATT Peripheral hosting, never companion-only.
+        d.set_item("advertising_active", pdiag.gatt_advertising_active)?;
+        d.set_item(
+            "companion_advertising_active",
+            pdiag.companion_advertising_active,
+        )?;
+        d.set_item("peripheral_error", pdiag.last_gatt_error.as_deref())?;
+        d.set_item("failed_stage", pdiag.last_gatt_stage.as_deref())?;
+        d.set_item("error_code", pdiag.last_gatt_error_code)?;
+        d.set_item("hresult", pdiag.last_gatt_hresult.as_deref())?;
+        d.set_item("error_source", pdiag.last_gatt_error_source.as_deref())?;
+        d.set_item("last_diagnostic_timestamp", pdiag.last_diagnostic_timestamp)?;
         d.set_item("service_uuid", BITCHAT_SERVICE_UUID_STR.to_uppercase())?;
         d.set_item(
             "characteristic_uuid",
@@ -1016,6 +1181,8 @@ impl NativeBleTransportManager {
         d.set_item("last_error", s.last_error.as_deref())?;
         d.set_item("diagnostic_detail", &adapter.diagnostic_detail)?;
         d.set_item("last_refresh_timestamp", s.last_refresh_ts)?;
+        d.set_item("local_peer_id", &s.local_peer_id)?;
+        d.set_item("local_nickname", &s.local_nickname)?;
         Ok(d.unbind())
     }
 

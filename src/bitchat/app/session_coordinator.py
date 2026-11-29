@@ -178,6 +178,8 @@ class SessionCoordinator:
                 ble_manager=ble_manager,
                 ble_server=ble_server,
                 inter_fragment_delay=inter_fragment_delay,
+                local_peer_id=self.local_identity.peer_id_hex,
+                local_nickname=self.nickname,
             )
             self._transports["bluetooth"] = bt_transport
 
@@ -194,6 +196,8 @@ class SessionCoordinator:
                     ble_manager=ble_manager,  # type: ignore[arg-type]
                     ble_server=ble_server,  # type: ignore[arg-type]
                     inter_fragment_delay=inter_fragment_delay,
+                    local_peer_id=self.local_identity.peer_id_hex,
+                    local_nickname=self.nickname,
                 )
             if "lan" not in self._transports:
                 self._transports["lan"] = LANTransport(

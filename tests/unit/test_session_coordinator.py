@@ -411,7 +411,14 @@ class TestSessionCoordinator:
     async def test_coordinator_ble_error_and_retry(self) -> None:
         """BLE failure triggers on_ble_error and updates truthful ble_status."""
         id_a = LocalIdentity.generate()
-        server = BLEServer(backend=MockBLEServerBackend())
+        server_backend = MockBLEServerBackend()
+        server_backend.start_errors.extend(
+            [
+                RuntimeError("Peripheral unavailable"),
+                RuntimeError("Peripheral unavailable"),
+            ]
+        )
+        server = BLEServer(backend=server_backend)
 
         # Create manager with scanner that raises on start
         def failing_scanner_factory(**kwargs: Any) -> Any:

@@ -256,9 +256,9 @@ async def test_status_bar_adapter_hardware_unsupported_peripheral() -> None:
 
 
 async def test_status_bar_peripheral_startup_failure_shows_warning_and_modal() -> None:
-    """When peripheral advertising fails on startup, the status bar reports
-    peripheral failure remains distinct from active central scanning; the
-    initial warning is acknowledged before recovery choices are available.
+    """When peripheral advertising fails on startup while central scanning succeeds,
+    the status bar reports peripheral failure distinctly from active central scanning,
+    and NO blocking BLEErrorModal interrupts usable Central-only mode.
     """
     info = AdapterInfo(
         is_available=True,
@@ -285,15 +285,13 @@ async def test_status_bar_peripheral_startup_failure_shows_warning_and_modal() -
         assert isinstance(coord.active_transport, BluetoothTransport)
         assert coord.active_transport.is_scanning is True
 
-        # The first warning is acknowledged before the recovery options.
-        assert isinstance(app.screen, BLEErrorModal)
-        assert app.screen.acknowledgement_mode
-        assert _button_labels(app) == ["Okay, I understand"]
+        # Nonfatal peripheral warning must NOT block Central-only mode with BLEErrorModal.
+        assert not any(isinstance(s, BLEErrorModal) for s in app._screen_stack)
     await coord.stop()
 
 
 async def test_status_bar_ble_startup_error_with_radio_on() -> None:
-    """When adapter radio is ON but BLE transport startup fails completely,
+    """When adapter radio is ON but ALL BLE roles fail to start (Central + Peripheral),
     the status bar reports inactive Bluetooth without claiming activation and shows the
     recovery modal.
     """
@@ -303,7 +301,13 @@ async def test_status_bar_ble_startup_error_with_radio_on() -> None:
         is_central_supported=True,
         is_peripheral_supported=True,
     )
-    coord = _make_test_coordinator(adapter_info=info, fail_discovery=True)
+    server_backend = MockBLEServerBackend()
+    server_backend.start_errors.append(RuntimeError("GATT peripheral failed"))
+    coord = _make_test_coordinator(
+        adapter_info=info,
+        server=BLEServer(backend=server_backend),
+        fail_discovery=True,
+    )
     app = BitChatApp(coordinator=coord)
     async with app.run_test() as pilot:
         await pilot.pause()

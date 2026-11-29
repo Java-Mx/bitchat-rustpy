@@ -184,4 +184,96 @@ mod tests {
         assert_eq!(chunks[1].len(), 20);
         assert_eq!(chunks[2].len(), 5);
     }
+
+    #[test]
+    fn test_role_status_preserves_gatt_status_3_failure_over_capability_flag() {
+        use crate::ble::manager::compute_role_status_labels;
+        use crate::ble::types::{BleAdapterSnapshot, PeripheralDiagnostics};
+
+        let adapter = BleAdapterSnapshot {
+            platform_backend: "Windows WinRT (Rust native)".to_string(),
+            adapter_present: true,
+            adapter_name: "Intel AX211".to_string(),
+            adapter_address: "74:13:EA:F6:32:7B".to_string(),
+            device_id: "USB\\VID_8087&PID_0033".to_string(),
+            radio_state: "On".to_string(),
+            ble_supported: true,
+            central_supported: true,
+            peripheral_supported: true,
+            advertisement_offload_supported: true,
+            secure_connections_supported: true,
+            max_advertisement_data_length: 160,
+            diagnostic_detail: "Ready".to_string(),
+            error_message: None,
+        };
+
+        let failed_pdiag = PeripheralDiagnostics {
+            init_state: "Failed".to_string(),
+            gatt_service_created: true,
+            characteristic_created: true,
+            gatt_advertising_active: false,
+            companion_advertising_active: true,
+            gatt_advertisement_status: "Failed — Windows status 3 (Aborted)".to_string(),
+            companion_advertisement_status: "Active (Started (2))".to_string(),
+            last_gatt_error: Some(
+                "Windows GATT Service Provider failed to advertise: Aborted (3)".to_string(),
+            ),
+            last_gatt_error_code: Some(3),
+            last_gatt_hresult: None,
+            last_gatt_stage: Some("gatt_advertising_start".to_string()),
+            last_gatt_error_source: Some(
+                "winrt.GattServiceProviderAdvertisementStatus".to_string(),
+            ),
+            last_diagnostic_timestamp: 1234.5,
+        };
+
+        // Case 1: Central scanning + Peripheral status 3 failure -> Operational (Central-only)
+        let (central, peripheral, overall) =
+            compute_role_status_labels(true, &adapter, true, None, &failed_pdiag);
+        assert_eq!(central, "Active (Scanning)");
+        assert_eq!(peripheral, "Failed — Windows status 3 (Aborted)");
+        assert_eq!(overall, "Operational (Central-only)");
+
+        // Case 2: Central failed + Peripheral active -> Operational (Peripheral-only)
+        let active_pdiag = PeripheralDiagnostics {
+            init_state: "Active".to_string(),
+            gatt_advertising_active: true,
+            gatt_advertisement_status: "Started (2)".to_string(),
+            ..PeripheralDiagnostics::default()
+        };
+        let (central2, peripheral2, overall2) = compute_role_status_labels(
+            true,
+            &adapter,
+            false,
+            Some("scanner failed"),
+            &active_pdiag,
+        );
+        assert!(central2.starts_with("Failed"));
+        assert_eq!(peripheral2, "Active (GATT Ready)");
+        assert_eq!(overall2, "Operational (Peripheral-only)");
+
+        // Case 3: Both failed -> Failed (No usable BLE role)
+        let (_, _, overall3) = compute_role_status_labels(
+            true,
+            &adapter,
+            false,
+            Some("scanner failed"),
+            &failed_pdiag,
+        );
+        assert_eq!(overall3, "Failed (No usable BLE role)");
+
+        // Case 4: Radio disabled
+        let mut disabled_adapter = adapter.clone();
+        disabled_adapter.radio_state = "Off".to_string();
+        let (c4, p4, o4) = compute_role_status_labels(
+            true,
+            &disabled_adapter,
+            false,
+            None,
+            &PeripheralDiagnostics::default(),
+        );
+        assert_eq!(c4, "Bluetooth disabled");
+        assert_eq!(p4, "Bluetooth disabled");
+        assert_eq!(o4, "Bluetooth disabled");
+    }
 }

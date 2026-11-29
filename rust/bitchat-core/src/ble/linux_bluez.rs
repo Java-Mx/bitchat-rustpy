@@ -25,8 +25,9 @@ use crate::ble::advertisement::{
     uuids_match, validate_gatt_characteristic,
 };
 use crate::ble::types::{
-    BleAdapterSnapshot, BleRuntimeEvent, BleWriteMode, BITCHAT_CHARACTERISTIC_UUID_STR,
-    BITCHAT_MANUFACTURER_ID, BITCHAT_SERVICE_UUID_STR, DEFAULT_BLE_MTU,
+    now_unix_seconds, BleAdapterSnapshot, BleRuntimeEvent, BleWriteMode, PeripheralDiagnostics,
+    BITCHAT_CHARACTERISTIC_UUID_STR, BITCHAT_MANUFACTURER_ID, BITCHAT_SERVICE_UUID_STR,
+    DEFAULT_BLE_MTU,
 };
 
 type InterfaceMap = HashMap<String, HashMap<String, OwnedValue>>;
@@ -366,6 +367,7 @@ pub struct LinuxBluezBackend {
     adv_active: bool,
     gatt_status_text: String,
     adv_status_text: String,
+    peripheral_diag: PeripheralDiagnostics,
     local_peer_id_hex: String,
     char_value: Arc<Mutex<Vec<u8>>>,
 }
@@ -384,11 +386,30 @@ impl LinuxBluezBackend {
             adv_path: None,
             gatt_active: false,
             adv_active: false,
-            gatt_status_text: "Stopped".to_string(),
+            gatt_status_text: "Not initialized".to_string(),
             adv_status_text: "Inactive".to_string(),
+            peripheral_diag: PeripheralDiagnostics::default(),
             local_peer_id_hex: String::new(),
             char_value: Arc::new(Mutex::new(Vec::new())),
         }
+    }
+
+    fn record_peripheral_failure(
+        &mut self,
+        stage: &str,
+        source: &str,
+        error_message: String,
+    ) -> String {
+        self.gatt_active = false;
+        self.gatt_status_text = format!("Failed — {}", error_message);
+        self.peripheral_diag.init_state = "Failed".to_string();
+        self.peripheral_diag.gatt_advertising_active = false;
+        self.peripheral_diag.gatt_advertisement_status = self.gatt_status_text.clone();
+        self.peripheral_diag.last_gatt_error = Some(error_message.clone());
+        self.peripheral_diag.last_gatt_stage = Some(stage.to_string());
+        self.peripheral_diag.last_gatt_error_source = Some(source.to_string());
+        self.peripheral_diag.last_diagnostic_timestamp = now_unix_seconds();
+        error_message
     }
 
     pub fn set_identity(&mut self, peer_id_hex: &str) {
@@ -672,7 +693,19 @@ impl LinuxBluezBackend {
                 self.adv_status_text.clone(),
             ));
         }
-        let (conn, adapter_path) = self.ensure_connection().await?;
+        let (conn, adapter_path) = match self.ensure_connection().await {
+            Ok(v) => v,
+            Err(e) => {
+                return Err(self.record_peripheral_failure("adapter_connect", "bluez.Adapter1", e))
+            }
+        };
+        self.peripheral_diag = PeripheralDiagnostics {
+            init_state: "Starting".to_string(),
+            gatt_advertisement_status: "Starting".to_string(),
+            companion_advertisement_status: "Inactive".to_string(),
+            last_diagnostic_timestamp: now_unix_seconds(),
+            ..PeripheralDiagnostics::default()
+        };
         let obj_id = next_bluez_obj_id();
         let app_path = format!("/io/github/java_mx/bitchat/rust{}/app", obj_id);
         let service_path = format!("{}/service0", app_path);
@@ -685,11 +718,14 @@ impl LinuxBluezBackend {
             .map_err(|e| format!("Invalid characteristic path: {}", e))?;
 
         let server = conn.object_server();
-        server
-            .at(app_path.as_str(), zbus::fdo::ObjectManager)
-            .await
-            .map_err(|e| format!("Failed exporting BlueZ ObjectManager: {}", e))?;
-        server
+        if let Err(e) = server.at(app_path.as_str(), zbus::fdo::ObjectManager).await {
+            return Err(self.record_peripheral_failure(
+                "gatt_service_create",
+                "bluez.ObjectManager",
+                format!("Failed exporting BlueZ ObjectManager: {}", e),
+            ));
+        }
+        if let Err(e) = server
             .at(
                 service_path.as_str(),
                 BluezGattServiceIface {
@@ -698,8 +734,15 @@ impl LinuxBluezBackend {
                 },
             )
             .await
-            .map_err(|e| format!("Failed exporting BlueZ GattService1: {}", e))?;
-        server
+        {
+            return Err(self.record_peripheral_failure(
+                "gatt_service_create",
+                "bluez.GattService1",
+                format!("Failed exporting BlueZ GattService1: {}", e),
+            ));
+        }
+        self.peripheral_diag.gatt_service_created = true;
+        if let Err(e) = server
             .at(
                 char_path.as_str(),
                 BluezGattCharacteristicIface {
@@ -711,29 +754,58 @@ impl LinuxBluezBackend {
                 },
             )
             .await
-            .map_err(|e| format!("Failed exporting BlueZ GattCharacteristic1: {}", e))?;
+        {
+            return Err(self.record_peripheral_failure(
+                "characteristic_create",
+                "bluez.GattCharacteristic1",
+                format!("Failed exporting BlueZ GattCharacteristic1: {}", e),
+            ));
+        }
+        self.peripheral_diag.characteristic_created = true;
 
-        let gatt_mgr = Proxy::new(
+        let gatt_mgr = match Proxy::new(
             &conn,
             "org.bluez",
             adapter_path.as_str(),
             "org.bluez.GattManager1",
         )
         .await
-        .map_err(|e| format!("Failed creating GattManager1 proxy: {}", e))?;
+        {
+            Ok(p) => p,
+            Err(e) => {
+                return Err(self.record_peripheral_failure(
+                    "gatt_register_application",
+                    "bluez.GattManager1",
+                    format!("Failed creating GattManager1 proxy: {}", e),
+                ));
+            }
+        };
         let empty_opts: HashMap<&str, Value<'_>> = HashMap::new();
         let app_obj = ObjectPath::try_from(app_path.as_str())
             .map_err(|e| format!("Invalid app path: {}", e))?;
-        gatt_mgr
+        if let Err(e) = gatt_mgr
             .call::<_, _, ()>("RegisterApplication", &(app_obj, empty_opts))
             .await
-            .map_err(|e| format!("BlueZ GattManager1.RegisterApplication failed: {}", e))?;
+        {
+            return Err(self.record_peripheral_failure(
+                "gatt_register_application",
+                "bluez.GattManager1.RegisterApplication",
+                format!("BlueZ GattManager1.RegisterApplication failed: {}", e),
+            ));
+        }
 
         self.app_path = Some(app_path);
         self.service_path = Some(service_path);
         self.char_path = Some(char_path);
         self.gatt_active = true;
         self.gatt_status_text = format!("Active (registered on {})", adapter_path);
+        self.peripheral_diag.init_state = "Active".to_string();
+        self.peripheral_diag.gatt_advertising_active = true;
+        self.peripheral_diag.gatt_advertisement_status = self.gatt_status_text.clone();
+        self.peripheral_diag.last_gatt_error = None;
+        self.peripheral_diag.last_gatt_stage = None;
+        self.peripheral_diag.last_gatt_error_source = None;
+        self.peripheral_diag.last_diagnostic_timestamp = now_unix_seconds();
 
         // Register LEAdvertisement1 with automatic fallback without ManufacturerData
         // while keeping GattManager1 active even if advertising is rejected.
@@ -809,6 +881,8 @@ impl LinuxBluezBackend {
 
         self.adv_active = adv_active;
         self.adv_status_text = adv_status.clone();
+        self.peripheral_diag.companion_advertising_active = adv_active;
+        self.peripheral_diag.companion_advertisement_status = adv_status.clone();
         Ok((
             self.gatt_active,
             self.adv_active,
@@ -895,8 +969,19 @@ impl LinuxBluezBackend {
         }
         self.gatt_active = false;
         self.adv_active = false;
-        self.gatt_status_text = "Stopped".to_string();
         self.adv_status_text = "Inactive".to_string();
+        self.peripheral_diag.gatt_advertising_active = false;
+        self.peripheral_diag.companion_advertising_active = false;
+        self.peripheral_diag.companion_advertisement_status = "Inactive".to_string();
+        if self.peripheral_diag.init_state != "Failed" {
+            self.gatt_status_text = "Stopped".to_string();
+            self.peripheral_diag.init_state = "Stopped".to_string();
+            self.peripheral_diag.gatt_advertisement_status = "Stopped".to_string();
+        }
+    }
+
+    pub fn peripheral_diagnostics(&self) -> PeripheralDiagnostics {
+        self.peripheral_diag.clone()
     }
 
     pub fn peripheral_status(&self) -> (bool, bool, String, String) {

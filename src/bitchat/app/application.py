@@ -256,7 +256,9 @@ class Application:
         self.stdout.flush()
 
         coord = self._ensure_coordinator()
-        if coord.ble_manager:
+        if coord.ble_manager and not getattr(
+            coord.active_transport, "uses_native_runtime", False
+        ):
             self._run_async(coord.ble_manager.connect_peer(target_address))
         else:
             self._run_async(coord.active_transport.connect_peer(target_address))
@@ -268,10 +270,13 @@ class Application:
             self.stdout.flush()
             return True
 
+        use_native = bool(
+            getattr(self.coordinator.active_transport, "uses_native_runtime", False)
+        )
         if command.args:
             target = command.args[0]
             self.stdout.write(f"Disconnecting from {target}...\n")
-            if self.coordinator.ble_manager:
+            if self.coordinator.ble_manager and not use_native:
                 self._run_async(self.coordinator.ble_manager.disconnect_peer(target))
             else:
                 self._run_async(
@@ -279,7 +284,7 @@ class Application:
                 )
         else:
             self.stdout.write("Disconnecting all peers...\n")
-            if self.coordinator.ble_manager:
+            if self.coordinator.ble_manager and not use_native:
                 self._run_async(self.coordinator.ble_manager.shutdown())
             else:
                 self._run_async(self.coordinator.active_transport.stop())
@@ -291,9 +296,10 @@ class Application:
             self._handle_initialize_chat(command)
 
         coord = self._ensure_coordinator()
+        use_native = bool(getattr(coord.active_transport, "uses_native_runtime", False))
         discovered = (
             coord.ble_manager.discovered_peers
-            if coord.ble_manager
+            if (coord.ble_manager and not use_native)
             else coord.active_transport.discovered_peers
         )
         self.stdout.write(f"Discovered {len(discovered)} BitChat peer(s):\n")
@@ -310,9 +316,12 @@ class Application:
             self.stdout.flush()
             return True
 
+        use_native = bool(
+            getattr(self.coordinator.active_transport, "uses_native_runtime", False)
+        )
         connected = (
             self.coordinator.ble_manager.connected_peers
-            if self.coordinator.ble_manager
+            if (self.coordinator.ble_manager and not use_native)
             else self.coordinator.active_transport.connected_peers
         )
         self.stdout.write(f"Connected peers ({len(connected)}):\n")

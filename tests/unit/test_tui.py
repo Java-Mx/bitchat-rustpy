@@ -955,6 +955,9 @@ async def test_ble_error_from_real_coordinator_uses_active_textual_lifecycle(
         return scanner
 
     test_coordinator.ble_manager.scanner._scanner_factory = failing_scanner_factory
+    test_coordinator.ble_server._custom_backend.start_errors.append(
+        RuntimeError("GATT peripheral failed")
+    )
     app = BitChatApp(coordinator=test_coordinator)
 
     async with app.run_test() as pilot:
@@ -1064,31 +1067,19 @@ async def test_gatt_failure_keeps_bluetooth_central_mode_visible(
     async with app.run_test(size=(120, 45)) as pilot:
         await pilot.pause()
 
-        assert isinstance(app.screen, BLEErrorModal)
-        title = app.screen.query_one("#ble-error-title", Static)
-        content = app.screen.query_one(".ble-error-text", Static)
+        # Nonfatal peripheral failure while Central scanning is active must NOT block
+        # the UI with BLEErrorModal; StatusBar truthfully shows Central-only mode.
+        assert not any(isinstance(s, BLEErrorModal) for s in app._screen_stack)
         telemetry = test_coordinator.active_transport.get_telemetry()
-        assert "BLE Peripheral Mode Warning" in str(title.render())
-        assert "radio is ON" in str(content.render())
-        assert "central scanning remains active" in str(content.render())
         assert telemetry["scanner_status"] == "Active"
         assert telemetry["adapter_state"] == "On"
-        assert telemetry["scanner_status"] == "Active"
         assert telemetry["advertising_active"] is False
 
         status = app.query_one(StatusBar).status_message
         assert "Bluetooth Active" in status
         assert "BLE Central Scanning" in status
         assert "BLE Peripheral Failed" in status
-        rendered = "\n".join(
-            line.text for line in app.query_one("#chat-log", RichLog).lines
-        )
-        assert "BLE central scanning is active" not in rendered
-        assert "status 3" not in rendered
 
-        assert app.screen.query_one("#btn-ble-ack", Button)
-        await pilot.click("#btn-ble-ack")
-        await pilot.pause(1)
         await app._handle_ble_retry()
         await pilot.pause(1)
         assert not isinstance(app.screen, BLEErrorModal)
@@ -1902,14 +1893,14 @@ async def test_ble_error_modal_hides_lan_button_when_lan_unavailable() -> None:
 async def _show_ble_recovery_options(
     app: BitChatApp, pilot: Any, warning: str = "GATT advertising failed"
 ) -> None:
-    """Acknowledge the first BLE warning, then simulate a later failed attempt."""
-    app._on_coordinator_ble_warning(warning)
+    """Acknowledge the first fatal BLE error, then simulate a later failed attempt."""
+    app._on_coordinator_ble_error(warning)
     await pilot.pause()
     assert isinstance(app.screen, BLEErrorModal)
     assert app.screen.acknowledgement_mode
     await pilot.click("#btn-ble-ack")
     await pilot.pause()
-    app._on_coordinator_ble_warning(warning)
+    app._on_coordinator_ble_error(warning)
     await pilot.pause()
     assert isinstance(app.screen, BLEErrorModal)
     assert not app.screen.acknowledgement_mode
@@ -1919,10 +1910,10 @@ async def _show_ble_recovery_options(
 async def test_ble_warning_modal_includes_lan_button(
     test_coordinator: SessionCoordinator,
 ) -> None:
-    """The first BLE warning is acknowledged before recovery choices are shown."""
+    """The first fatal BLE error is acknowledged before recovery choices are shown."""
     app = BitChatApp(coordinator=test_coordinator)
     async with app.run_test() as pilot:
-        app._on_coordinator_ble_warning("GATT advertising failed with status 3")
+        app._on_coordinator_ble_error("GATT advertising failed with status 3")
         await pilot.pause()
 
         assert isinstance(app.screen, BLEErrorModal)
@@ -1931,14 +1922,12 @@ async def test_ble_warning_modal_includes_lan_button(
         await pilot.click("#btn-ble-ack")
         await pilot.pause()
 
-        app._on_coordinator_ble_warning("GATT advertising failed with status 3")
+        app._on_coordinator_ble_error("GATT advertising failed with status 3")
         await pilot.pause()
         assert isinstance(app.screen, BLEErrorModal)
         assert not app.screen.acknowledgement_mode
         buttons = {b.id for b in app.screen.query(Button)}
-        assert "btn-ble-lan" in buttons, (
-            "LAN button must be present when BLE peripheral fails"
-        )
+        assert "btn-ble-lan" in buttons, "LAN button must be present when BLE fails"
         assert "btn-ble-retry" in buttons
         assert "btn-ble-close" in buttons
         await pilot.press("escape")
@@ -1979,7 +1968,7 @@ async def test_continue_offline_does_not_start_lan(
 ) -> None:
     """'Continue Offline' dismisses the modal without starting LAN."""
     app = BitChatApp(coordinator=test_coordinator)
-    async with app.run_test() as pilot:
+    async with app.run_test(size=(120, 45)) as pilot:
         await _show_ble_recovery_options(
             app, pilot, "GATT advertising failed with status 3"
         )
@@ -2000,7 +1989,7 @@ async def test_retry_adapter_still_works_after_modal_changes(
 ) -> None:
     """'Retry Adapter' still retries BLE; transport must stay bluetooth."""
     app = BitChatApp(coordinator=test_coordinator)
-    async with app.run_test() as pilot:
+    async with app.run_test(size=(120, 45)) as pilot:
         await _show_ble_recovery_options(
             app, pilot, "GATT advertising failed with status 3"
         )

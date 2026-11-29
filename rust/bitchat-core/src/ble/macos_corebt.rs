@@ -11,7 +11,7 @@ use std::process::Command;
 
 use tokio::sync::mpsc;
 
-use crate::ble::types::{BleAdapterSnapshot, BleRuntimeEvent, BleWriteMode};
+use crate::ble::types::{BleAdapterSnapshot, BleRuntimeEvent, BleWriteMode, PeripheralDiagnostics};
 
 pub fn probe_macos_adapter() -> BleAdapterSnapshot {
     let backend = "macOS CoreBluetooth (Rust probe + Bleak central bridge)";
@@ -112,6 +112,25 @@ impl MacosBleBackend {
     }
 
     pub fn stop_peripheral(&mut self) {}
+
+    pub fn peripheral_diagnostics(&self) -> PeripheralDiagnostics {
+        PeripheralDiagnostics {
+            init_state: "Unsupported".to_string(),
+            gatt_service_created: false,
+            characteristic_created: false,
+            gatt_advertising_active: false,
+            companion_advertising_active: false,
+            gatt_advertisement_status:
+                "Unsupported (macOS CoreBluetooth peripheral not implemented)".to_string(),
+            companion_advertisement_status: "Unsupported".to_string(),
+            last_gatt_error: None,
+            last_gatt_error_code: None,
+            last_gatt_hresult: None,
+            last_gatt_stage: None,
+            last_gatt_error_source: None,
+            last_diagnostic_timestamp: 0.0,
+        }
+    }
 
     pub fn peripheral_status(&self) -> (bool, bool, String, String) {
         (

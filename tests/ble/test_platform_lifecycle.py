@@ -805,8 +805,9 @@ async def test_partial_ble_startup_failure_and_cancellation_do_not_leak_monitor(
     assert coordinator.ble_status == "disabled"
     assert manager.adapter_manager._monitor_task is None
 
-    # 2. Scan failure after server start must stop server and adapter monitor
+    # 2. Fatal role failure (both peripheral and central fail) stops adapter monitor cleanly
     adapter.info = hardware(radio="on")
+    windows.provider_status = STATUS_ABORTED
 
     async def fail_scan() -> None:
         raise RuntimeError("BlueZ scan failed")

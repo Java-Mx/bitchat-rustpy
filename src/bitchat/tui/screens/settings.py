@@ -494,19 +494,25 @@ class SettingsScreen(ModalScreen[None]):
                         )
                         yield Label("Platform Driver Backend:")
                         yield Static(
-                            "Checking Bluetooth backend...",
+                            "Not initialized",
                             id="settings-static-ble-backend",
+                            classes="safe-ident-display",
+                        )
+                        yield Label("BLE Transport Runtime Status:")
+                        yield Static(
+                            "Not initialized",
+                            id="settings-static-ble-runtime",
                             classes="safe-ident-display",
                         )
                         yield Label("Hardware Adapter (Name / Address / Device ID):")
                         yield Static(
-                            "Checking Bluetooth hardware adapter...",
+                            "Not initialized",
                             id="settings-static-ble-adapter",
                             classes="safe-ident-display",
                         )
                         yield Label("Bluetooth Radio Power & Capabilities:")
                         yield Static(
-                            "Checking radio state...",
+                            "Not initialized",
                             id="settings-static-ble-radio",
                             classes="safe-ident-display",
                         )
@@ -524,17 +530,17 @@ class SettingsScreen(ModalScreen[None]):
                         )
                         yield Label("BLE Peripheral Role:")
                         yield Static(
-                            "Checking peripheral support...",
+                            "Not initialized",
                             id="settings-static-ble-peripheral",
                             classes="safe-ident-display",
                         )
                         yield Label("GATT Server Status:")
                         yield Static(
-                            "Stopped",
+                            "Not initialized",
                             id="settings-static-ble-gatt-status",
                             classes="safe-ident-display",
                         )
-                        yield Label("Discovery Advertisement Status:")
+                        yield Label("Companion Manufacturer Advertisement Status:")
                         yield Static(
                             "Inactive",
                             id="settings-static-ble-adv-status",
@@ -542,7 +548,7 @@ class SettingsScreen(ModalScreen[None]):
                         )
                         yield Label("BLE Central Role (Scanner):")
                         yield Static(
-                            "Checking central scanner...",
+                            "Not initialized",
                             id="settings-static-ble-central",
                             classes="safe-ident-display",
                         )
@@ -839,11 +845,15 @@ class SettingsScreen(ModalScreen[None]):
             self._bluetooth_info_worker.cancel()
 
     def _schedule_bluetooth_information_refresh(self, *, force: bool = False) -> None:
-        """Run a bounded live Bluetooth probe while the Bluetooth category is open."""
+        """Run a bounded live Bluetooth probe while the Bluetooth category is open.
+
+        Never spawns overlapping hardware probes when a refresh is already running.
+        """
+        _ = force
         if self.active_category != "bluetooth":
             return
         worker = self._bluetooth_info_worker
-        if worker is not None and getattr(worker, "is_running", False) and not force:
+        if worker is not None and getattr(worker, "is_running", False):
             return
         self._bluetooth_info_worker = self.run_worker(
             self._refresh_bluetooth_information(),
@@ -854,7 +864,7 @@ class SettingsScreen(ModalScreen[None]):
         )
 
     async def _refresh_bluetooth_information(self) -> None:
-        """Query live Bluetooth transport + native Rust hardware telemetry asynchronously."""
+        """Query live telemetry from the authoritative BluetoothTransport manager."""
         started = time.perf_counter()
         try:
             coord = getattr(self.app, "coordinator", None)
@@ -874,30 +884,53 @@ class SettingsScreen(ModalScreen[None]):
                     asyncio.to_thread(_core.probe_native_ble_adapter_raw),
                     timeout=BLUETOOTH_DIAGNOSTICS_TIMEOUT_SECONDS,
                 )
+                radio_raw = str(raw.get("radio_state") or "Unavailable")
+                adapter_present = bool(raw.get("adapter_present", False))
                 self._bluetooth_info = {
                     "backend_name": raw.get("platform_backend", "Native Rust BLE"),
-                    "rust_ble_active": True,
-                    "adapter_available": bool(raw.get("adapter_present", False)),
+                    "rust_ble_active": False,
+                    "native_core_available": True,
+                    "native_manager_constructed": False,
+                    "native_adapter_probed": True,
+                    "native_runtime_active": False,
+                    "python_fallback_active": False,
+                    "overall_ble_status": (
+                        "Idle (Probe only — no active transport)"
+                        if adapter_present and radio_raw.lower() == "on"
+                        else "Bluetooth disabled"
+                        if adapter_present and radio_raw.lower() in ("off", "disabled")
+                        else "Unavailable"
+                    ),
+                    "adapter_available": adapter_present,
+                    "ble_supported": bool(raw.get("ble_supported", False)),
                     "adapter_name": raw.get("adapter_name", "None Detected"),
                     "adapter_address": raw.get("adapter_address", "Unavailable"),
                     "adapter_id": raw.get("device_id", "Unavailable"),
-                    "adapter_state": raw.get("radio_state", "Unavailable"),
-                    "radio_state": str(raw.get("radio_state", "unavailable")).lower(),
+                    "adapter_state": radio_raw,
+                    "radio_state": radio_raw.lower(),
                     "central_supported": bool(raw.get("central_supported", False)),
                     "peripheral_supported": bool(
                         raw.get("peripheral_supported", False)
                     ),
                     "central_status": (
                         "Idle (Supported)"
-                        if raw.get("central_supported")
-                        else "Unsupported"
+                        if raw.get("central_supported") and radio_raw.lower() == "on"
+                        else "Bluetooth disabled"
+                        if adapter_present and radio_raw.lower() in ("off", "disabled")
+                        else "Not supported"
+                        if adapter_present
+                        else "Unavailable"
                     ),
                     "peripheral_status": (
                         "Idle (Supported)"
-                        if raw.get("peripheral_supported")
-                        else "Unsupported"
+                        if raw.get("peripheral_supported") and radio_raw.lower() == "on"
+                        else "Bluetooth disabled"
+                        if adapter_present and radio_raw.lower() in ("off", "disabled")
+                        else "Not supported"
+                        if adapter_present
+                        else "Unavailable"
                     ),
-                    "gatt_server_status": "Stopped",
+                    "gatt_server_status": "Not initialized",
                     "discovery_advertisement_status": "Inactive",
                     "scanner_status": "Stopped",
                     "service_uuid": BITCHAT_SERVICE_UUID.upper(),
@@ -909,6 +942,21 @@ class SettingsScreen(ModalScreen[None]):
                     "diagnostic_detail": raw.get("diagnostic_detail", ""),
                     "error_message": raw.get("error_message"),
                 }
+            else:
+                self._bluetooth_info = {
+                    "backend_name": "Unavailable",
+                    "overall_ble_status": "Unavailable",
+                    "rust_ble_active": False,
+                    "adapter_available": False,
+                    "adapter_name": "Unavailable",
+                    "adapter_address": "Unavailable",
+                    "adapter_id": "Unavailable",
+                    "adapter_state": "Unavailable",
+                    "gatt_server_status": "Unavailable",
+                    "discovery_advertisement_status": "Inactive",
+                    "central_status": "Unavailable",
+                    "peripheral_status": "Unavailable",
+                }
             self._bluetooth_refresh_seconds = time.perf_counter() - started
             self._bluetooth_last_refreshed_at = time.time()
             self._bluetooth_error = None
@@ -918,7 +966,7 @@ class SettingsScreen(ModalScreen[None]):
         self._render_bluetooth_information()
 
     def _render_bluetooth_information(self) -> None:
-        """Render all live Bluetooth diagnostics truthfully with zero blank boxes."""
+        """Render all 24 live Bluetooth diagnostics truthfully with zero blank boxes."""
         coord = getattr(self.app, "coordinator", None)
         bt_trans = (
             coord._transports.get("bluetooth")
@@ -934,9 +982,11 @@ class SettingsScreen(ModalScreen[None]):
         if self._bluetooth_info:
             telem.update(self._bluetooth_info)
         if live_telem:
-            # Prefer live runtime counts & active status while preserving probed adapter metadata
             for key, val in live_telem.items():
-                if val not in (None, "", "Not checked") or key not in telem:
+                if (
+                    val not in (None, "", "Not checked", "Not initialized")
+                    or key not in telem
+                ):
                     telem[key] = val
 
         default_backend = (
@@ -947,14 +997,16 @@ class SettingsScreen(ModalScreen[None]):
             else "macOS CoreBluetooth"
         )
         backend_name = str(telem.get("backend_name") or default_backend)
+        overall_status = str(telem.get("overall_ble_status") or "Not initialized")
         adapter_avail = bool(telem.get("adapter_available", False))
+        ble_avail = bool(telem.get("ble_supported", adapter_avail))
         adapter_name = str(
             telem.get("adapter_name")
-            or ("Detected" if adapter_avail else "Not checked yet")
+            or ("Detected" if adapter_avail else "Not initialized")
         )
         adapter_addr = str(telem.get("adapter_address") or "Unavailable")
         adapter_id = str(telem.get("adapter_id") or "Unavailable")
-        radio_state = str(telem.get("adapter_state") or "Not checked")
+        radio_state = str(telem.get("adapter_state") or "Not initialized")
         central_sup = bool(telem.get("central_supported", False))
         periph_sup = bool(telem.get("peripheral_supported", False))
         central_status = str(
@@ -964,7 +1016,7 @@ class SettingsScreen(ModalScreen[None]):
                 if telem.get("scanner_status") == "Active"
                 else "Idle (Supported)"
                 if central_sup
-                else "Not active"
+                else "Not initialized"
             )
         )
         peripheral_status = str(
@@ -974,10 +1026,10 @@ class SettingsScreen(ModalScreen[None]):
                 if telem.get("advertising_active")
                 else "Idle (Supported)"
                 if periph_sup
-                else "Unsupported / Inactive"
+                else "Not supported"
             )
         )
-        gatt_status = str(telem.get("gatt_server_status") or "Stopped")
+        gatt_status = str(telem.get("gatt_server_status") or "Not initialized")
         adv_status = str(telem.get("discovery_advertisement_status") or "Inactive")
         svc_uuid = str(telem.get("service_uuid") or BITCHAT_SERVICE_UUID.upper())
         char_uuid = str(
@@ -993,37 +1045,71 @@ class SettingsScreen(ModalScreen[None]):
         )
         server_clients = int(telem.get("connected_server_clients_count", 0) or 0)
         mtu_val = int(telem.get("active_mtu", 185) or 185)
-        err_text = (
+
+        last_err = (
             self._bluetooth_error
             or telem.get("peripheral_error")
+            or telem.get("central_error")
             or telem.get("error_message")
-            or telem.get("diagnostic_detail")
             or "None"
         )
-        rust_active = bool(telem.get("rust_ble_active", HAS_NATIVE_CORE))
-        if self._bluetooth_last_refreshed_at is not None:
+        failed_stage = telem.get("failed_stage") or "None"
+        error_code = (
+            str(telem["error_code"]) if telem.get("error_code") is not None else "None"
+        )
+        hresult = telem.get("hresult") or "None"
+        err_display = f"{last_err} | Stage: {failed_stage} | Code: {error_code} | HRESULT: {hresult}"
+
+        # Truthful native Rust BLE runtime status (never assumes HAS_NATIVE_CORE == active)
+        native_runtime_active = bool(telem.get("native_runtime_active", False))
+        rust_ble_active = bool(telem.get("rust_ble_active", False))
+        native_probed = bool(telem.get("native_adapter_probed", False))
+        python_fallback = bool(telem.get("python_fallback_active", False))
+        if native_runtime_active:
+            rust_status_label = "Active (Production Native Runtime)"
+        elif rust_ble_active and native_probed:
+            rust_status_label = "Probed (Native Manager Ready)"
+        elif python_fallback:
+            rust_status_label = "Python Fallback Active"
+        elif native_probed:
+            rust_status_label = "Native Probe Only (No Active Transport)"
+        elif HAS_NATIVE_CORE:
+            rust_status_label = "Compiled (Not Initialized)"
+        else:
+            rust_status_label = "Unavailable (Python Fallback)"
+
+        refreshed_ts = self._bluetooth_last_refreshed_at or (
+            float(telem["last_refresh_timestamp"])
+            if telem.get("last_refresh_timestamp")
+            else None
+        )
+        if refreshed_ts is not None and refreshed_ts > 0:
+            dur_part = (
+                f" ({(self._bluetooth_refresh_seconds or 0.0) * 1000:.0f} ms)"
+                if self._bluetooth_refresh_seconds is not None
+                else ""
+            )
             refresh_str = (
-                f"Refreshed {time.strftime('%H:%M:%S', time.localtime(self._bluetooth_last_refreshed_at))} "
-                f"({(self._bluetooth_refresh_seconds or 0.0) * 1000:.0f} ms) | "
-                f"Rust Native BLE: {'Active' if rust_active else 'Fallback'}"
+                f"Refreshed {time.strftime('%H:%M:%S', time.localtime(refreshed_ts))}"
+                f"{dur_part} | Rust Native BLE: {rust_status_label}"
             )
         else:
-            refresh_str = (
-                f"Cached snapshot | Rust Native BLE: "
-                f"{'Active' if rust_active else 'Fallback'}"
-            )
+            refresh_str = f"Not refreshed yet | Rust Native BLE: {rust_status_label}"
 
         values = {
             "#settings-static-ble-backend": f"[dim #e6edf3]{backend_name}[/dim #e6edf3]",
+            "#settings-static-ble-runtime": (
+                f"[dim #e6edf3]{overall_status} | Engine: {rust_status_label}[/dim #e6edf3]"
+            ),
             "#settings-static-ble-adapter": (
                 f"[dim #e6edf3]{adapter_name} | Addr: {adapter_addr} | "
                 f"ID: {adapter_id[:48]}[/dim #e6edf3]"
             ),
             "#settings-static-ble-radio": (
                 f"[dim #e6edf3]Radio: {radio_state} | "
-                f"Adapter Present: {'Yes' if adapter_avail else 'No'} | "
-                f"Central: {'Supported' if central_sup else 'No'} | "
-                f"Peripheral: {'Supported' if periph_sup else 'No'}[/dim #e6edf3]"
+                f"BLE Available: {'Yes' if (adapter_avail and ble_avail) else 'No'} | "
+                f"Central: {'Supported' if central_sup else 'Not supported'} | "
+                f"Peripheral: {'Supported' if periph_sup else 'Not supported'}[/dim #e6edf3]"
             ),
             "#settings-static-ble-uuid": f"[dim #58a6ff]{svc_uuid}[/dim #58a6ff]",
             "#settings-static-ble-char-uuid": f"[dim #58a6ff]{char_uuid}[/dim #58a6ff]",
@@ -1045,7 +1131,7 @@ class SettingsScreen(ModalScreen[None]):
                 f"Server Clients: {server_clients} | "
                 f"ATT MTU: {mtu_val}B[/dim #e6edf3]"
             ),
-            "#settings-static-ble-error": f"[dim #e6edf3]{err_text}[/dim #e6edf3]",
+            "#settings-static-ble-error": f"[dim #e6edf3]{err_display}[/dim #e6edf3]",
             "#settings-static-ble-refresh": f"[dim #8b949e]{refresh_str}[/dim #8b949e]",
         }
         for selector, text in values.items():

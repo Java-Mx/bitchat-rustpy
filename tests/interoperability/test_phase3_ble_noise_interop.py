@@ -429,7 +429,10 @@ def test_native_rust_ble_transport_manager_telemetry_and_redacted_diagnostics() 
     try:
         mgr.record_diagnostic("handshake_m1", "aabbccdd", "ok", "Sent 32B Noise M1")
         telem = mgr.get_telemetry()
-        assert telem["rust_ble_active"] is True
+        assert telem["native_core_available"] is True
+        assert telem["native_manager_constructed"] is True
+        # Before probe_adapter/start_scan/start_peripheral, rust_ble_active must be False
+        assert telem["rust_ble_active"] is False
         assert telem["service_uuid"] == BITCHAT_SERVICE_UUID.upper()
         assert telem["characteristic_uuid"] == BITCHAT_CHARACTERISTIC_UUID.upper()
         assert telem["active_mtu"] == 185

@@ -182,6 +182,8 @@ class BitChatApp(App[None]):
         self._authenticated_transport_peers: set[str] = set()
         self._authenticated_peer_addresses: dict[str, str] = {}
         self._ble_warning_acknowledged: bool = False
+        self._shown_ble_warnings: set[tuple[int, str]] = set()
+        self._last_ble_warning_message: str | None = None
         self._transport_switch_task: asyncio.Task[Any] | None = None
 
         # Sync nickname to coordinator if coordinator was default "Anonymous"
@@ -620,6 +622,8 @@ class BitChatApp(App[None]):
                 central_status = (
                     "BLE Central Scanning"
                     if telemetry.get("scanner_status") == "Active"
+                    else "BLE Central Failed"
+                    if telemetry.get("central_error")
                     else "BLE Central Available"
                     if telemetry.get("central_supported")
                     else "BLE Central Unavailable"
@@ -727,7 +731,13 @@ class BitChatApp(App[None]):
         return None
 
     def on_ble_warning_reported(self, event: BleWarningReported) -> None:
-        """Present a BLE role limitation without marking Bluetooth offline."""
+        """Surface nonfatal BLE role degradation without blocking usable operation.
+
+        When either BLE Central scanning or GATT Peripheral hosting remains
+        operational, display a concise nonblocking status/warning instead of
+        pushing a blocking ``BLEErrorModal``. Escalate to the recovery dialog
+        only when no usable BLE role remains.
+        """
         if (
             self.coordinator is not None
             and (
@@ -745,43 +755,55 @@ class BitChatApp(App[None]):
             return
         if event.event and event.event.transport != TransportType.BLUETOOTH:
             return
+
         ble_transport = (
             self.coordinator._transports.get("bluetooth") if self.coordinator else None
         )
         telemetry = ble_transport.get_telemetry() if ble_transport else {}
         self._refresh_peer_lists()
-        if self._screen_stack and not any(
-            isinstance(s, BLEErrorModal) for s in self._screen_stack
-        ):
-            from bitchat.tui.screens.connection import ConnectionModal
 
-            if isinstance(self.screen, ConnectionModal):
-                self.screen.dismiss(None)
-            peripheral_failure = bool(
-                telemetry.get("peripheral_error")
-                or "peripheral" in event.warning.lower()
+        adapter_state = telemetry.get("adapter_state")
+        central_active = bool(telemetry.get("scanner_status") == "Active")
+        peripheral_active = bool(telemetry.get("advertising_active"))
+        adapter_usable = adapter_state not in ("Off", "Unavailable")
+        ble_role_usable = adapter_usable and (central_active or peripheral_active)
+
+        if not ble_role_usable:
+            # No usable BLE role remains — escalate to blocking recovery dialog.
+            self._present_ble_recovery_dialog(event.warning)
+            return
+
+        generation = (
+            self.coordinator.transport_generation
+            if self.coordinator is not None
+            else (event.generation or 0)
+        )
+        dedup_key = (generation, event.warning.strip())
+        if dedup_key in self._shown_ble_warnings:
+            return
+        self._shown_ble_warnings.add(dedup_key)
+        self._last_ble_warning_message = event.warning
+
+        if central_active and not peripheral_active:
+            summary = (
+                "BLE Central-only mode active (GATT Peripheral unavailable — "
+                "see Settings → Bluetooth for diagnostic details)."
             )
-            self.push_screen(
-                BLEErrorModal(
-                    error_message=event.warning,
-                    bluetooth_available=True,
-                    central_active=(
-                        telemetry.get("central_supported", False)
-                        and telemetry.get("scanner_status") == "Active"
-                    ),
-                    peripheral_failure=peripheral_failure,
-                    peripheral_supported=bool(
-                        telemetry.get("peripheral_supported", True)
-                    ),
-                    lan_available=True,
-                    failed_stage=telemetry.get("failed_stage"),
-                    error_code=telemetry.get("error_code"),
-                    hresult=telemetry.get("hresult"),
-                    error_source=telemetry.get("error_source"),
-                    acknowledgement_mode=not self._ble_warning_acknowledged,
-                ),
-                self._on_ble_modal_dismissed,
+        elif peripheral_active and not central_active:
+            summary = (
+                "BLE Peripheral-only mode active (Central scanner unavailable — "
+                "see Settings → Bluetooth for diagnostic details)."
             )
+        else:
+            summary = f"BLE warning: {event.warning}"
+
+        with contextlib.suppress(Exception):
+            self.notify(
+                summary, title="Bluetooth Notice", severity="warning", timeout=6
+            )
+        chat = self._get_chat_view()
+        if chat is not None:
+            chat.add_system_message(summary)
 
     def on_ble_error_reported(self, event: BleErrorReported) -> None:
         """Present a coordinator BLE failure from the Textual message loop."""
@@ -1365,11 +1387,21 @@ class BitChatApp(App[None]):
                         ble_telem = (
                             ble_transport.get_telemetry() if ble_transport else {}
                         )
-                        peripheral_error = ble_telem.get("peripheral_error") or (
-                            new_ble_warnings[-1].message if new_ble_warnings else None
+                        role_warning = (
+                            ble_telem.get("peripheral_error")
+                            or ble_telem.get("central_error")
+                            or (
+                                new_ble_warnings[-1].message
+                                if new_ble_warnings
+                                else None
+                            )
                         )
-                        if peripheral_error:
-                            self._present_ble_recovery_dialog(str(peripheral_error))
+                        if role_warning:
+                            self._safe_post_message(
+                                BleWarningReported(
+                                    str(role_warning), coord.transport_generation
+                                )
+                            )
                 else:
                     if curr_chat is not None:
                         if (
