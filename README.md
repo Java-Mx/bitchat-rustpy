@@ -41,7 +41,7 @@
 <!-- Release & Distribution -->
 [![Release](https://img.shields.io/github/v/release/Java-Mx/bitchat-rustpy?display_name=tag&label=Release&color=10B981&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Java-Mx/bitchat-rustpy/total?label=Downloads&color=0EA5E9&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases)
-[![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20(v0.3.5%20Live)-0EA5E9?style=flat-square)](https://github.com/microsoft/winget-pkgs/pull/492183)
+[![WinGet](https://img.shields.io/badge/WinGet-v0.4.0%20PR%20%23492464-0EA5E9?style=flat-square)](https://github.com/microsoft/winget-pkgs/pull/492464)
 [![License](https://img.shields.io/github/license/Java-Mx/bitchat-rustpy?label=License&color=2563EB&style=flat-square)](LICENSE)
 
 <!-- Repository & Community -->
@@ -136,7 +136,7 @@ BitChat provides dedicated distribution channels tailored for each platform:
 
 > [!NOTE]
 > **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`, initial `v0.1.0` merged in [microsoft/winget-pkgs#443445](https://github.com/microsoft/winget-pkgs/pull/443445); `v0.3.1` update with moniker `bitchat-rustpy` merged in [microsoft/winget-pkgs#481727](https://github.com/microsoft/winget-pkgs/pull/481727); `v0.3.3` merged in [microsoft/winget-pkgs#483934](https://github.com/microsoft/winget-pkgs/pull/483934); `v0.3.4` merged in [microsoft/winget-pkgs#484273](https://github.com/microsoft/winget-pkgs/pull/484273); `v0.3.5` merged in [microsoft/winget-pkgs#492183](https://github.com/microsoft/winget-pkgs/pull/492183)).
-> `v0.4.0` WinGet manifests are prepared in [`manifests/j/Java-Mx/BitChat/0.4.0/`](manifests/j/Java-Mx/BitChat/0.4.0/) and await the Windows CI release build SHA-256 and upstream `microsoft/winget-pkgs` PR submission.
+> `v0.4.0` WinGet manifests are validated in [`manifests/j/Java-Mx/BitChat/0.4.0/`](manifests/j/Java-Mx/BitChat/0.4.0/) and submitted upstream in [microsoft/winget-pkgs#492464](https://github.com/microsoft/winget-pkgs/pull/492464) (awaiting Microsoft validation completion and merge; `v0.3.5` remains live in the catalog until merged).
 
 Install via Microsoft WinGet:
 ```powershell

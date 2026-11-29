@@ -11,7 +11,7 @@
 | **Application** | BitChat RustPy (`Java-Mx.BitChat`) |
 | **Version** | `0.4.0` |
 | **Publisher** | `Java-Mx` |
-| **WinGet Identifier / Moniker** | `Java-Mx.BitChat` / `bitchat-rustpy` (`v0.3.5` live in [microsoft/winget-pkgs#492183](https://github.com/microsoft/winget-pkgs/pull/492183); `v0.4.0` manifests at [`manifests/j/Java-Mx/BitChat/0.4.0/`](../manifests/j/Java-Mx/BitChat/0.4.0/)) |
+| **WinGet Identifier / Moniker** | `Java-Mx.BitChat` / `bitchat-rustpy` (`v0.3.5` live in [microsoft/winget-pkgs#492183](https://github.com/microsoft/winget-pkgs/pull/492183); `v0.4.0` submitted in [microsoft/winget-pkgs#492464](https://github.com/microsoft/winget-pkgs/pull/492464)) |
 | **Windows Installer Filename** | `BitChat-0.4.0-windows-x64.exe` (`15.27 MB`, SHA-256 `EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541`) |
 | **Linux Debian/Ubuntu Package** | `bitchat_0.4.0_amd64.deb` (`15.64 MB`, SHA-256 `F597056B15FDDBDFA53280BEE9F970D1854F403F016A68284FECC52FB22E4A7C`) |
 | **Linux AppImage** | `BitChat-0.4.0-x86_64.AppImage` (`17.55 MB`, SHA-256 `94047E116F3353A30A33CB878A8000BAB42CA9C9C9256AA88077BFBF530ECAC4`) |
