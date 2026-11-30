@@ -5,11 +5,11 @@
 ; =============================================================================
 
 #ifndef MyAppVersion
-#define MyAppVersion "0.4.0"
+#define MyAppVersion "0.4.1"
 #endif
 
 #ifndef MyOutputBaseFilename
-#define MyOutputBaseFilename "BitChat-0.4.0-windows-x64"
+#define MyOutputBaseFilename "BitChat-0.4.1-windows-x64"
 #endif
 
 #define MyAppName "BitChat"
@@ -88,7 +88,7 @@ Name: "envPath"; Description: "Add {#MyAppName} to the current user's &PATH (run
 Name: "launchapp"; Description: "&Launch {#MyAppName} immediately after installation"; GroupDescription: "Post-Installation:"
 Name: "startupicon"; Description: "Start {#MyAppName} automatically when &Windows starts (launches after user sign-in)"; GroupDescription: "Windows Startup Integration:"; Flags: unchecked
 Name: "uninstallentry"; Description: "Create an &uninstaller entry in Windows Installed Apps"; GroupDescription: "Command-Line & System Integration:"
-Name: "firewall"; Description: "Configure BitChat LAN &Firewall (UDP 41234 & TCP 41235, Local Subnet — requires Administrator approval)"; GroupDescription: "Local Area Network (LAN) Firewall:"
+Name: "firewall"; Description: "Configure BitChat LAN &Firewall (UDP 41234 & TCP 41235, Local Subnet — optional; requires Administrator approval)"; GroupDescription: "Local Area Network (LAN) Firewall:"; Flags: unchecked
 Name: "firewallpublic"; Description: "Also allow BitChat LAN on &Public networks (Local Subnet only; less trusted networks)"; GroupDescription: "Local Area Network (LAN) Firewall:"; Flags: unchecked
 
 [InstallDelete]
@@ -1029,18 +1029,28 @@ begin
   end;
 
   { Deterministic silent / WinGet behavior:
-    - Never silently expand Public network exposure unless /ALLOWPUBLICFIREWALL is passed.
-    - In unattended non-admin mode, do not hang with an unexpected UAC prompt unless
-      /CONFIGUREFIREWALL is explicitly passed; mark pending_uac for Settings repair. }
+    - Never automatically configure firewall rules or trigger UAC elevation during
+      normal interactive or silent/WinGet installation.
+    - Firewall configuration is strictly opt-in via the unchecked 'firewall' task,
+      explicit '/CONFIGUREFIREWALL' switch, or later via Settings -> Network &
+      Connectivity -> Repair Windows Firewall Rules / 'bitchat --repair-firewall'.
+    - Never silently expand Public network exposure unless /ALLOWPUBLICFIREWALL is passed. }
   if WizardSilent() then
   begin
-    ShouldConfigure := IsAdminInstallMode or HasCommandLineSwitch('CONFIGUREFIREWALL');
+    ShouldConfigure := HasCommandLineSwitch('CONFIGUREFIREWALL');
     AllowPublic := HasCommandLineSwitch('ALLOWPUBLICFIREWALL');
     AutoRemediate := HasCommandLineSwitch('REMEDIATEFIREWALLCONFLICTS');
     if not ShouldConfigure then
     begin
-      FirewallStatusCode := 'pending_uac';
-      FirewallSummaryText := 'Administrative permission required (open Settings -> Network & Connectivity -> Repair Windows Firewall Rules)';
+      FirewallStatusCode := 'not_configured';
+      FirewallSummaryText := 'Not configured during setup (configure anytime via Settings -> Network & Connectivity -> Repair Windows Firewall Rules)';
+      RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
+      exit;
+    end;
+    if (not IsAdminInstallMode) and (not HasCommandLineSwitch('ALLOWELEVATION')) then
+    begin
+      FirewallStatusCode := 'not_configured';
+      FirewallSummaryText := 'Not configured in non-admin silent mode (run "bitchat --repair-firewall" or use Settings -> Network & Connectivity)';
       RegWriteStringValue(HKEY_CURRENT_USER, '{#MyAppRegKey}', 'FirewallStatus', FirewallStatusCode);
       exit;
     end;
@@ -1186,7 +1196,13 @@ begin
   if (RulesOwned = 0) and (not HasCommandLineSwitch('CLEANUPFIREWALL')) then
     exit;
 
-  { Never hang silent non-admin uninstallers with an unexpected UAC dialog }
+  { Never trigger an unexpected UAC elevation prompt during standard user-scope
+    uninstallation (interactive or silent). Only invoke the elevated firewall
+    helper if the uninstaller is already elevated (IsAdminInstallMode) or the
+    user explicitly passed /CLEANUPFIREWALL. }
+  if (not IsAdminInstallMode) and (not HasCommandLineSwitch('CLEANUPFIREWALL')) then
+    exit;
+
   if UninstallSilent() and (not IsAdminInstallMode) then
     exit;
 

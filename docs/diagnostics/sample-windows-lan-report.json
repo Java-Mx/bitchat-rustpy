@@ -1,0 +1,253 @@
+{
+  "schema_version": "1.0",
+  "tool": "bitchat-windows-lan-diagnostics",
+  "system": {
+    "timestamp_utc": "2026-11-30T04:55:00.0000000Z",
+    "hostname": "WORKSTATION-A",
+    "windows_edition": "Windows 11 Home",
+    "display_version": "24H2",
+    "build": "26100 (10.0.26100.0)",
+    "architecture": "AMD64",
+    "powershell_ver": "7.4.6",
+    "is_elevated": false,
+    "read_only_mode": true
+  },
+  "connection_profiles": [
+    {
+      "name": "Office-WiFi",
+      "interface_alias": "Wi-Fi",
+      "interface_index": 10,
+      "network_category": "Public",
+      "ipv4_connectivity": "Internet"
+    }
+  ],
+  "default_routes": [
+    {
+      "interface_index": 10,
+      "interface_alias": "Wi-Fi",
+      "next_hop": "192.168.1.1",
+      "route_metric": 0,
+      "interface_metric": 45,
+      "total_metric": 45
+    }
+  ],
+  "selected_interface": {
+    "name": "Wi-Fi",
+    "description": "Intel(R) Wi-Fi 6E AX211 160MHz",
+    "interface_index": 10,
+    "interface_type": "Wireless80211",
+    "operational_state": "Up",
+    "is_virtual_or_vpn": false,
+    "ipv4_addresses": [
+      {
+        "ip": "192.168.1.38",
+        "prefix_length": 24,
+        "directed_broadcast": "192.168.1.255"
+      }
+    ],
+    "default_gateways": [
+      "192.168.1.1"
+    ],
+    "route_metric": 45,
+    "is_default_route": true,
+    "profile_name": "Office-WiFi",
+    "profile_category": "Public",
+    "selection_score": 440,
+    "selection_reason": "physical_adapter+default_route+has_gateway+lan_media+rfc1918_192_168"
+  },
+  "physical_adapters": [
+    {
+      "name": "Wi-Fi",
+      "description": "Intel(R) Wi-Fi 6E AX211 160MHz",
+      "interface_index": 10,
+      "interface_type": "Wireless80211",
+      "operational_state": "Up",
+      "is_virtual_or_vpn": false,
+      "ipv4_addresses": [
+        {
+          "ip": "192.168.1.38",
+          "prefix_length": 24,
+          "directed_broadcast": "192.168.1.255"
+        }
+      ],
+      "default_gateways": [
+        "192.168.1.1"
+      ],
+      "route_metric": 45,
+      "is_default_route": true,
+      "profile_name": "Office-WiFi",
+      "profile_category": "Public",
+      "selection_score": 440,
+      "selection_reason": "physical_adapter+default_route+has_gateway+lan_media+rfc1918_192_168"
+    }
+  ],
+  "virtual_adapters": [
+    {
+      "name": "Ethernet 2",
+      "description": "VirtualBox Host-Only Ethernet Adapter",
+      "interface_index": 15,
+      "interface_type": "Ethernet",
+      "operational_state": "Up",
+      "is_virtual_or_vpn": true,
+      "ipv4_addresses": [
+        {
+          "ip": "192.168.56.1",
+          "prefix_length": 24,
+          "directed_broadcast": "192.168.56.255"
+        }
+      ],
+      "default_gateways": [],
+      "route_metric": null,
+      "is_default_route": false,
+      "profile_name": null,
+      "profile_category": null,
+      "selection_score": -210,
+      "selection_reason": "virtual_or_vpn+rfc1918_192_168"
+    }
+  ],
+  "runtime": {
+    "expected_executable": "C:\\Users\\Alice\\AppData\\Local\\Programs\\BitChat\\bitchat.exe",
+    "running_processes": [
+      {
+        "pid": 14820,
+        "name": "bitchat",
+        "executable_path": "C:\\Users\\Alice\\AppData\\Local\\Programs\\BitChat\\bitchat.exe",
+        "matches_expected_binary": true
+      }
+    ],
+    "socket_check_method": "Get-NetUDPEndpoint/Get-NetTCPConnection",
+    "udp_port": 41234,
+    "udp_listeners": [
+      {
+        "local_address": "0.0.0.0",
+        "local_port": 41234,
+        "owning_pid": 14820,
+        "owning_process": "bitchat",
+        "owning_path": "C:\\Users\\Alice\\AppData\\Local\\Programs\\BitChat\\bitchat.exe",
+        "matches_expected_binary": true
+      }
+    ],
+    "tcp_port": 41235,
+    "tcp_listeners": [
+      {
+        "local_address": "0.0.0.0",
+        "local_port": 41235,
+        "owning_pid": 14820,
+        "owning_process": "bitchat",
+        "owning_path": "C:\\Users\\Alice\\AppData\\Local\\Programs\\BitChat\\bitchat.exe",
+        "matches_expected_binary": true
+      }
+    ],
+    "redacted_logs": []
+  },
+  "windows_firewall": {
+    "inspection_status": "confirmed",
+    "inspection_error": null,
+    "active_profile_mask": 4,
+    "active_profiles": [
+      "Public"
+    ],
+    "profiles_enabled": {
+      "Domain": true,
+      "Private": true,
+      "Public": true
+    },
+    "default_inbound_action": {
+      "Domain": "Block",
+      "Private": "Block",
+      "Public": "Block"
+    },
+    "default_outbound_action": {
+      "Domain": "Allow",
+      "Private": "Allow",
+      "Public": "Allow"
+    },
+    "local_policy_modify_state": "ok",
+    "gpo_allow_local_merge": true,
+    "managed_by_gpo_or_mdm": false,
+    "third_party_firewalls": [],
+    "target_exe_path": "C:\\Users\\Alice\\AppData\\Local\\Programs\\BitChat\\bitchat.exe",
+    "matching_allow_rules": [],
+    "matching_block_rules": [
+      {
+        "name": "bitchat.exe",
+        "grouping": "",
+        "application_path": "C:\\users\\alice\\appdata\\local\\programs\\bitchat\\bitchat.exe",
+        "direction": "Inbound",
+        "action": "Block",
+        "protocol": "UDP",
+        "local_ports": "*",
+        "remote_addresses": "*",
+        "interface_types": "All",
+        "profiles": [
+          "Public"
+        ],
+        "enabled": true,
+        "matches_exe": true
+      },
+      {
+        "name": "bitchat.exe",
+        "grouping": "",
+        "application_path": "C:\\users\\alice\\appdata\\local\\programs\\bitchat\\bitchat.exe",
+        "direction": "Inbound",
+        "action": "Block",
+        "protocol": "TCP",
+        "local_ports": "*",
+        "remote_addresses": "*",
+        "interface_types": "All",
+        "profiles": [
+          "Public"
+        ],
+        "enabled": true,
+        "matches_exe": true
+      }
+    ],
+    "other_bitchat_rules": [],
+    "udp_allowed_active_prof": false,
+    "tcp_allowed_active_prof": false,
+    "active_profile_covered": false,
+    "explicit_block_detected": true
+  },
+  "peer_check": {
+    "peer_ipv4": "192.168.1.42",
+    "on_local_subnet": true,
+    "matching_local_iface": "Wi-Fi (192.168.1.38/24)",
+    "route_interface": "Wi-Fi",
+    "route_next_hop": "0.0.0.0",
+    "tcp_port": 41235,
+    "tcp_reachable": false,
+    "tcp_error": "TCP connect timed out after 1500ms",
+    "udp_discovery_tested": false,
+    "udp_disclaimer": "A TCP reachability test does NOT prove UDP broadcast discovery (port 41234) works. Verify UDP beacons using BitChat telemetry or packet capture (Wireshark filter: udp.port == 41234)."
+  },
+  "findings": [
+    {
+      "classification": "CONFIRMED",
+      "area": "network_interface",
+      "summary": "Selected primary LAN interface 'Wi-Fi' (Intel(R) Wi-Fi 6E AX211 160MHz): 192.168.1.38/24, directed broadcast 192.168.1.255 [physical_adapter+default_route+has_gateway+lan_media+rfc1918_192_168]."
+    },
+    {
+      "classification": "LIKELY_CAUSE",
+      "area": "multi_homed_virtual_adapters",
+      "summary": "Active virtual/VPN adapter(s) detected alongside physical LAN: Ethernet 2 (VirtualBox Host-Only Ethernet Adapter). Older BitChat v0.4.0 builds with unbound UDP sockets or name-only scoring can misroute discovery beacons onto these virtual interfaces."
+    },
+    {
+      "classification": "CONFIRMED",
+      "area": "runtime",
+      "summary": "Found 1 running BitChat process(es); UDP 41234 listeners=1, TCP 41235 listeners=1."
+    },
+    {
+      "classification": "CONFIRMED",
+      "area": "windows_firewall",
+      "summary": "Explicit inbound Block rule(s) override Allow rules for 'C:\\Users\\Alice\\AppData\\Local\\Programs\\BitChat\\bitchat.exe': bitchat.exe (UDP * [Public]); bitchat.exe (TCP * [Public])."
+    },
+    {
+      "classification": "INCONCLUSIVE",
+      "area": "udp_end_to_end",
+      "summary": "End-to-end UDP broadcast delivery across the physical network was NOT tested by this read-only host script. Use Wireshark ('udp.port == 41234') on both hosts to distinguish host filtering from router/AP client isolation."
+    }
+  ],
+  "next_actions": [
+    "Run 'bitchat --repair-firewall --remediate-conflicts' (add '--allow-public' if on a trusted Public network) or use Settings -> Network & Connectivity -> Repair Windows Firewall Rules."
+  ]
+}
