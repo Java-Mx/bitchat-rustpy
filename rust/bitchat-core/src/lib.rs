@@ -97,7 +97,7 @@ fn _bitchat_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<mesh::NativeStoreAndForwardQueue>()?;
     m.add_class::<mesh::NativeAckTracker>()?;
 
-    // LAN discovery, interface selection, arbitration, and Tokio transport helpers (Stage 4)
+    // LAN discovery, interface selection, arbitration, and native Tokio LAN manager (Phase 4.1)
     m.add_function(wrap_pyfunction!(lan::encode_discovery_packet_raw, m)?)?;
     m.add_function(wrap_pyfunction!(lan::decode_discovery_packet_raw, m)?)?;
     m.add_function(wrap_pyfunction!(lan::decode_discovery_packet_full_raw, m)?)?;
@@ -105,10 +105,12 @@ fn _bitchat_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(lan::compute_subnet_broadcast, m)?)?;
     m.add_function(wrap_pyfunction!(lan::select_best_lan_ip, m)?)?;
     m.add_function(wrap_pyfunction!(lan::compute_broadcast_targets, m)?)?;
+    m.add_function(wrap_pyfunction!(lan::enumerate_lan_interfaces_raw, m)?)?;
     m.add_function(wrap_pyfunction!(lan::arbitrate_simultaneous_connection, m)?)?;
     m.add_function(wrap_pyfunction!(lan::tokio_send_framed_packet, m)?)?;
     m.add_function(wrap_pyfunction!(lan::tokio_udp_broadcast_beacon, m)?)?;
     m.add_class::<lan::NativeIpRateLimiter>()?;
+    m.add_class::<lan::NativeLanTransportManager>()?;
 
     // BLE advertisement codec, MTU sizing, GATT connection engine & native Rust BLE transport (Phase 3)
     m.add_function(wrap_pyfunction!(ble::encode_ble_manufacturer_payload, m)?)?;

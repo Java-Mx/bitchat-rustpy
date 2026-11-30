@@ -428,7 +428,11 @@ pub fn find_conflicting_block_rules(
         }
 
         let is_query_user = rule.name.to_ascii_lowercase().contains("query user")
-            || rule.description.to_ascii_lowercase().contains("query user");
+            || rule.description.to_ascii_lowercase().contains("query user")
+            || (rule.name.trim().eq_ignore_ascii_case("bitchat.exe")
+                && rule.grouping.trim().is_empty()
+                && (rule.protocol == PROTO_TCP || rule.protocol == PROTO_UDP)
+                && matches!(rule.local_ports.trim(), "" | "*"));
 
         let reason = match (blocks_udp, blocks_tcp) {
             (true, true) => format!(
