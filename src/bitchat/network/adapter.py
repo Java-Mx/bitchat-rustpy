@@ -97,23 +97,50 @@ def clear_network_info_snapshot_cache() -> None:
 def get_local_ip() -> str:
     """Detect the primary usable IPv4 address on the local network."""
     if _network_snapshot is not None and _network_snapshot.interfaces:
+        # 1. Prefer the authoritative default-route physical interface if present
+        if (
+            _network_snapshot.local_ip
+            and not _network_snapshot.local_ip.startswith("127.")
+            and ":" not in _network_snapshot.local_ip
+        ):
+            return _network_snapshot.local_ip
         if HAS_NATIVE_CORE and hasattr(_core, "select_best_lan_ip"):
             iface_tuples: list[tuple[str, str, int, bool]] = []
             for iface in _network_snapshot.interfaces:
                 is_up = iface.operational_state.lower() in {"up", "connected"}
-                prefix = iface.subnet_prefixes[0] if iface.subnet_prefixes else 24
-                for ipv4 in iface.ipv4_addresses:
-                    iface_tuples.append((iface.name, ipv4, int(prefix), is_up))
+                label = f"{iface.name} {iface.description}".strip()
+                for idx, ipv4 in enumerate(iface.ipv4_addresses):
+                    prefix = (
+                        iface.subnet_prefixes[idx]
+                        if idx < len(iface.subnet_prefixes)
+                        and 0 < iface.subnet_prefixes[idx] <= 32
+                        else 0
+                    )
+                    iface_tuples.append((label, ipv4, int(prefix), is_up))
             if iface_tuples:
                 best = _core.select_best_lan_ip(iface_tuples)
                 if best and not best.startswith("127."):
                     return best
-        if _network_snapshot.local_ip and not _network_snapshot.local_ip.startswith(
-            "127."
-        ):
-            return _network_snapshot.local_ip
 
-    # Attempt 1: Route probe to default gateway / LAN broadcast addresses
+    # Attempt 1: Native OS interface enumeration (Windows/Unix)
+    if HAS_NATIVE_CORE and hasattr(_core, "enumerate_lan_interfaces_raw"):
+        try:
+            native_ifaces = _core.enumerate_lan_interfaces_raw()
+            for item in native_ifaces:
+                if item.get("is_up") and int(item.get("score", -1000)) > -500:
+                    ipv4 = str(item.get("ipv4") or "")
+                    if (
+                        ipv4
+                        and not ipv4.startswith("127.")
+                        and not ipv4.startswith("169.254.")
+                    ):
+                        return ipv4
+        except Exception as exc:
+            logger.debug(
+                "Native interface enumeration fallback in get_local_ip: %s", exc
+            )
+
+    # Attempt 2: Route probe to default gateway / LAN addresses
     candidates: list[tuple[str, str, int, bool]] = []
     for idx, target in enumerate(
         (("192.168.255.255", 1), ("8.8.8.8", 80), ("10.255.255.255", 1))
@@ -123,7 +150,7 @@ def get_local_ip() -> str:
                 s.connect(target)
                 ip = s.getsockname()[0]
                 if ip and not ip.startswith("127."):
-                    candidates.append((f"probe_{idx}", ip, 24, True))
+                    candidates.append((f"probe_{idx}", ip, 0, True))
         except Exception:
             continue
 
@@ -134,7 +161,7 @@ def get_local_ip() -> str:
                 return best
         return candidates[0][1]
 
-    # Attempt 2: Resolve hostname addresses
+    # Attempt 3: Resolve hostname addresses
     try:
         hostname = socket.gethostname()
         for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
@@ -148,22 +175,38 @@ def get_local_ip() -> str:
 
 
 def get_broadcast_targets() -> list[str]:
-    """Compute directed subnet broadcast and global broadcast targets for LAN."""
+    """Compute exact directed subnet broadcast and global broadcast targets for LAN.
+
+    Uses actual OS interface subnet prefix lengths and never silently fabricates
+    a guessed ``/24`` broadcast when the true prefix is unknown or different.
+    """
     iface_tuples: list[tuple[str, str, int, bool]] = []
     if _network_snapshot is not None and _network_snapshot.interfaces:
         for iface in _network_snapshot.interfaces:
             is_up = iface.operational_state.lower() in {"up", "connected"}
+            label = f"{iface.name} {iface.description}".strip()
             for i, ipv4 in enumerate(iface.ipv4_addresses):
                 prefix = (
-                    iface.subnet_prefixes[i]
+                    int(iface.subnet_prefixes[i])
                     if i < len(iface.subnet_prefixes)
-                    else (iface.subnet_prefixes[0] if iface.subnet_prefixes else 24)
+                    and 0 < int(iface.subnet_prefixes[i]) <= 32
+                    else 0
                 )
-                iface_tuples.append((iface.name, ipv4, int(prefix), is_up))
-
-    local_ip = get_local_ip()
-    if local_ip and not local_ip.startswith("127."):
-        iface_tuples.append(("primary", local_ip, 24, True))
+                if prefix > 0:
+                    iface_tuples.append((label, ipv4, prefix, is_up))
+    elif HAS_NATIVE_CORE and hasattr(_core, "enumerate_lan_interfaces_raw"):
+        try:
+            for item in _core.enumerate_lan_interfaces_raw():
+                prefix = item.get("prefix_len")
+                ipv4 = str(item.get("ipv4") or "")
+                is_up = bool(item.get("is_up"))
+                label = f"{item.get('name', '')} {item.get('description', '')}".strip()
+                if ipv4 and isinstance(prefix, int) and 0 < prefix <= 32:
+                    iface_tuples.append((label, ipv4, prefix, is_up))
+        except Exception as exc:
+            logger.debug(
+                "Native interface enumeration failed in get_broadcast_targets: %s", exc
+            )
 
     if HAS_NATIVE_CORE and hasattr(_core, "compute_broadcast_targets") and iface_tuples:
         targets = list(_core.compute_broadcast_targets(iface_tuples))
@@ -171,12 +214,7 @@ def get_broadcast_targets() -> list[str]:
             targets.append("255.255.255.255")
         return targets
 
-    targets = ["255.255.255.255"]
-    if local_ip and not local_ip.startswith("127."):
-        parts = local_ip.split(".")
-        if len(parts) == 4:
-            targets.append(f"{parts[0]}.{parts[1]}.{parts[2]}.255")
-    return list(dict.fromkeys(targets))
+    return ["255.255.255.255"]
 
 
 def get_all_local_ips() -> set[str]:
@@ -185,6 +223,16 @@ def get_all_local_ips() -> set[str]:
     primary = get_local_ip()
     if primary:
         ips.add(primary)
+    if _network_snapshot is not None:
+        for iface in _network_snapshot.interfaces:
+            for addr in (*iface.ipv4_addresses, *iface.ipv6_addresses):
+                ips.add(addr.lower())
+    if HAS_NATIVE_CORE and hasattr(_core, "enumerate_lan_interfaces_raw"):
+        with contextlib.suppress(Exception):
+            for item in _core.enumerate_lan_interfaces_raw():
+                ipv4 = str(item.get("ipv4") or "")
+                if ipv4:
+                    ips.add(ipv4.lower())
     try:
         hostname = socket.gethostname()
         for info in socket.getaddrinfo(hostname, None):

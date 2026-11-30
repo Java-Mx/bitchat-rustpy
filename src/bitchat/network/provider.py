@@ -32,6 +32,8 @@ def discover_network_info() -> NetworkInfo:
             interfaces, route_name = _discover_windows()
         elif sys.platform.startswith("linux"):
             interfaces, route_name = _discover_linux()
+        elif sys.platform == "darwin":
+            interfaces, route_name = _discover_macos()
         else:
             interfaces, route_name = _discover_fallback()
     except Exception as exc:
@@ -223,6 +225,8 @@ def _provider_backend() -> str:
         if shutil.which("resolvectl"):
             tools += " + systemd-resolved"
         return f"Linux {tools}"
+    if sys.platform == "darwin":
+        return "macOS ifconfig/route/scutil"
     return "Python socket fallback"
 
 
@@ -363,13 +367,13 @@ $rows = @(foreach ($adapter in (
     } | Select-Object -First 1
     $v4 = @($ipProperties.UnicastAddresses | Where-Object {
         $_.Address.AddressFamily -eq 'InterNetwork' -and
-            -not $_.Address.IsLoopback
+            -not [System.Net.IPAddress]::IsLoopback($_.Address)
     } | ForEach-Object {
         @{ Address = $_.Address.ToString(); PrefixLength = $_.PrefixLength }
     })
     $v6 = @($ipProperties.UnicastAddresses | Where-Object {
         $_.Address.AddressFamily -eq 'InterNetworkV6' -and
-            -not $_.Address.IsLoopback
+            -not [System.Net.IPAddress]::IsLoopback($_.Address)
     } | ForEach-Object {
         @{ Address = $_.Address.ToString(); PrefixLength = $_.PrefixLength }
     })
@@ -530,7 +534,8 @@ def _discover_linux() -> tuple[tuple[NetworkInterfaceInfo, ...], str]:
         addresses = row.get("addr_info", [])
         v4: list[str] = []
         v6: list[str] = []
-        prefixes: list[int] = []
+        v4_prefixes: list[int] = []
+        v6_prefixes: list[int] = []
         for address in addresses if isinstance(addresses, list) else []:
             if not isinstance(address, dict):
                 continue
@@ -542,11 +547,17 @@ def _discover_linux() -> tuple[tuple[NetworkInterfaceInfo, ...], str]:
                 parsed = ipaddress.ip_address(local)
                 if parsed.is_loopback or parsed.is_unspecified:
                     continue
-                (v4 if parsed.version == 4 else v6).append(local)
-                if isinstance(prefix, int):
-                    prefixes.append(prefix)
+                if parsed.version == 4:
+                    v4.append(local)
+                    if isinstance(prefix, int):
+                        v4_prefixes.append(prefix)
+                else:
+                    v6.append(local)
+                    if isinstance(prefix, int):
+                        v6_prefixes.append(prefix)
             except ValueError:
                 continue
+        prefixes = [*v4_prefixes, *v6_prefixes]
         path = Path("/sys/class/net") / name
         is_wireless = (path / "wireless").exists()
         state = str(row.get("operstate") or "Unknown").title()
@@ -745,6 +756,174 @@ def _discover_linux_sysfs() -> tuple[tuple[NetworkInterfaceInfo, ...], str]:
             )
         )
     return tuple(results), ""
+
+
+def _macos_hex_netmask_to_prefix(mask_str: str) -> int | None:
+    """Convert a BSD/macOS hex netmask (e.g. '0xffffff00') to CIDR prefix length."""
+    cleaned = mask_str.strip().lower()
+    if cleaned.startswith("0x"):
+        try:
+            mask_val = int(cleaned, 16)
+            return bin(mask_val & 0xFFFFFFFF).count("1")
+        except ValueError:
+            return None
+    try:
+        net = ipaddress.IPv4Network(f"0.0.0.0/{cleaned}", strict=False)
+        return net.prefixlen
+    except ValueError:
+        return None
+
+
+def _discover_macos() -> tuple[tuple[NetworkInterfaceInfo, ...], str]:
+    """Read-only macOS interface, netmask, and default-route discovery."""
+    ifconfig = shutil.which("ifconfig")
+    if not ifconfig:
+        return _discover_fallback()
+
+    route_name = ""
+    default_gateway = ""
+    route_cmd = shutil.which("route")
+    if route_cmd:
+        try:
+            rt_proc = subprocess.run(
+                [route_cmd, "-n", "get", "default"],
+                capture_output=True,
+                text=True,
+                timeout=2.0,
+                check=False,
+            )
+            if rt_proc.returncode == 0:
+                iface_m = re.search(r"(?m)^\s*interface:\s*(\S+)", rt_proc.stdout)
+                gw_m = re.search(r"(?m)^\s*gateway:\s*(\S+)", rt_proc.stdout)
+                if iface_m:
+                    route_name = iface_m.group(1).strip()
+                if gw_m and _is_ip(gw_m.group(1).strip()):
+                    default_gateway = gw_m.group(1).strip()
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    wifi_devices: set[str] = set()
+    networksetup = shutil.which("networksetup")
+    if networksetup:
+        try:
+            ns_proc = subprocess.run(
+                [networksetup, "-listallhardwareports"],
+                capture_output=True,
+                text=True,
+                timeout=2.0,
+                check=False,
+            )
+            if ns_proc.returncode == 0:
+                blocks = ns_proc.stdout.split("\n\n")
+                for block in blocks:
+                    if re.search(r"(?i)Hardware Port:\s*(Wi-Fi|AirPort)", block):
+                        dev_m = re.search(r"(?m)^\s*Device:\s*(\S+)", block)
+                        if dev_m:
+                            wifi_devices.add(dev_m.group(1).strip())
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    dns_servers: list[str] = []
+    scutil = shutil.which("scutil")
+    if scutil:
+        try:
+            dns_proc = subprocess.run(
+                [scutil, "--dns"],
+                capture_output=True,
+                text=True,
+                timeout=2.0,
+                check=False,
+            )
+            if dns_proc.returncode == 0:
+                for m in re.finditer(r"nameserver\[\d+\]\s*:\s*(\S+)", dns_proc.stdout):
+                    val = m.group(1).strip()
+                    if _is_ip(val) and val not in dns_servers:
+                        dns_servers.append(val)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    try:
+        if_proc = subprocess.run(
+            [ifconfig],
+            capture_output=True,
+            text=True,
+            timeout=2.0,
+            check=False,
+        )
+        if if_proc.returncode != 0:
+            return _discover_fallback()
+    except (OSError, subprocess.TimeoutExpired):
+        return _discover_fallback()
+
+    found: list[NetworkInterfaceInfo] = []
+    blocks = re.split(r"(?m)^(?=[A-Za-z0-9_.-]+:\s+flags=)", if_proc.stdout)
+    for block in blocks:
+        header = re.match(r"^([A-Za-z0-9_.-]+):\s+flags=\d+<([^>]*)>", block)
+        if not header:
+            continue
+        name = header.group(1)
+        flags = set(header.group(2).split(","))
+        if name == "lo0" or "LOOPBACK" in flags:
+            continue
+        status_m = re.search(r"(?m)^\s*status:\s*(\S+)", block)
+        is_up = "UP" in flags and "RUNNING" in flags
+        if status_m and status_m.group(1).lower() == "inactive":
+            is_up = False
+        oper_state = "Up" if is_up else "Down"
+
+        v4: list[str] = []
+        v4_prefixes: list[int] = []
+        for m in re.finditer(
+            r"(?m)^\s*inet\s+(\d+\.\d+\.\d+\.\d+)\s+netmask\s+(\S+)", block
+        ):
+            ip_str, mask_str = m.group(1), m.group(2)
+            try:
+                parsed = ipaddress.IPv4Address(ip_str)
+                if parsed.is_loopback or parsed.is_unspecified:
+                    continue
+            except ValueError:
+                continue
+            v4.append(ip_str)
+            prefix = _macos_hex_netmask_to_prefix(mask_str)
+            if prefix is not None:
+                v4_prefixes.append(prefix)
+
+        v6: list[str] = []
+        for m in re.finditer(r"(?m)^\s*inet6\s+([0-9a-fA-F:]+)", block):
+            ip6 = m.group(1).split("%", 1)[0]
+            try:
+                parsed6 = ipaddress.IPv6Address(ip6)
+                if not parsed6.is_loopback and not parsed6.is_unspecified:
+                    v6.append(ip6)
+            except ValueError:
+                continue
+
+        if name in wifi_devices:
+            kind = "Wi-Fi"
+        elif re.match(r"^en\d+$", name):
+            kind = "Ethernet"
+        else:
+            kind = _classify_interface(name)
+
+        gateways = (
+            (default_gateway,) if (name == route_name and default_gateway) else ()
+        )
+        found.append(
+            NetworkInterfaceInfo(
+                name=name,
+                description=f"macOS {kind} ({name})",
+                kind=kind,
+                operational_state=oper_state,
+                ipv4_addresses=tuple(v4),
+                ipv6_addresses=tuple(v6),
+                subnet_prefixes=tuple(v4_prefixes),
+                gateways=gateways,
+                dns_servers=tuple(dns_servers),
+                default_route=(name == route_name),
+            )
+        )
+
+    return tuple(found), route_name
 
 
 def _discover_fallback() -> tuple[tuple[NetworkInterfaceInfo, ...], str]:

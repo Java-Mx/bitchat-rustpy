@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from bitchat.network.adapter import get_network_info_snapshot
+from bitchat.network.adapter import get_broadcast_targets, get_network_info_snapshot
 from bitchat.network.provider import discover_network_info
 from bitchat.platform.detection import (
     PlatformKind,
@@ -28,8 +28,8 @@ logger = logging.getLogger(__name__)
 if TYPE_CHECKING:
     from bitchat.network.models import NetworkInfo
 
-DEFAULT_UDP_PORT = 24024
-DEFAULT_TCP_PORT = 24025
+DEFAULT_UDP_PORT = 41234
+DEFAULT_TCP_PORT = 41235
 
 
 @dataclass(frozen=True)
@@ -98,6 +98,11 @@ class LanCapabilities:
     tcp_transport: str
     firewall: str = "Not applicable"
     firewall_detail: str = ""
+    broadcast_targets: tuple[str, ...] = ()
+    runtime_engine: str = "Native Rust/Tokio"
+    local_probe_note: str = (
+        "Local socket bind check only — does not prove cross-device UDP discovery."
+    )
 
 
 @dataclass(frozen=True)
@@ -517,11 +522,16 @@ def detect_lan_capabilities(
         fw_status = fw_diag.status_label
         fw_detail = fw_diag.detail
 
+    broadcast_targets: tuple[str, ...] = ()
+    with contextlib.suppress(Exception):
+        broadcast_targets = tuple(get_broadcast_targets())
+
     return LanCapabilities(
         udp_discovery=udp_status,
         tcp_transport=tcp_status,
         firewall=fw_status,
         firewall_detail=fw_detail,
+        broadcast_targets=broadcast_targets,
     )
 
 
@@ -788,9 +798,16 @@ def format_configure_report(report: SystemReport) -> str:
     lan_lines = [
         "",
         "LAN",
+        f"  {'LAN Engine':<19}{_badge(lan_sec.runtime_engine)}",
         f"  {'UDP Discovery':<19}{_badge(lan_sec.udp_discovery)}",
         f"  {'TCP Transport':<19}{_badge(lan_sec.tcp_transport)}",
     ]
+    if lan_sec.broadcast_targets:
+        lan_lines.append(
+            f"  {'Broadcast Targets':<19}{', '.join(lan_sec.broadcast_targets)}"
+        )
+    if lan_sec.local_probe_note:
+        lan_lines.append(f"  {'Probe Scope':<19}{lan_sec.local_probe_note}")
     if lan_sec.firewall and lan_sec.firewall != "Not applicable":
         lan_lines.append(f"  {'Windows Firewall':<19}{_badge(lan_sec.firewall)}")
         if lan_sec.firewall_detail:

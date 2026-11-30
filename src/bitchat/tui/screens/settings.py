@@ -1455,6 +1455,13 @@ class SettingsScreen(ModalScreen[None]):
             if isinstance(signal_dbm, int)
             else "Not reported"
         )
+        udp_bind_label = telemetry.get("udp_bind_address") or (
+            f"port {telemetry.get('discovery_port', 'Unavailable')}"
+        )
+        tcp_bind_label = telemetry.get("tcp_bind_address") or (
+            f"port {telemetry.get('listening_port') or 'Unavailable'}"
+        )
+        bcast_targets = ", ".join(telemetry.get("broadcast_targets") or ()) or "None"
         values = {
             "#settings-network-connection": (
                 f"Connection: {connection_name} / "
@@ -1495,16 +1502,27 @@ class SettingsScreen(ModalScreen[None]):
                 f"Active: {getattr(coord, 'active_transport_name', 'Unavailable')}"
             ),
             "#settings-network-discovery": (
-                f"UDP discovery: {telemetry.get('discovery', 'Not initialized')} "
-                f"(port {telemetry.get('discovery_port', 'Unavailable')})"
+                f"UDP discovery: {telemetry.get('status_summary') or telemetry.get('discovery', 'Not initialized')} "
+                f"(bind {udp_bind_label}; "
+                f"sent {telemetry.get('outbound_beacons_sent', 0)} beacons / "
+                f"{telemetry.get('outbound_sends_succeeded', 0)} ok / "
+                f"{telemetry.get('outbound_sends_failed', 0)} err; "
+                f"inbound {telemetry.get('inbound_datagrams', 0)} / "
+                f"valid {telemetry.get('valid_discovery_packets', 0)} / "
+                f"rejected {telemetry.get('invalid_or_rejected_packets', 0)} / "
+                f"rate-limited {telemetry.get('rate_limit_events', 0)}; "
+                f"targets {bcast_targets})"
             ),
             "#settings-network-listener": (
                 f"TCP listener: {telemetry.get('listening', 'Not initialized')} "
-                f"(bound port {telemetry.get('listening_port') or 'Unavailable'})"
+                f"(bind {tcp_bind_label}; "
+                f"peers {telemetry.get('discovered_peers_count', 0)} discovered / "
+                f"{telemetry.get('connected_peers_count', 0)} connected; "
+                f"engine {telemetry.get('runtime', 'rust_tokio')})"
             ),
             "#settings-network-error": (
                 "Last initialization/runtime error: "
-                f"{self._network_error or telemetry.get('error_message') or 'None'}"
+                f"{self._network_error or telemetry.get('error_message') or telemetry.get('last_send_error') or 'None'}"
             ),
             "#settings-network-firewall": (
                 self._firewall_info.status_label

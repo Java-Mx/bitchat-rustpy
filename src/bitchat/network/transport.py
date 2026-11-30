@@ -1,19 +1,31 @@
-"""LAN/Wi-Fi transport implementation using UDP discovery and framed TCP."""
+"""Authoritative LAN/Wi-Fi transport backed by the native Rust/Tokio runtime.
+
+All active UDP peer discovery, per-interface broadcast transmission, TCP
+listening, peer stream framing, connection arbitration, and telemetry are owned
+by ``bitchat._bitchat_core.NativeLanTransportManager`` running on a single
+shared Tokio runtime without holding the Python GIL.
+
+Python orchestrates UI/coordinator callbacks by draining bounded native events
+asynchronously so the Textual event loop is never blocked.
+"""
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import time
 from typing import TYPE_CHECKING, Any
 
-from bitchat._native import HAS_NATIVE_CORE, _core
+from bitchat._native import HAS_NATIVE_CORE, _core, require_native_core
+from bitchat.exceptions import PacketDecodingError
 from bitchat.logging import log_transport_diagnostic
 from bitchat.network.adapter import NetworkAdapterManager, is_local_ip
-from bitchat.network.connection import LANConnection
-from bitchat.network.discovery import LANDiscovery
-from bitchat.network.server import MAX_CONCURRENT_CONNECTIONS, LANServer
+from bitchat.network.models import LANDiscoveredPeer
+from bitchat.network.server import MAX_CONCURRENT_CONNECTIONS
+from bitchat.protocol.decoder import decode_packet
+from bitchat.protocol.encoder import encode_packet
 from bitchat.transport.base import (
     BaseTransport,
     TransportState,
@@ -22,15 +34,235 @@ from bitchat.transport.base import (
 )
 
 if TYPE_CHECKING:
+    from bitchat.network.connection import LANConnection
     from bitchat.network.models import NetworkInfo
     from bitchat.protocol.packet import BitchatPacket
 
 logger = logging.getLogger(__name__)
 
+_NATIVE_EVENT_POLL_INTERVAL_SECONDS: float = 0.015
+
+
+def _clean_native_error(exc: BaseException) -> str:
+    """Strip internal PyO3 ``__BITCHAT_ERR__:<Type>::`` tags for readable messages."""
+    text = str(exc)
+    if text.startswith("__BITCHAT_ERR__:") and "::" in text:
+        return text.split("::", 1)[1].strip()
+    return text.strip()
+
+
+class _NativeLANConnectionHandle:
+    """Lightweight handle representing an active native Rust/Tokio TCP peer link."""
+
+    def __init__(
+        self,
+        peer_address: str,
+        native: Any,
+        *,
+        is_inbound: bool = False,
+        peer_id: str | None = None,
+    ) -> None:
+        self.peer_address = peer_address
+        self._native = native
+        self.is_inbound = is_inbound
+        self.peer_id = peer_id
+
+    @property
+    def is_connected(self) -> bool:
+        return self.peer_address in set(self._native.connected_peers())
+
+    @property
+    def is_ready(self) -> bool:
+        return self.is_connected
+
+    async def send_packet(self, packet: BitchatPacket) -> None:
+        encoded = encode_packet(packet, add_padding=False)
+        await asyncio.to_thread(self._native.send_payload, self.peer_address, encoded)
+
+    async def close(self) -> None:
+        await asyncio.to_thread(self._native.disconnect_peer, self.peer_address)
+
+
+class _NativeLanServerView:
+    """Single-source-of-truth view of the native Rust/Tokio TCP listener.
+
+    Never opens a competing Python ``asyncio.Server`` socket (``_server`` is
+    always ``None``).
+    """
+
+    def __init__(self, native: Any, port: int = 41235, host: str = "0.0.0.0") -> None:
+        self._native = native
+        self.host = host
+        self.port = port
+        self._server: Any = None
+        self._is_listening: bool = False
+        self._bound_port: int = 0
+
+    @property
+    def is_listening(self) -> bool:
+        return bool(self._native.is_tcp_listening() or self._is_listening)
+
+    @property
+    def bound_port(self) -> int:
+        native_port = int(self._native.bound_tcp_port())
+        return native_port if native_port > 0 else self._bound_port
+
+    async def start(self) -> None:
+        if not self._native.is_running():
+            await asyncio.to_thread(self._native.start)
+        self._is_listening = bool(self._native.is_tcp_listening())
+        self._bound_port = int(self._native.bound_tcp_port())
+
+    async def stop(self) -> None:
+        self._is_listening = False
+        self._bound_port = 0
+        if self._native.is_running():
+            await asyncio.to_thread(self._native.stop)
+
+
+class _NativeLanDiscoveryView:
+    """Single-source-of-truth view of the native Rust/Tokio UDP discovery engine.
+
+    Never opens competing Python UDP sockets (``_listen_sock`` and ``_send_sock``
+    are always ``None`` in production).
+    """
+
+    def __init__(
+        self,
+        native: Any,
+        *,
+        local_peer_id: str,
+        local_nickname: str,
+        listening_port: int,
+        discovery_port: int = 41234,
+        broadcast_interval: float = 3.0,
+    ) -> None:
+        self._native = native
+        self.local_peer_id = local_peer_id
+        self.local_nickname = local_nickname
+        self.listening_port = listening_port
+        self._configured_port = discovery_port
+        self._broadcast_interval = broadcast_interval
+        self._ssid: str = ""
+        self._is_running: bool = False
+        self._listen_task: Any = None
+        self._broadcast_task: Any = None
+        self._listen_sock: Any = None
+        self._send_sock: Any = None
+        self._discovered_peers: dict[str, LANDiscoveredPeer] = {}
+
+    @property
+    def discovery_port(self) -> int:
+        native_port = int(self._native.bound_discovery_port())
+        return native_port if native_port > 0 else self._configured_port
+
+    @discovery_port.setter
+    def discovery_port(self, value: int) -> None:
+        self._configured_port = int(value)
+
+    @property
+    def broadcast_interval(self) -> float:
+        return self._broadcast_interval
+
+    @broadcast_interval.setter
+    def broadcast_interval(self, value: float) -> None:
+        self._broadcast_interval = float(value)
+        self._native.set_broadcast_interval(float(value))
+
+    @property
+    def ssid(self) -> str:
+        return self._ssid
+
+    @ssid.setter
+    def ssid(self, value: str) -> None:
+        clean = "" if (not value or value.lower() == "unavailable") else value
+        self._ssid = clean
+        self._native.update_identity(self.local_peer_id, self.local_nickname, clean)
+
+    @property
+    def is_running(self) -> bool:
+        return bool(self._native.is_udp_listening() or self._is_running)
+
+    @property
+    def is_listening(self) -> bool:
+        return bool(
+            self._native.is_udp_listening()
+            or (self._is_running and self._listen_sock is not None)
+        )
+
+    @property
+    def is_broadcasting(self) -> bool:
+        return bool(
+            self._native.is_udp_broadcasting()
+            or (self._is_running and self._send_sock is not None)
+        )
+
+    @property
+    def last_broadcast_at(self) -> float | None:
+        val = self._native.get_telemetry().get("last_successful_beacon_at")
+        return float(val) if isinstance(val, (int, float)) else None
+
+    @property
+    def last_error(self) -> str | None:
+        telem = self._native.get_telemetry()
+        err = telem.get("last_send_error") or telem.get("last_error")
+        return str(err) if err else None
+
+    @property
+    def discovered_peers(self) -> dict[str, LANDiscoveredPeer]:
+        merged: dict[str, LANDiscoveredPeer] = dict(self._discovered_peers)
+        for item in self._native.discovered_peers():
+            addr = str(item["address"])
+            merged[addr] = LANDiscoveredPeer(
+                address=addr,
+                ip=str(item["ip"]),
+                port=int(item["port"]),
+                peer_id=str(item["peer_id"]),
+                nickname=str(item["nickname"]),
+                ssid=str(item.get("ssid") or ""),
+                instance_id=str(item.get("instance_id") or ""),
+                last_seen=float(item.get("last_seen") or time.time()),
+            )
+        return merged
+
+    def update_identity(self, peer_id: str, nickname: str, ssid: str = "") -> None:
+        self.local_peer_id = peer_id
+        self.local_nickname = nickname
+        clean_ssid = "" if (not ssid or ssid.lower() == "unavailable") else ssid
+        if ssid:
+            self._ssid = clean_ssid
+        self._discovered_peers.clear()
+        self._native.update_identity(peer_id, nickname, self._ssid)
+
+    def update_listening_port(self, port: int) -> None:
+        self.listening_port = int(port)
+
+    def clear(self) -> None:
+        self._discovered_peers.clear()
+        self._native.clear_discovered_peers()
+
+    async def start(self) -> None:
+        if not self._native.is_udp_listening():
+            await asyncio.to_thread(self._native.start_discovery)
+        self._is_running = bool(self._native.is_udp_listening())
+
+    async def stop(self) -> None:
+        self._is_running = False
+        self._discovered_peers.clear()
+        await asyncio.to_thread(self._native.stop_discovery)
+
+    async def send_broadcast_now(self) -> int:
+        return int(await asyncio.to_thread(self._native.send_broadcast_now))
+
+    async def send_beacon_to(self, target_ip: str, target_port: int) -> bool:
+        return bool(
+            await asyncio.to_thread(self._native.send_beacon_to, target_ip, target_port)
+        )
+
 
 class LANTransport(BaseTransport):
-    """Orchestrates local network discovery, TCP listening,
-    and framed message transport.
+    """Orchestrates local network discovery, TCP listening, and framed messaging
+    using the single authoritative native Rust/Tokio LAN manager.
     """
 
     def __init__(
@@ -41,6 +273,9 @@ class LANTransport(BaseTransport):
         discovery_port: int = 41234,
         adapter_manager: NetworkAdapterManager | None = None,
         max_connections: int = MAX_CONCURRENT_CONNECTIONS,
+        *,
+        native_lan: Any | None = None,
+        allow_loopback_discovery: bool = False,
     ) -> None:
         super().__init__()
         self.local_peer_id = local_peer_id
@@ -48,25 +283,42 @@ class LANTransport(BaseTransport):
         self.tcp_port = tcp_port
         self.discovery_port = discovery_port
         self.max_connections = max_connections
+        self._native_injected = native_lan is not None
+        self._allow_loopback_discovery = allow_loopback_discovery
+        self._native_tcp_port = tcp_port
+        self._native_discovery_port = discovery_port
+
+        core = require_native_core("NativeLanTransportManager")
+        self._native: Any = (
+            native_lan
+            if native_lan is not None
+            else core.NativeLanTransportManager(
+                local_peer_id=local_peer_id,
+                local_nickname=local_nickname,
+                tcp_port=tcp_port,
+                discovery_port=discovery_port,
+                max_connections=max_connections,
+                allow_loopback_discovery=allow_loopback_discovery,
+            )
+        )
 
         self.adapter_manager = adapter_manager or NetworkAdapterManager(
             on_network_changed=self._handle_network_changed
         )
-        self.server = LANServer(
-            port=tcp_port,
-            on_connection_accepted=self._handle_inbound_connection,
-            max_connections=max_connections,
-        )
-        self.discovery = LANDiscovery(
+        self.server = _NativeLanServerView(self._native, port=tcp_port)
+        self.discovery = _NativeLanDiscoveryView(
+            self._native,
             local_peer_id=local_peer_id,
             local_nickname=local_nickname,
             listening_port=tcp_port,
             discovery_port=discovery_port,
-            on_peer_discovered=self._handle_peer_discovered,
         )
+        self._default_server_start = self.server.start
+        self._default_discovery_start = self.discovery.start
 
-        self._connections: dict[str, LANConnection] = {}
-        self._peer_connections: dict[str, LANConnection] = {}
+        # Connection registries kept for test-double injections & uniform peer views.
+        self._connections: dict[str, Any] = {}
+        self._peer_connections: dict[str, Any] = {}
         self._address_to_peer_key: dict[str, str] = {}
         self._is_running: bool = False
         self._state: TransportState = TransportState.OFFLINE
@@ -76,6 +328,7 @@ class LANTransport(BaseTransport):
         self._error_source: str | None = None
         self._lock = asyncio.Lock()
         self._background_tasks: set[asyncio.Task[Any]] = set()
+        self._event_pump_task: asyncio.Task[Any] | None = None
         self.last_discovery_at: float | None = None
         self.offline_mode: bool = False
 
@@ -100,16 +353,22 @@ class LANTransport(BaseTransport):
 
     @property
     def connected_peers(self) -> list[str]:
-        seen_conns: set[LANConnection] = set()
         peers: list[str] = []
+        seen_addrs: set[str] = set()
+        seen_conns: set[Any] = set()
+        for addr in self._native.connected_peers():
+            if addr not in seen_addrs:
+                seen_addrs.add(addr)
+                peers.append(addr)
         for addr, conn in self._connections.items():
-            if conn.is_ready and conn not in seen_conns:
+            if conn.is_ready and conn not in seen_conns and addr not in seen_addrs:
                 seen_conns.add(conn)
+                seen_addrs.add(addr)
                 peers.append(addr)
         return peers
 
     @property
-    def discovered_peers(self) -> dict[str, Any]:
+    def discovered_peers(self) -> dict[str, LANDiscoveredPeer]:
         return self.discovery.discovered_peers
 
     @property
@@ -123,7 +382,7 @@ class LANTransport(BaseTransport):
                 with contextlib.suppress(Exception):
                     self.on_state_changed(new_state)
 
-    def _handle_peer_discovered(self, peer: Any) -> None:
+    def _handle_peer_discovered(self, peer: LANDiscoveredPeer) -> None:
         self.last_discovery_at = time.time()
         if self._state == TransportState.SCANNING:
             self._set_state(TransportState.PEER_FOUND)
@@ -148,6 +407,131 @@ class LANTransport(BaseTransport):
         task.add_done_callback(_task_done)
         return task
 
+    def _uses_unpatched_native_lifecycle(self) -> bool:
+        return (
+            self.server.start == self._default_server_start
+            and self.discovery.start == self._default_discovery_start
+        )
+
+    def _start_event_pump(self) -> None:
+        if self._event_pump_task is None or self._event_pump_task.done():
+            self._event_pump_task = asyncio.create_task(
+                self._native_event_pump(), name="native-lan-event-pump"
+            )
+
+    async def _stop_event_pump(self) -> None:
+        task = self._event_pump_task
+        self._event_pump_task = None
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    async def _native_event_pump(self) -> None:
+        """Drain bounded native Rust/Tokio LAN events without blocking the UI loop."""
+        try:
+            while self._is_running:
+                events = self._native.drain_events(128)
+                for event_type, peer_address, detail_json, payload in events:
+                    self._dispatch_native_event(
+                        event_type, peer_address, detail_json, payload
+                    )
+                if not events:
+                    await asyncio.sleep(_NATIVE_EVENT_POLL_INTERVAL_SECONDS)
+        except asyncio.CancelledError:
+            pass
+        except Exception as exc:
+            logger.error("Native LAN event pump error: %s", exc, exc_info=True)
+
+    def _drain_native_events_now(self) -> None:
+        """Synchronously drain currently queued native events."""
+        events = self._native.drain_events(128)
+        for event_type, peer_address, detail_json, payload in events:
+            self._dispatch_native_event(event_type, peer_address, detail_json, payload)
+
+    def _dispatch_native_event(
+        self,
+        event_type: str,
+        peer_address: str,
+        detail_json: str,
+        payload: bytes | None,
+    ) -> None:
+        detail: dict[str, Any] = {}
+        if detail_json and detail_json != "{}":
+            with contextlib.suppress(Exception):
+                parsed = json.loads(detail_json)
+                if isinstance(parsed, dict):
+                    detail = parsed
+
+        if event_type in ("peer_discovered", "peer_updated"):
+            peer = LANDiscoveredPeer(
+                address=str(detail.get("address") or peer_address),
+                ip=str(detail.get("ip") or peer_address.split(":", 1)[0]),
+                port=int(detail.get("port") or 0),
+                peer_id=str(detail.get("peer_id") or ""),
+                nickname=str(detail.get("nickname") or "Anonymous"),
+                ssid=str(detail.get("ssid") or ""),
+                instance_id=str(detail.get("instance_id") or ""),
+                last_seen=float(detail.get("last_seen") or time.time()),
+            )
+            self._handle_peer_discovered(peer)
+
+        elif event_type == "connection_established":
+            is_inbound = bool(detail.get("inbound", False))
+            handle = _NativeLANConnectionHandle(
+                peer_address=peer_address,
+                native=self._native,
+                is_inbound=is_inbound,
+            )
+            peer_key = self._get_peer_key(peer_address)
+            self._connections[peer_address] = handle
+            self._peer_connections[peer_key] = handle
+            self._address_to_peer_key[peer_address] = peer_key
+            self._set_state(TransportState.CONNECTED)
+            if self.on_peer_connected:
+                with contextlib.suppress(Exception):
+                    self.on_peer_connected(peer_address)
+
+        elif event_type == "peer_disconnected":
+            self._handle_peer_disconnected(peer_address)
+
+        elif event_type == "message_received" and payload is not None:
+            try:
+                packet = decode_packet(bytes(payload))
+                self._handle_packet_received(packet, peer_address)
+            except PacketDecodingError as exc:
+                logger.warning(
+                    "Native LAN packet decode error from %s: %s", peer_address, exc
+                )
+            except Exception as exc:
+                logger.error(
+                    "Unhandled error dispatching LAN packet from %s: %s",
+                    peer_address,
+                    exc,
+                    exc_info=True,
+                )
+
+        elif event_type == "transport_error":
+            msg = str(detail.get("message") or "Native LAN transport error")
+            stage = str(detail.get("stage") or "native_lan")
+            self._error_message = msg
+            self._failed_stage = stage
+            logger.warning("Native LAN transport error (%s): %s", stage, msg)
+
+        elif event_type == "rate_limit_triggered":
+            logger.debug(
+                "LAN discovery rate limit triggered for %s",
+                detail.get("source_ip") or peer_address,
+            )
+
+        elif event_type == "network_interface_changed":
+            logger.info(
+                "Native LAN interface transition detected: iface=%s ip=%s targets=%s",
+                detail.get("interface"),
+                detail.get("ip"),
+                detail.get("broadcast_targets"),
+            )
+
     def _get_peer_key(self, address: str, peer_id: str | None = None) -> str:
         """Resolve a canonical peer key for deduplication."""
         if peer_id:
@@ -167,17 +551,12 @@ class LANTransport(BaseTransport):
         return f"addr:{address}"
 
     def _get_remote_id(self, peer_key: str, address: str) -> str:
-        """Return remote peer ID if available, otherwise remote address."""
         if peer_key.startswith("peer:"):
             return peer_key[5:]
         return address
 
     def _should_keep_outbound(self, remote_id: str, remote_addr: str) -> bool:
-        """Deterministically determine whether local node keeps outbound connection.
-
-        The peer with lexicographically lower peer ID acts as initiator
-        (keeps outbound).
-        """
+        """Deterministically determine whether local node keeps outbound connection."""
         local_id = self.local_peer_id.lower() if self.local_peer_id else ""
         if local_id and remote_id and local_id != remote_id:
             if HAS_NATIVE_CORE and hasattr(_core, "arbitrate_simultaneous_connection"):
@@ -191,8 +570,8 @@ class LANTransport(BaseTransport):
         local_endpoint = f"{local_ip}:{local_port}"
         return local_endpoint < remote_addr
 
-    def _find_existing_connection(self, address: str) -> LANConnection | None:
-        """Find an existing active connection to the peer specified by address."""
+    def _find_existing_connection(self, address: str) -> Any | None:
+        """Find an existing active connection (native or test-injected)."""
         conn = self._connections.get(address)
         if conn and conn.is_ready:
             return conn
@@ -215,10 +594,20 @@ class LANTransport(BaseTransport):
                 if c_ip == ip:
                     return c
 
+        # Check native Rust connection list directly
+        for native_addr in self._native.connected_peers():
+            if native_addr == address or (
+                not ip.startswith("127.") and native_addr.split(":", 1)[0] == ip
+            ):
+                return _NativeLANConnectionHandle(
+                    peer_address=native_addr,
+                    native=self._native,
+                    is_inbound=bool(self._native.is_inbound_connection(native_addr)),
+                )
+
         return None
 
-    def _remove_connection_references(self, conn: LANConnection) -> None:
-        """Remove all mapping references to a connection."""
+    def _remove_connection_references(self, conn: Any) -> None:
         to_remove = [k for k, v in self._connections.items() if v is conn]
         for k in to_remove:
             self._connections.pop(k, None)
@@ -230,9 +619,7 @@ class LANTransport(BaseTransport):
             self._peer_connections.pop(k, None)
 
     def _handle_inbound_connection(self, connection: LANConnection) -> None:
-        """Wire up callbacks for an inbound TCP peer connection
-        accepted by LANServer with deduplication against concurrent connections.
-        """
+        """Wire up callbacks for an injected/mock inbound TCP peer connection."""
         if len(self._connections) >= self.max_connections:
             self._spawn_task(connection.close())
             return
@@ -241,32 +628,14 @@ class LANTransport(BaseTransport):
         existing = self._find_existing_connection(connection.peer_address)
         if existing and existing.is_ready and existing is not connection:
             if existing.is_inbound:
-                logger.info(
-                    "Dropping duplicate inbound connection from %s",
-                    connection.peer_address,
-                )
                 self._spawn_task(connection.close())
                 return
-            else:
-                remote_id = self._get_remote_id(peer_key, connection.peer_address)
-                if self._should_keep_outbound(remote_id, connection.peer_address):
-                    logger.info(
-                        "Deduplicating connection to %s: keeping outbound, "
-                        "dropping inbound %s",
-                        existing.peer_address,
-                        connection.peer_address,
-                    )
-                    self._spawn_task(connection.close())
-                    return
-                else:
-                    logger.info(
-                        "Deduplicating connection to %s: keeping inbound %s, "
-                        "dropping outbound",
-                        existing.peer_address,
-                        connection.peer_address,
-                    )
-                    self._spawn_task(existing.close())
-                    self._remove_connection_references(existing)
+            remote_id = self._get_remote_id(peer_key, connection.peer_address)
+            if self._should_keep_outbound(remote_id, connection.peer_address):
+                self._spawn_task(connection.close())
+                return
+            self._spawn_task(existing.close())
+            self._remove_connection_references(existing)
 
         connection.on_packet_received = self._handle_packet_received
         server_disconnected = connection.on_disconnected
@@ -279,7 +648,6 @@ class LANTransport(BaseTransport):
                 self._handle_peer_disconnected(peer_address)
 
         connection.on_disconnected = handle_disconnected
-
         self._connections[connection.peer_address] = connection
         self._peer_connections[peer_key] = connection
         self._address_to_peer_key[connection.peer_address] = peer_key
@@ -289,12 +657,12 @@ class LANTransport(BaseTransport):
             self.on_peer_connected(connection.peer_address)
 
     def is_inbound_connection(self, peer_address: str) -> bool:
-        """Return whether an active connection was accepted by this listener."""
+        if self._native.is_inbound_connection(peer_address):
+            return True
         connection = self._connections.get(peer_address)
-        return connection is not None and connection.is_inbound
+        return connection is not None and bool(connection.is_inbound)
 
     def _handle_peer_disconnected(self, peer_address: str) -> None:
-        """Handle peer disconnection from either inbound or outbound socket."""
         conn = self._connections.get(peer_address)
         if conn:
             self._remove_connection_references(conn)
@@ -335,12 +703,6 @@ class LANTransport(BaseTransport):
                 to_drop = conn if existing.is_inbound else existing
 
             if to_drop is not to_keep:
-                logger.info(
-                    "Packet-driven deduplication for peer %s: keeping %s, dropping %s",
-                    sender_id_hex,
-                    to_keep.peer_address,
-                    to_drop.peer_address,
-                )
                 self._spawn_task(to_drop.close())
                 self._remove_connection_references(to_drop)
                 self._peer_connections[peer_key] = to_keep
@@ -351,9 +713,6 @@ class LANTransport(BaseTransport):
             self.on_packet_received(packet, peer_address)
 
     def _handle_network_changed(self, info: NetworkInfo) -> None:
-        """Handle host network adapter changes (Wi-Fi disconnect/reconnect,
-        IP change).
-        """
         if self.offline_mode or (
             not self._is_running and self._state == TransportState.OFFLINE
         ):
@@ -378,19 +737,16 @@ class LANTransport(BaseTransport):
             if (
                 not self.offline_mode
                 and self._is_running
-                and self._state
-                in (
-                    TransportState.UNAVAILABLE,
-                    TransportState.ERROR,
-                )
+                and self._state in (TransportState.UNAVAILABLE, TransportState.ERROR)
             ):
                 self._spawn_task(self._resume_lan_services())
-            elif not self.offline_mode and self.on_state_changed:
-                with contextlib.suppress(Exception):
-                    self.on_state_changed(self._state)
+            elif not self.offline_mode:
+                self._spawn_task(asyncio.to_thread(self._native.refresh_interfaces))
+                if self.on_state_changed:
+                    with contextlib.suppress(Exception):
+                        self.on_state_changed(self._state)
 
     def is_available(self) -> bool:
-        """Return True if host network interface is connected with usable IP."""
         if not self.adapter_manager.current_info.is_connected:
             return False
         return self._state not in (
@@ -401,27 +757,14 @@ class LANTransport(BaseTransport):
         )
 
     async def _pause_lan_services(self) -> None:
-        """Stop discovery and listening when the host network is gone, closing peers."""
         async with self._lock:
             if self.adapter_manager.current_info.is_connected:
                 return
-
-            # Disconnect and clean up all active connections
-            conns = list(self._connections.values())
+            await self._stop_event_pump()
+            active_addrs = list(self.connected_peers)
             self._connections.clear()
             self._peer_connections.clear()
             self._address_to_peer_key.clear()
-            for conn in conns:
-                addr = getattr(conn, "peer_address", "")
-                with contextlib.suppress(Exception):
-                    await conn.close()
-                if addr and self.on_peer_disconnected:
-                    with contextlib.suppress(Exception):
-                        self.on_peer_disconnected(addr)
-
-            if hasattr(self.discovery, "clear"):
-                self.discovery.clear()
-            self.last_discovery_at = None
 
             for label, stop in (
                 ("UDP discovery", self.discovery.stop),
@@ -429,13 +772,18 @@ class LANTransport(BaseTransport):
             ):
                 try:
                     await stop()
-                except Exception as e:
+                except Exception as exc:
                     logger.warning(
-                        "Failed to stop LAN %s after disconnect: %s", label, e
+                        "Failed to stop LAN %s after disconnect: %s", label, exc
                     )
 
+            self.last_discovery_at = None
+            for addr in active_addrs:
+                if addr and self.on_peer_disconnected:
+                    with contextlib.suppress(Exception):
+                        self.on_peer_disconnected(addr)
+
     async def _resume_lan_services(self) -> None:
-        """Restart LAN sockets after the host network returns."""
         async with self._lock:
             if (
                 self.offline_mode
@@ -446,46 +794,45 @@ class LANTransport(BaseTransport):
             if not self.adapter_manager.current_info.is_connected:
                 return
             try:
-                if not self.server.is_listening:
-                    await self.server.start()
-                    self.discovery.update_listening_port(self.server.bound_port)
-                if not self.discovery.is_running:
-                    await self.discovery.start()
+                if self._uses_unpatched_native_lifecycle():
+                    await asyncio.to_thread(self._native.start)
+                else:
+                    if not self.server.is_listening:
+                        await self.server.start()
+                        self.discovery.update_listening_port(self.server.bound_port)
+                    if not self.discovery.is_running:
+                        await self.discovery.start()
+                self._start_event_pump()
                 self._is_running = True
                 self._error_message = None
                 self._set_state(TransportState.SCANNING)
-            except Exception as e:
+            except Exception as exc:
                 self._set_state(TransportState.ERROR)
-                self._error_message = f"LAN recovery failed: {e}"
+                self._error_message = f"LAN recovery failed: {_clean_native_error(exc)}"
                 self.report_error(
                     "network_recovery",
                     self._error_message,
                     stage="network_recovery",
-                    original_error=e,
-                    native_error_code=getattr(e, "winerror", None)
-                    or getattr(e, "errno", None),
-                    hresult=(
-                        str(hresult_value)
-                        if (hresult_value := getattr(e, "hresult", None)) is not None
-                        else None
-                    ),
+                    original_error=exc,
+                    native_error_code=getattr(exc, "winerror", None)
+                    or getattr(exc, "errno", None),
                 )
 
     async def _release_partial_start(self) -> None:
-        """Stop services a failed ``start()`` may already have brought up."""
+        await self._stop_event_pump()
         for label, stop in (
             ("discovery", self.discovery.stop),
             ("TCP server", self.server.stop),
         ):
             try:
                 await stop()
-            except Exception as e:
+            except Exception as exc:
                 logger.warning(
-                    "Failed releasing LAN %s after failed start: %s", label, e
+                    "Failed releasing LAN %s after failed start: %s", label, exc
                 )
 
     async def start(self) -> None:
-        """Start network adapter monitoring, TCP server, and discovery beacon."""
+        """Start native Rust/Tokio LAN TCP listener, UDP discovery, and monitor."""
         async with self._lock:
             if self.offline_mode:
                 raise RuntimeError("Cannot start LAN transport: offline mode is active")
@@ -504,17 +851,9 @@ class LANTransport(BaseTransport):
                 stage="init",
                 result="STARTING",
                 requested_transport="lan",
-                details="Starting LAN transport initialization",
+                details="Starting authoritative native Rust/Tokio LAN transport",
             )
 
-            # 1. Inspect network environment
-            log_transport_diagnostic(
-                operation="lan_transport_start",
-                stage="network_interface_check",
-                result="STARTING",
-                requested_transport="lan",
-                details="Checking local network connectivity",
-            )
             info = await self.adapter_manager.refresh_async()
             self.discovery.ssid = (
                 info.ssid if info.ssid and info.ssid.lower() != "unavailable" else ""
@@ -531,14 +870,6 @@ class LANTransport(BaseTransport):
                 self._error_message = "Local network is disconnected."
                 self._failed_stage = "network_interface_check"
                 self._error_source = "NetworkAdapterManager"
-                log_transport_diagnostic(
-                    operation="lan_transport_start",
-                    stage="network_interface_check",
-                    result="FAILED",
-                    requested_transport="lan",
-                    source="NetworkAdapterManager",
-                    details=self._error_message,
-                )
                 self.report_error(
                     "network_interface_check",
                     self._error_message,
@@ -546,102 +877,117 @@ class LANTransport(BaseTransport):
                 )
                 raise RuntimeError(self._error_message)
 
-            # 2. Start TCP server
-            log_transport_diagnostic(
-                operation="lan_transport_start",
-                stage="tcp_server_listen",
-                result="STARTING",
-                requested_transport="lan",
-                details=f"Starting LAN TCP server on port {self.tcp_port}",
-            )
-            try:
-                await self.server.start()
-                self.discovery.update_listening_port(self.server.bound_port)
-                log_transport_diagnostic(
-                    operation="lan_transport_start",
-                    stage="tcp_server_listen",
-                    result="SUCCESS",
-                    requested_transport="lan",
-                    details=f"TCP server bound to port {self.server.bound_port}",
+            if not self._native_injected and (
+                self.server.port != self._native_tcp_port
+                or self.discovery.discovery_port != self._native_discovery_port
+            ):
+                core = require_native_core("NativeLanTransportManager")
+                new_tcp_port = int(self.server.port)
+                new_udp_port = int(self.discovery.discovery_port)
+                self._native = core.NativeLanTransportManager(
+                    local_peer_id=self.local_peer_id,
+                    local_nickname=self.local_nickname,
+                    tcp_port=new_tcp_port,
+                    discovery_port=new_udp_port,
+                    max_connections=self.max_connections,
+                    allow_loopback_discovery=self._allow_loopback_discovery,
                 )
-            except Exception as e:
-                self._is_running = False
-                err_code = getattr(e, "winerror", None) or getattr(e, "errno", None)
-                self._failed_stage = "tcp_server_listen"
-                self._error_code = err_code
-                self._error_source = "LANServer.start"
-                logger.warning("Could not start LAN TCP server: %s", e)
-                await self._release_partial_start()
-                self._set_state(TransportState.ERROR)
-                self._error_message = f"LAN server failed: {e}"
-                log_transport_diagnostic(
-                    operation="lan_transport_start",
-                    stage="tcp_server_listen",
-                    result="FAILED",
-                    requested_transport="lan",
-                    error_code=err_code,
-                    source="LANServer.start",
-                    cleanup_result="partial_start_released",
-                    details=self._error_message,
-                )
-                self.report_error(
-                    "tcp_server_listen",
-                    self._error_message,
-                    stage=self._failed_stage,
-                    original_error=e,
-                    native_error_code=err_code,
-                    hresult=getattr(e, "hresult", None),
-                )
-                raise RuntimeError(self._error_message) from e
+                self._native_tcp_port = new_tcp_port
+                self._native_discovery_port = new_udp_port
+                self.server._native = self._native
+                self.discovery._native = self._native
+                self.discovery.ssid = self.discovery.ssid
+                self.discovery.broadcast_interval = self.discovery.broadcast_interval
 
-            # 3. Start discovery
-            log_transport_diagnostic(
-                operation="lan_transport_start",
-                stage="udp_discovery_start",
-                result="STARTING",
-                requested_transport="lan",
-                details=f"Starting UDP discovery beacon on port {self.discovery_port}",
-            )
-            try:
-                await self.discovery.start()
-                log_transport_diagnostic(
-                    operation="lan_transport_start",
-                    stage="udp_discovery_start",
-                    result="SUCCESS",
-                    requested_transport="lan",
-                    details="UDP discovery beacon active",
-                )
-            except Exception as e:
-                self._is_running = False
-                err_code = getattr(e, "winerror", None) or getattr(e, "errno", None)
-                self._failed_stage = "udp_discovery_start"
-                self._error_code = err_code
-                self._error_source = "LANDiscovery.start"
-                logger.warning("Could not start LAN discovery: %s", e)
-                await self._release_partial_start()
-                self._set_state(TransportState.ERROR)
-                self._error_message = f"LAN discovery failed: {e}"
-                log_transport_diagnostic(
-                    operation="lan_transport_start",
-                    stage="udp_discovery_start",
-                    result="FAILED",
-                    requested_transport="lan",
-                    error_code=err_code,
-                    source="LANDiscovery.start",
-                    cleanup_result="partial_start_released",
-                    details=self._error_message,
-                )
-                self.report_error(
-                    "udp_discovery_start",
-                    self._error_message,
-                    stage=self._failed_stage,
-                    original_error=e,
-                    native_error_code=err_code,
-                    hresult=getattr(e, "hresult", None),
-                )
-                raise RuntimeError(self._error_message) from e
+            if self._uses_unpatched_native_lifecycle():
+                try:
+                    bound_tcp, bound_udp = await asyncio.to_thread(self._native.start)
+                    self.server._is_listening = True
+                    self.server._bound_port = int(bound_tcp)
+                    self.discovery._is_running = True
+                    self.discovery.update_listening_port(int(bound_tcp))
+                    log_transport_diagnostic(
+                        operation="lan_transport_start",
+                        stage="native_tokio_start",
+                        result="SUCCESS",
+                        requested_transport="lan",
+                        details=(
+                            f"Native Tokio LAN active: TCP {bound_tcp}, UDP {bound_udp}"
+                        ),
+                    )
+                except Exception as exc:
+                    self._is_running = False
+                    cleaned = _clean_native_error(exc)
+                    stage = (
+                        "udp_discovery_start"
+                        if "udp" in cleaned.lower()
+                        else "tcp_server_listen"
+                    )
+                    self._failed_stage = stage
+                    self._error_code = getattr(exc, "winerror", None) or getattr(
+                        exc, "errno", None
+                    )
+                    self._error_source = "NativeLanTransportManager.start"
+                    await self._release_partial_start()
+                    self._set_state(TransportState.ERROR)
+                    self._error_message = (
+                        f"LAN discovery failed: {cleaned}"
+                        if stage == "udp_discovery_start"
+                        else f"LAN server failed: {cleaned}"
+                    )
+                    self.report_error(
+                        stage,
+                        self._error_message,
+                        stage=stage,
+                        original_error=exc,
+                        native_error_code=self._error_code,
+                    )
+                    raise RuntimeError(self._error_message) from exc
+            else:
+                try:
+                    await self.server.start()
+                    self.discovery.update_listening_port(self.server.bound_port)
+                except Exception as exc:
+                    self._is_running = False
+                    self._failed_stage = "tcp_server_listen"
+                    self._error_code = getattr(exc, "winerror", None) or getattr(
+                        exc, "errno", None
+                    )
+                    self._error_source = "LANServer.start"
+                    await self._release_partial_start()
+                    self._set_state(TransportState.ERROR)
+                    self._error_message = f"LAN server failed: {exc}"
+                    self.report_error(
+                        "tcp_server_listen",
+                        self._error_message,
+                        stage=self._failed_stage,
+                        original_error=exc,
+                        native_error_code=self._error_code,
+                    )
+                    raise RuntimeError(self._error_message) from exc
 
-            # 4. Start network adapter monitor
+                try:
+                    await self.discovery.start()
+                except Exception as exc:
+                    self._is_running = False
+                    self._failed_stage = "udp_discovery_start"
+                    self._error_code = getattr(exc, "winerror", None) or getattr(
+                        exc, "errno", None
+                    )
+                    self._error_source = "LANDiscovery.start"
+                    await self._release_partial_start()
+                    self._set_state(TransportState.ERROR)
+                    self._error_message = f"LAN discovery failed: {exc}"
+                    self.report_error(
+                        "udp_discovery_start",
+                        self._error_message,
+                        stage=self._failed_stage,
+                        original_error=exc,
+                        native_error_code=self._error_code,
+                    )
+                    raise RuntimeError(self._error_message) from exc
+
+            self._start_event_pump()
             await self.adapter_manager.start_monitoring(
                 listening_port=self.server.bound_port,
                 discovery_active=True,
@@ -654,15 +1000,17 @@ class LANTransport(BaseTransport):
                 result="SUCCESS",
                 requested_transport="lan",
                 active_transport="lan",
-                details=f"LAN transport operational on {self.server.bound_port}",
+                details=f"Native Tokio LAN bound on TCP {self.server.bound_port}",
             )
 
     async def stop(self) -> None:
-        """Cleanly stop discovery, TCP server, and disconnect all peers."""
+        """Cleanly stop native Rust/Tokio LAN runtime, tasks, and connections."""
         async with self._lock:
             self._is_running = False
             self._set_state(TransportState.OFFLINE)
             self._error_message = None
+
+            await self._stop_event_pump()
 
             bg_tasks = list(self._background_tasks)
             for task in bg_tasks:
@@ -681,8 +1029,9 @@ class LANTransport(BaseTransport):
             self._address_to_peer_key.clear()
 
         for conn in conns:
-            with contextlib.suppress(Exception):
-                await conn.close()
+            if not isinstance(conn, _NativeLANConnectionHandle):
+                with contextlib.suppress(Exception):
+                    await conn.close()
 
     async def start_discovery(self) -> None:
         if self.offline_mode:
@@ -695,9 +1044,8 @@ class LANTransport(BaseTransport):
         if self._state in (TransportState.SCANNING, TransportState.PEER_FOUND):
             self._set_state(TransportState.READY)
 
-    async def connect_peer(self, address: str, timeout: float = 10.0) -> LANConnection:
-        """Connect to peer at 'ip:port' or return existing connection."""
-        # Reject self-connection to local listening endpoint
+    async def connect_peer(self, address: str, timeout: float = 10.0) -> Any:
+        """Connect to peer at 'ip:port' via native Rust/Tokio TCP or reuse link."""
         try:
             parts = address.split(":", 1)
             target_ip = parts[0].strip()
@@ -707,10 +1055,6 @@ class LANTransport(BaseTransport):
                 and target_port == self.server.bound_port
                 and is_local_ip(target_ip)
             ):
-                logger.debug(
-                    "Self-connection rejected: target %s is local endpoint",
-                    address,
-                )
                 raise ValueError(
                     f"Cannot connect to local listening endpoint: {address}"
                 )
@@ -722,14 +1066,11 @@ class LANTransport(BaseTransport):
         if self.offline_mode or self._state in (
             TransportState.UNAVAILABLE,
             TransportState.DISABLED,
-            TransportState.OFFLINE,
             TransportState.ERROR,
         ):
             raise RuntimeError("Connection failed: transport unavailable")
 
-        self._set_state(TransportState.CONNECTING)
-
-        # Reuse existing connection if one is already active to this peer
+        # Reuse existing active connection (native or test-injected)
         existing = self._find_existing_connection(address)
         if existing and existing.is_ready:
             self._set_state(TransportState.CONNECTED)
@@ -738,60 +1079,56 @@ class LANTransport(BaseTransport):
                 peer_key = self._get_peer_key(address)
                 self._peer_connections[peer_key] = existing
                 self._address_to_peer_key[address] = peer_key
-            logger.debug(
-                "Reusing existing connection %s for target %s",
-                existing.peer_address,
-                address,
-            )
             return existing
 
-        async with self._lock:
-            existing = self._connections.get(address)
-            if existing and existing.is_ready:
-                self._set_state(TransportState.CONNECTED)
-                return existing
-            if len(self._connections) >= self.max_connections:
-                self._set_state(
-                    TransportState.CONNECTED
-                    if self._connections
-                    else TransportState.READY
-                )
-                raise RuntimeError("Maximum LAN connection limit reached")
-
-            conn = LANConnection(
-                peer_address=address,
-                on_packet_received=self._handle_packet_received,
-                on_disconnected=self._handle_peer_disconnected,
-                connect_timeout=timeout,
+        if len(self._connections) >= self.max_connections:
+            self._set_state(
+                TransportState.CONNECTED if self._connections else TransportState.READY
             )
-            self._connections[address] = conn
-            peer_key = self._get_peer_key(address)
-            self._peer_connections[peer_key] = conn
-            self._address_to_peer_key[address] = peer_key
+            raise RuntimeError("Maximum LAN connection limit reached")
 
+        if self._state == TransportState.OFFLINE and not self._native.is_running():
+            raise RuntimeError("Connection failed: transport unavailable")
+
+        self._set_state(TransportState.CONNECTING)
         try:
-            await conn.connect()
-            self._set_state(TransportState.CONNECTED)
-            if self.on_peer_connected:
-                self.on_peer_connected(address)
-            return conn
-        except Exception as e:
+            resolved_addr = await asyncio.to_thread(
+                self._native.connect_peer, address, int(max(0.1, timeout) * 1000)
+            )
+            handle = _NativeLANConnectionHandle(
+                peer_address=str(resolved_addr),
+                native=self._native,
+                is_inbound=bool(self._native.is_inbound_connection(str(resolved_addr))),
+            )
             async with self._lock:
-                self._remove_connection_references(conn)
+                self._connections[str(resolved_addr)] = handle
+                peer_key = self._get_peer_key(str(resolved_addr))
+                self._peer_connections[peer_key] = handle
+                self._address_to_peer_key[str(resolved_addr)] = peer_key
+            self._drain_native_events_now()
+            self._set_state(TransportState.CONNECTED)
+            return handle
+        except Exception as exc:
             self._set_state(
                 TransportState.SCANNING
                 if self.discovery.is_running
                 else TransportState.READY
             )
-            raise RuntimeError(format_connection_failure(e)) from e
+            cleaned = _clean_native_error(exc)
+            raise RuntimeError(cleaned or format_connection_failure(exc)) from exc
 
     async def disconnect_peer(self, address: str) -> None:
         async with self._lock:
             conn = self._connections.get(address)
             if conn:
                 self._remove_connection_references(conn)
-        if conn:
+        disconnected_native = await asyncio.to_thread(
+            self._native.disconnect_peer, address
+        )
+        if conn and not isinstance(conn, _NativeLANConnectionHandle):
             await conn.close()
+        if disconnected_native:
+            self._drain_native_events_now()
         if not self.connected_peers:
             self._set_state(
                 TransportState.SCANNING
@@ -802,11 +1139,8 @@ class LANTransport(BaseTransport):
     async def send_to_peer(self, address: str, packet: BitchatPacket) -> None:
         if self.offline_mode:
             raise RuntimeError("Cannot transmit packet: offline mode is active")
-        conn = self._connections.get(address)
-        if not conn or not conn.is_ready:
-            conn = self._find_existing_connection(address)
-        if not conn or not conn.is_ready:
-            # Auto-connect if discovered
+        conn = self._connections.get(address) or self._find_existing_connection(address)
+        if conn is None or not conn.is_ready:
             conn = await self.connect_peer(address)
         await conn.send_packet(packet)
 
@@ -815,10 +1149,19 @@ class LANTransport(BaseTransport):
     ) -> None:
         if self.offline_mode:
             return
+        encoded = encode_packet(packet, add_padding=False)
+        if self._native.connected_peers():
+            await asyncio.to_thread(
+                self._native.broadcast_payload, encoded, exclude_address
+            )
+
+        # Also dispatch to any test-injected non-native mock connections
         tasks = []
-        sent_connections: set[LANConnection] = set()
+        sent_connections: set[Any] = set()
         sent_peer_keys: set[str] = set()
         for addr, conn in list(self._connections.items()):
+            if isinstance(conn, _NativeLANConnectionHandle):
+                continue
             if not conn.is_ready or conn in sent_connections:
                 continue
             if exclude_address is not None and (
@@ -826,13 +1169,11 @@ class LANTransport(BaseTransport):
                 or getattr(conn, "peer_address", "") == exclude_address
             ):
                 continue
-
             peer_key = self._address_to_peer_key.get(addr) or self._get_peer_key(
                 conn.peer_address
             )
             if peer_key in sent_peer_keys:
                 continue
-
             sent_peer_keys.add(peer_key)
             sent_connections.add(conn)
             tasks.append(conn.send_packet(packet))
@@ -847,14 +1188,10 @@ class LANTransport(BaseTransport):
 
     def resolve_peer_id_to_address(self, target: str) -> str | None:
         clean = target.strip().lstrip("@").lower()
-
-        # 1. Direct IP:port check
         if ":" in clean:
             parts = clean.split(":")
             if len(parts) == 2 and parts[1].isdigit():
                 return clean
-
-        # 2. Check discovered peers by peer ID prefix or nickname
         for addr, peer in self.discovery.discovered_peers.items():
             if peer.peer_id and (
                 peer.peer_id.lower() == clean or peer.peer_id.lower().startswith(clean)
@@ -864,27 +1201,47 @@ class LANTransport(BaseTransport):
                 peer.nickname.lower() == clean or clean in peer.nickname.lower()
             ):
                 return addr
-
         return None
 
     def get_telemetry(self) -> dict[str, Any]:
-        """Return OS connectivity and live LAN socket state as separate facts."""
+        """Return OS connectivity and live native Rust/Tokio LAN telemetry."""
         info = self.adapter_manager.current_info
+        native_telem = dict(self._native.get_telemetry())
+
         listening = self.server.is_listening and self.server.bound_port > 0
         discovery_listening = self.discovery.is_listening
         discovery_broadcasting = self.discovery.is_broadcasting
+        selected_ip = native_telem.get("selected_ip") or info.local_ip or ""
         local_address = (
-            f"{info.local_ip}:{self.server.bound_port}"
-            if listening and info.local_ip
+            f"{selected_ip}:{self.server.bound_port}"
+            if listening and selected_ip
             else None
         )
+        broadcast_targets = list(native_telem.get("broadcast_targets") or [])
+        primary_broadcast = (
+            broadcast_targets[0] if broadcast_targets else "255.255.255.255"
+        )
+        last_disc = native_telem.get("last_peer_discovery_at") or self.last_discovery_at
+
         return {
             "transport": "lan",
+            "runtime": native_telem.get("runtime", "rust_tokio"),
             "state": self._state.value,
+            "engine_state": native_telem.get("engine_state", self._state.value),
+            "status_summary": native_telem.get("status_summary", "LAN: Stopped"),
             "status": info.status,
             "interface": info.interface,
             "ssid": info.ssid or "Unavailable",
-            "local_ip": info.local_ip or "Unavailable",
+            "local_ip": selected_ip or "Unavailable",
+            "selected_interface": native_telem.get(
+                "selected_interface", info.interface_name
+            ),
+            "selected_interface_description": native_telem.get(
+                "selected_interface_description", info.interface_description
+            ),
+            "selected_ip": selected_ip or "Unavailable",
+            "selected_prefix_len": native_telem.get("selected_prefix_len"),
+            "selected_reason": native_telem.get("selected_reason", ""),
             "interface_name": info.interface_name,
             "interface_state": info.interface_state,
             "ipv4_addresses": info.ipv4_addresses,
@@ -894,23 +1251,56 @@ class LANTransport(BaseTransport):
             "dns_servers": info.dns_servers,
             "default_route_interface": info.default_route_interface,
             "interfaces": info.interfaces,
+            "tcp_bind_address": native_telem.get("tcp_bind_address", ""),
+            "udp_bind_address": native_telem.get("udp_bind_address", ""),
             "listening_address": local_address,
             "advertised_address": local_address,
             "listening_port": self.server.bound_port if listening else None,
             "discovery_port": self.discovery.discovery_port,
             "discovery": "Active" if discovery_listening else "Stopped",
+            "udp_listener_active": discovery_listening,
+            "tcp_listener_active": listening,
             "discovery_listening": discovery_listening,
             "discovery_broadcasting": discovery_broadcasting,
             "discovery_last_error": self.discovery.last_error,
-            "last_broadcast_at": self.discovery.last_broadcast_at,
+            "last_broadcast_at": native_telem.get("last_successful_beacon_at"),
+            "last_successful_beacon_at": native_telem.get("last_successful_beacon_at"),
             "listening": "Active" if listening else "Stopped",
-            "broadcast_address": "255.255.255.255",
+            "broadcast_address": primary_broadcast,
+            "broadcast_targets": broadcast_targets,
+            "outbound_beacons_sent": int(native_telem.get("outbound_beacons_sent", 0)),
+            "outbound_sends_succeeded": int(
+                native_telem.get("outbound_sends_succeeded", 0)
+            ),
+            "outbound_sends_failed": int(native_telem.get("outbound_sends_failed", 0)),
+            "last_send_error": native_telem.get("last_send_error"),
+            "inbound_datagrams": int(native_telem.get("inbound_datagrams", 0)),
+            "valid_discovery_packets": int(
+                native_telem.get("valid_discovery_packets", 0)
+            ),
+            "invalid_or_rejected_packets": int(
+                native_telem.get("invalid_or_rejected_packets", 0)
+            ),
+            "self_beacons_ignored": int(native_telem.get("self_beacons_ignored", 0)),
+            "rejection_reasons": dict(native_telem.get("rejection_reasons") or {}),
+            "rate_limit_events": int(native_telem.get("rate_limit_events", 0)),
+            "dropped_events": int(native_telem.get("dropped_events", 0)),
+            "tcp_connections_accepted": int(
+                native_telem.get("tcp_connections_accepted", 0)
+            ),
+            "tcp_connections_initiated": int(
+                native_telem.get("tcp_connections_initiated", 0)
+            ),
+            "tcp_frames_received": int(native_telem.get("tcp_frames_received", 0)),
+            "tcp_frames_sent": int(native_telem.get("tcp_frames_sent", 0)),
+            "tcp_framing_errors": int(native_telem.get("tcp_framing_errors", 0)),
             "discovered_peers_count": len(self.discovered_peers),
             "connected_peers_count": len(self.connected_peers),
             "connected_peers": self.connected_peers,
             "discovered_peers": self.discovered_peers,
-            "last_discovery_at": self.last_discovery_at,
-            "error_message": self._error_message,
+            "last_discovery_at": last_disc,
+            "last_peer_discovery_at": last_disc,
+            "error_message": self._error_message or native_telem.get("last_error"),
             "failed_stage": self._failed_stage,
             "error_code": self._error_code,
             "error_source": self._error_source,

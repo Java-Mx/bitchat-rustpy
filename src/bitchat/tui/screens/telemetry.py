@@ -843,11 +843,24 @@ class TelemetryScreen(Screen[None]):
                     f"{'Active' if lan_active else 'Inactive'}; "
                     f"{'Running' if lan_running else 'Stopped'} ({transport_state})"
                 ),
-                "#telem-lan-discovery": f"[dim #8b949e]UDP discovery:[/dim #8b949e] {discovery_state}",
-                "#telem-lan-listener": f"[dim #8b949e]TCP listener:[/dim #8b949e] {listener_state}",
+                "#telem-lan-discovery": (
+                    f"[dim #8b949e]UDP discovery:[/dim #8b949e] {discovery_state} "
+                    f"({lan_telem.get('status_summary', 'LAN: Stopped')}; "
+                    f"out {lan_telem.get('outbound_beacons_sent', 0)} / "
+                    f"ok {lan_telem.get('outbound_sends_succeeded', 0)} / "
+                    f"err {lan_telem.get('outbound_sends_failed', 0)}; "
+                    f"in {lan_telem.get('inbound_datagrams', 0)} / "
+                    f"valid {lan_telem.get('valid_discovery_packets', 0)} / "
+                    f"rej {lan_telem.get('invalid_or_rejected_packets', 0)} / "
+                    f"rl {lan_telem.get('rate_limit_events', 0)})"
+                ),
+                "#telem-lan-listener": (
+                    f"[dim #8b949e]TCP listener:[/dim #8b949e] {listener_state} "
+                    f"(engine {lan_telem.get('runtime', 'rust_tokio')})"
+                ),
                 "#telem-lan-ports": (
                     f"[dim #8b949e]Advertised / broadcast:[/dim #8b949e] "
-                    f"{advertised} / {broadcast}"
+                    f"{advertised} / {', '.join(lan_telem.get('broadcast_targets') or ()) or broadcast}"
                 ),
                 "#telem-lan-peers": (
                     f"[dim #8b949e]Peers:[/dim #8b949e] "
