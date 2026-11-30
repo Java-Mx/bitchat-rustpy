@@ -66,13 +66,13 @@ from bitchat.protocol.reassembly import FragmentReassembler
 
 
 def test_native_core_is_loaded_and_version_matches() -> None:
-    """Verify the compiled Rust extension module is loaded and reports version 0.4.0."""
+    """Verify the compiled Rust extension module is loaded and reports version 0.4.1."""
     from bitchat import __version__
 
     assert HAS_NATIVE_CORE is True
     assert _core is not None
     assert _core.native_core_version() == __version__
-    assert _core.native_core_version() == "0.4.0"
+    assert _core.native_core_version() == "0.4.1"
 
 
 @pytest.mark.parametrize(

@@ -19,7 +19,6 @@ from bitchat.crypto.identity import LocalIdentity
 from bitchat.crypto.noise import NoiseSessionState
 from bitchat.mesh.router import MeshRouter
 from bitchat.network.adapter import get_local_ip
-from bitchat.network.models import DiscoveryPacket
 from bitchat.network.transport import LANTransport
 from bitchat.tui.app import BitChatApp
 from bitchat.tui.widgets.chat_view import ChatMessageRecord, ChatView
@@ -112,15 +111,10 @@ async def test_two_node_lan_tui_chat_over_real_network_and_reconnect() -> None:
     bob_app = BitChatApp(coordinator=bob_coord)
 
     async def announce_bob_to_alice() -> None:
-        beacon = DiscoveryPacket(
-            peer_id=bob_identity.peer_id_hex,
-            nickname="Bob",
-            port=bob_transport.server.bound_port,
-        ).to_bytes()
-        loop = asyncio.get_running_loop()
-        send_socket = bob_transport.discovery._send_sock
-        assert send_socket is not None
-        await loop.sock_sendto(send_socket, beacon, (local_ip, alice_discovery_port))
+        sent = await bob_transport.discovery.send_beacon_to(
+            local_ip, alice_discovery_port
+        )
+        assert sent is True
 
     try:
         async with (
