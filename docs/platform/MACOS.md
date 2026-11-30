@@ -1,23 +1,34 @@
-# macOS Platform Support & Status (`v0.4.0`)
+# macOS Platform Support & Status (`v0.4.1`)
 
-> **Platform Classification:** On macOS (`sys.platform == "darwin"`), `bitchat.platform.detection.detect_platform()` classifies the operating system as `PlatformKind.OTHER`. While **Local Area Network (LAN)** messaging, **Offline Mode**, the **authoritative Rust native core (`bitchat._bitchat_core`)**, cryptography, and the **Textual TUI / CLI** work on macOS (via Apple Silicon `arm64` CI wheel or source build), **BLE Peripheral (GATT server & advertising) is not implemented on macOS in `v0.4.0`**.
+> **Platform Classification:** On macOS (`sys.platform == "darwin"`), `bitchat.platform.detection.detect_platform()` classifies the operating system as `PlatformKind.OTHER`. **Local Area Network (LAN)** messaging (powered by the native Rust/Tokio `NativeLanTransportManager` with POSIX `getifaddrs` interface/netmask enumeration), **Offline Mode**, the **authoritative Rust native core (`bitchat._bitchat_core`)**, cryptography, and the **Textual TUI / CLI** work on macOS (via Apple Silicon `arm64` CI wheel or source build). **BLE Peripheral (GATT server & advertising) is not implemented on macOS in `v0.4.1`** and does not restrict LAN functionality.
 
 ---
 
-## 1. Capability Matrix on macOS (`v0.4.0`)
+## 1. Capability Matrix on macOS (`v0.4.1`)
 
 | Subsystem | macOS Status | Technical Details |
 | :--- | :--- | :--- |
-| **Local Area Network (LAN) Transport** | ✅ Supported | Full UDP broadcast discovery (default port `41234`) and framed TCP streaming (default port `41235`). Recommended transport on macOS. |
+| **Local Area Network (LAN) Transport** | ✅ Implemented (Native Rust/Tokio) | Full native Rust/Tokio UDP discovery (`41234/UDP`), per-interface broadcast transmission using exact OS subnet masks (`getifaddrs` + `ifconfig`/`route`), and framed TCP streaming (`41235/TCP`). Recommended transport on macOS. |
 | **Offline Mode** | ✅ Supported | Full local UI, configuration, identity management, and slash commands with zero radio activity. |
 | **Rust Native Core (`bitchat._bitchat_core`)** | ✅ Supported (`arm64` Wheel / Source Build) | Precompiled Apple Silicon (`cp312-abi3-macosx_11_0_arm64`) wheel built in CI; compiles natively on `x86_64` and `arm64` via `cargo` and `maturin`. |
-| **BLE Central Role (Scanning & Client)** | ⚠️ Experimental | Uses `bleak`'s `CoreBluetooth` hybrid runtime when Bluetooth permission is granted to your Terminal app; not hardware-validated in CI. |
-| **BLE Peripheral Role (GATT Server & Advertising)** | ❌ Not Implemented | `peripheral_backend_implemented()` returns `False` on `PlatformKind.OTHER`. Only Windows (`WinRT`) and Linux (`BlueZ D-Bus`) implement the native Rust GATT peripheral server in `v0.4.0`. |
-| **Prebuilt Binary Installer (`.dmg` / `.pkg`)** | ❌ Not Shipped | Official `v0.4.0` native installers target Windows (`x64`) and Linux (`x86_64`). macOS users install via the Apple Silicon ABI3 wheel (`pip install bitchat-0.4.0-cp312-abi3-macosx_11_0_arm64.whl`) or from source via `uv`. |
+| **BLE Central Role (Scanning & Client)** | ⚠️ Experimental | Uses `bleak`'s `CoreBluetooth` runtime when Bluetooth permission is granted to your Terminal app; not hardware-validated in CI. |
+| **BLE Peripheral Role (GATT Server & Advertising)** | ❌ Not Implemented | `peripheral_backend_implemented()` returns `False` on `PlatformKind.OTHER`. Only Windows (`WinRT`) and Linux (`BlueZ D-Bus`) implement the native Rust GATT peripheral server in `v0.4.1`. |
+| **Prebuilt Binary Installer (`.dmg` / `.pkg`)** | ❌ Not Shipped | BitChat does **not** ship a `.dmg`, `.pkg`, or standalone `.app` bundle in `v0.4.1`. macOS users install via the Apple Silicon ABI3 wheel (`pip install bitchat-0.4.1-cp312-abi3-macosx_11_0_arm64.whl`) or from source via `uv`. |
 
 ---
 
-## 2. Installing from Source on macOS
+## 2. Installing on macOS
+
+### Option A — Prebuilt Apple Silicon ABI3 Wheel
+
+```bash
+pip install --upgrade bitchat-0.4.1-cp312-abi3-macosx_11_0_arm64.whl
+bitchat --version
+bitchat --configure
+bitchat
+```
+
+### Option B — Building from Source (`arm64` or `x86_64`)
 
 1. Install **Python 3.12+**, **Rust (`rustup`)**, and **uv**:
    ```bash
@@ -31,16 +42,20 @@
    uv sync --all-groups
    uv run --no-sync maturin develop --release
    ```
-3. Run diagnostics and launch BitChat:
+3. Run diagnostics and launch BitChat as a standard user:
    ```bash
+   uv run --no-sync bitchat --version
    uv run --no-sync bitchat --configure
    uv run --no-sync bitchat --tui
    ```
 
 ---
 
-## 3. macOS Bluetooth & Firewall Notes
+## 3. macOS Local Network Privacy, Firewall & Bluetooth Notes
 
-- **Bluetooth Permissions (`CoreBluetooth`):** If experimenting with BLE Central scanning on macOS 12+, grant Bluetooth access to your terminal emulator (Terminal.app, iTerm2, Alacritty, or VS Code) under **System Settings → Privacy & Security → Bluetooth**. Because macOS cannot host the BitChat BLE GATT server in `v0.4.0`, two macOS devices cannot discover each other over BLE alone—at least one peer must act as a BLE Peripheral (Windows or Linux), or both peers should switch to **Local Network (LAN)** mode (`/transport lan`).
-- **macOS Application Firewall:** When using **Local Network (LAN)** mode, allow incoming connections for Python / `bitchat` if prompted by the macOS firewall (UDP port `41234` and TCP port `41235`).
+- **macOS Local Network Privacy (macOS Sequoia 15+):** macOS enforces Local Network privacy permissions per parent application (such as `Terminal.app`, `iTerm2`, `Alacritty`, or `VS Code`). On first LAN start, macOS may prompt whether to allow your terminal application to find devices on local networks.
+  - If denied, outbound UDP `41234` sends fail with `EPERM`/`EHOSTUNREACH` or return `0` incoming peer beacons. BitChat surfaces `outbound_sends_failed`, `last_send_error`, and `LAN Peer Discovery: No Incoming Packets` honestly in Settings and Telemetry rather than reporting LAN as operational.
+  - To enable access, open **System Settings → Privacy & Security → Local Network** and allow your terminal emulator.
+- **macOS Application Firewall:** When using **Local Network (LAN)** mode, allow incoming connections for Python / `bitchat` if prompted (UDP port `41234` and TCP port `41235`).
+- **Bluetooth Permissions (`CoreBluetooth`):** If experimenting with BLE Central scanning on macOS 12+, grant Bluetooth access to your terminal emulator under **System Settings → Privacy & Security → Bluetooth**. Because macOS cannot host the BitChat BLE GATT server in `v0.4.1`, two macOS devices should use **Local Network (LAN)** mode (`/transport lan`).
 - **Local Storage Location:** Configuration and keys are stored in `~/.bitchat/` (`~/.bitchat/identity.json` with `0600` permissions, `~/.bitchat/config.json`, and `~/.bitchat/bitchat.log`).

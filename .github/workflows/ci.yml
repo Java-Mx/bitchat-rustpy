@@ -56,19 +56,8 @@ jobs:
       - name: Set up Python (use uv)
         run: uv python install ${{ matrix.python-version }}
 
-      - name: Validate version consistency (pyproject.toml, Cargo.toml, __init__.py)
-        run: |
-          uv run --no-project python -c "
-          import re, tomllib
-          py_v = tomllib.load(open('pyproject.toml', 'rb'))['project']['version']
-          rs_v = tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version']
-          init_text = open('src/bitchat/__init__.py', encoding='utf-8').read()
-          m = re.search(r'^__version__\s*=\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]', init_text, re.M)
-          assert m is not None, 'Missing __version__'
-          init_v = m.group(1)
-          assert py_v == rs_v == init_v, f'Version mismatch: pyproject={py_v}, Cargo={rs_v}, __init__={init_v}'
-          print(f'Version consistency OK: {py_v}')
-          "
+      - name: Validate version consistency across all active release surfaces
+        run: uv run --no-project python scripts/check_versions.py
 
       - name: "Run: cargo fmt --all -- --check"
         run: cargo fmt --all -- --check
@@ -82,15 +71,8 @@ jobs:
       - name: Install dependencies (uv sync --all-groups)
         run: uv sync --all-groups
 
-      - name: Verify compiled Rust native extension import
-        run: |
-          uv run python -c "
-          import bitchat
-          from bitchat._native import HAS_NATIVE_CORE, _core
-          assert HAS_NATIVE_CORE is True and _core is not None
-          assert _core.native_core_version() == bitchat.__version__
-          print('Native Rust core loaded:', _core.native_core_version())
-          "
+      - name: Verify compiled Rust native extension import and runtime version
+        run: uv run python scripts/check_versions.py --check-runtime
 
       - name: Validate Linux desktop entries & icons
         if: matrix.os == 'ubuntu-latest'

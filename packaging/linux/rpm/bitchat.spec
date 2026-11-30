@@ -1,5 +1,5 @@
 Name:           bitchat
-Version:        0.4.0
+Version:        0.4.1
 Release:        1%{?dist}
 Summary:        Decentralized encrypted peer-to-peer BLE and LAN mesh terminal chat
 
@@ -83,5 +83,7 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/bitchat.svg
 
 %changelog
+* Mon Nov 30 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.4.1-1
+- Phase 4.1 release: native Rust/Tokio LAN transport and discovery runtime, exact subnet broadcast calculation, and standard-user LAN reliability
 * Sun Nov 29 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.3.5-1
 - Add Fedora RPM spec with full hicolor PNG/SVG application icon and desktop launcher integration

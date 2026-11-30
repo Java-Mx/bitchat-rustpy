@@ -28,6 +28,11 @@
     <binary>bitchat</binary>
   </provides>
   <releases>
+    <release version="0.4.1" date="2026-11-30">
+      <description>
+        <p>Phase 4.1 universal LAN reliability release: Migrated active LAN UDP discovery and TCP peer transport into a single authoritative native Rust/Tokio runtime (NativeLanTransportManager) with Win32 GetAdaptersAddresses and POSIX getifaddrs interface enumeration, exact subnet broadcast calculations without /24 guessing, per-interface bound UDP broadcast senders, real-time discovery telemetry, read-only Windows LAN PowerShell diagnostics, opt-in Windows installer firewall behavior (no automatic UAC), and cross-platform Windows/Linux/macOS LAN support.</p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-11-29">
       <description>
         <p>Phase 3.1 stabilization release: Enforced single authoritative Rust core across protocol, cryptography, Noise XX, and mesh routing (eliminating competing runtime Python crypto engines and moving cryptography to dev-only), added independent Rust snow Noise XX oracle, proptest property tests, 8 libFuzzer harnesses with CI corpus replay, immutable golden vectors, cross-platform Bluetooth Settings diagnostics fix, and complete Linux desktop icon/launcher integration.</p>

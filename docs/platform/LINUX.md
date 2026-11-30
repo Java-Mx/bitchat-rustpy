@@ -6,9 +6,9 @@ This document details BitChat's Linux runtime architecture, D-Bus/BlueZ subsyste
 
 ## 1. Runtime Architecture
 
-BitChat `v0.4.0` operates across two independent local transport stacks on Linux, powered by the single authoritative native Rust core (`bitchat._bitchat_core`):
+BitChat `v0.4.1` operates across two independent local transport stacks on Linux, powered by the single authoritative native Rust core (`bitchat._bitchat_core`):
 1. **Bluetooth Low Energy (BLE) Mesh:** Powered natively in Rust via `NativeBleTransportManager` (`rust/bitchat-core/src/ble/linux_bluez.rs` using `zbus 5`) communicating directly with the Linux kernel's BlueZ daemon over the system D-Bus bus (with `dbus-fast` retained for `bitchat --configure` diagnostics and fake-BlueZ test harnesses).
-2. **Local Area Network (LAN) Mesh:** Direct peer discovery using UDP broadcast (default runtime port `41234`, configurable via `lan_discovery_port` in `~/.bitchat/config.json`) and direct framed TCP streaming connections (default runtime port `41235`, configurable via `lan_tcp_port`; diagnostic probe ports `24024` UDP / `24025` TCP).
+2. **Local Area Network (LAN) Mesh:** Powered natively in Rust/Tokio via `NativeLanTransportManager` (`rust/bitchat-core/src/lan/`) with POSIX `getifaddrs` interface enumeration, exact directed subnet broadcast discovery (default runtime port `41234`, configurable via `lan_discovery_port` in `~/.bitchat/config.json`), and direct framed TCP streaming connections (default runtime port `41235`, configurable via `lan_tcp_port`).
 
 All private unicast user data transferred over both transports is secured end-to-end using the Noise Protocol Framework (`Noise_XX_25519_ChaChaPoly_SHA256` handshake with Curve25519, ChaCha20-Poly1305, and SHA-256).
 
@@ -52,26 +52,28 @@ sudo usermod -aG bluetooth $USER
 
 ## 3. LAN Subsystem & Firewall Rules
 
-LAN transport operates directly over local subnets (Wi-Fi and Ethernet):
-- **Peer Discovery (Runtime Default):** UDP broadcasts sent to `255.255.255.255` and directed subnet broadcast on port `41234` (configurable via `lan_discovery_port`).
+LAN transport operates directly over local subnets (Wi-Fi and Ethernet) as a **standard unprivileged user** (never launch `bitchat` with `sudo`):
+- **Peer Discovery (Runtime Default):** Per-interface UDP broadcasts sent to each interface's exact directed subnet broadcast address and `255.255.255.255` on port `41234` (configurable via `lan_discovery_port`).
 - **Peer Messaging (Runtime Default):** Framed TCP server bound to port `41235` (configurable via `lan_tcp_port`).
-- **Diagnostic Probe Ports (`bitchat --configure`):** Probes UDP `24024` and TCP `24025`.
 
-### Firewall Ports
-Ensure local firewall rules permit traffic on these ports:
+### Firewall Ports (Scoped to Local Subnet)
+Only the active runtime LAN ports (`41234/UDP` and `41235/TCP`) need inbound firewall permission. Do **not** expose unrelated ports. Where supported, scope rules to your local subnet (replace `192.168.1.0/24` with your actual LAN CIDR):
 ```bash
-# UFW
-sudo ufw allow 41234/udp comment 'BitChat LAN Discovery'
-sudo ufw allow 41235/tcp comment 'BitChat LAN Transport'
-sudo ufw allow 24024/udp comment 'BitChat Diagnostic Probe'
-sudo ufw allow 24025/tcp comment 'BitChat Diagnostic Probe'
+# UFW (local subnet scoped — recommended)
+sudo ufw allow from 192.168.1.0/24 to any port 41234 proto udp comment 'BitChat LAN Discovery'
+sudo ufw allow from 192.168.1.0/24 to any port 41235 proto tcp comment 'BitChat LAN Transport'
 
-# Firewalld
-sudo firewall-cmd --add-port=41234/udp --permanent
-sudo firewall-cmd --add-port=41235/tcp --permanent
-sudo firewall-cmd --add-port=24024/udp --permanent
-sudo firewall-cmd --add-port=24025/tcp --permanent
+# Firewalld (local subnet rich rules — recommended)
+sudo firewall-cmd --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port port="41234" protocol="udp" accept' --permanent
+sudo firewall-cmd --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port port="41235" protocol="tcp" accept' --permanent
 sudo firewall-cmd --reload
+```
+
+Normal BitChat commands always run as a standard user without `sudo`:
+```bash
+bitchat --version
+bitchat --configure
+bitchat
 ```
 
 ---
@@ -84,7 +86,7 @@ Running `/configure` within the chat or `bitchat --configure` from the shell ins
 - **System:** OS, Linux distribution (via `platform.freedesktop_os_release`), machine architecture, and Python runtime.
 - **Bluetooth:** Primary adapter, BlueZ daemon availability, BLE Central capability, BLE Peripheral capability, GATT support, and D-Bus permissions.
 - **Network:** Active Wi-Fi SSID, Ethernet interface state, local IPv4, and IPv6 address.
-- **LAN:** UDP discovery socket binding (port `24024`) and TCP transport socket binding (port `24025`).
+- **LAN:** Local socket bindability probe for runtime UDP port `41234` and TCP port `41235` plus calculated directed broadcast targets (local socket check only — does not prove cross-device UDP discovery).
 - **Transport Viability:** Evaluates and configures active transports according to detected hardware capabilities.
 
 ```bash
@@ -99,10 +101,10 @@ bitchat --configure
 - **Target:** Debian 12+, Ubuntu 22.04+, Ubuntu 24.04+, Ubuntu 26.04+, Linux Mint, Pop!_OS.
 - **Architecture:** `amd64`.
 - **Install Path:** `/usr/lib/bitchat/` with `/usr/bin/bitchat` launcher, `/usr/share/applications/bitchat.desktop`, `/usr/share/metainfo/io.github.java_mx.bitchat.metainfo.xml`, and full hicolor desktop icons (`16x16`–`512x512` PNG + scalable SVG under `/usr/share/icons/hicolor/`).
-- **Installation & Upgrade (`v0.4.0`):**
+- **Installation & Upgrade (`v0.4.1`):**
   ```bash
-  sha256sum -c bitchat_0.4.0_amd64.deb.sha256
-  sudo apt install ./bitchat_0.4.0_amd64.deb
+  sha256sum -c bitchat_0.4.1_amd64.deb.sha256
+  sudo apt install ./bitchat_0.4.1_amd64.deb
   ```
 - **Removal:**
   ```bash
@@ -117,14 +119,14 @@ bitchat --configure
 - **Manifest:** [`packaging/linux/flatpak/io.github.java_mx.bitchat.yaml`](../../packaging/linux/flatpak/io.github.java_mx.bitchat.yaml).
 - **AppStream Metainfo:** [`packaging/linux/flatpak/io.github.java_mx.bitchat.metainfo.xml`](../../packaging/linux/flatpak/io.github.java_mx.bitchat.metainfo.xml).
 
-### 3. Portable AppImage (`BitChat-0.4.0-x86_64.AppImage`)
+### 3. Portable AppImage (`BitChat-0.4.1-x86_64.AppImage`)
 - **Target:** Universal portable single-file binary.
 - **Features:** Self-contained runtime (no runtime Python `cryptography` dependency), embedded `bitchat.desktop` and `bitchat.png` icon, universal POSIX runner.
 - **Execution:**
   ```bash
-  sha256sum -c BitChat-0.4.0-x86_64.AppImage.sha256
-  chmod +x BitChat-0.4.0-x86_64.AppImage
-  ./BitChat-0.4.0-x86_64.AppImage
+  sha256sum -c BitChat-0.4.1-x86_64.AppImage.sha256
+  chmod +x BitChat-0.4.1-x86_64.AppImage
+  ./BitChat-0.4.1-x86_64.AppImage
   ```
 - **Builder:** [`packaging/linux/appimage/build_appimage.py`](../../packaging/linux/appimage/build_appimage.py).
 
@@ -144,7 +146,7 @@ bitchat --configure
   sudo systemctl enable --now bluetooth
   sudo usermod -aG bluetooth $USER
   # If installing a built RPM package:
-  sudo dnf install ./bitchat-0.4.0-1.*.x86_64.rpm
+  sudo dnf install ./bitchat-0.4.1-1.*.x86_64.rpm
   ```
 - **Firewalld Configuration:**
   ```bash

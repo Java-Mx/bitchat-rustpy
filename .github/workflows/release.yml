@@ -52,13 +52,7 @@ jobs:
 
       - name: Validate Version Consistency & Desktop Entries
         run: |
-          uv run --no-project python -c "
-          import re, tomllib
-          py_v = tomllib.load(open('pyproject.toml', 'rb'))['project']['version']
-          rs_v = tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version']
-          init_v = re.search(r'^__version__\s*=\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]', open('src/bitchat/__init__.py', encoding='utf-8').read(), re.M).group(1)
-          assert py_v == rs_v == init_v, f'Version mismatch: {py_v} vs {rs_v} vs {init_v}'
-          "
+          uv run --no-project python scripts/check_versions.py
           for f in packaging/linux/deb/bitchat.desktop packaging/linux/appimage/bitchat.desktop packaging/linux/flatpak/io.github.java_mx.bitchat.desktop packaging/linux/snap/bitchat.desktop; do
             desktop-file-validate "$f"
           done

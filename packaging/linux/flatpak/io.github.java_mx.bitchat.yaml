@@ -5,7 +5,7 @@ sdk: org.freedesktop.Sdk
 command: bitchat
 
 finish-args:
-  # Network access: required for LAN UDP discovery (port 24024) and TCP direct messaging (port 24025)
+  # Network access: required for LAN UDP discovery (port 41234) and TCP direct messaging (port 41235)
   - --share=network
   # System D-Bus access: required for BlueZ daemon communication (BLE scanning, advertising, GATT)
   - --system-talk-name=org.bluez

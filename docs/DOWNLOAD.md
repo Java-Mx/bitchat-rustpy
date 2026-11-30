@@ -1,24 +1,23 @@
-# Download BitChat (`v0.4.0`)
+# Download BitChat for Windows (x64)
 
 <p align="center">
   <img src="download/assets/bitchat-wordmark-dark.png" alt="BitChat" width="280" />
 </p>
 
-## Official Release Summary (`v0.4.0`)
+## Official Windows Release Package
 
 | Field | Value |
 |---|---|
-| **Application** | BitChat RustPy (`Java-Mx.BitChat`) |
-| **Version** | `0.4.0` |
+| **Application** | BitChat (`Java-Mx.BitChat`) |
+| **Version** | `0.4.1` |
 | **Publisher** | `Java-Mx` |
-| **WinGet Identifier / Moniker** | `Java-Mx.BitChat` / `bitchat-rustpy` (`v0.3.5` live in [microsoft/winget-pkgs#492183](https://github.com/microsoft/winget-pkgs/pull/492183); `v0.4.0` submitted in [microsoft/winget-pkgs#492464](https://github.com/microsoft/winget-pkgs/pull/492464)) |
-| **Windows Installer Filename** | `BitChat-0.4.0-windows-x64.exe` (`15.27 MB`, SHA-256 `EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541`) |
-| **Linux Debian/Ubuntu Package** | `bitchat_0.4.0_amd64.deb` (`15.64 MB`, SHA-256 `F597056B15FDDBDFA53280BEE9F970D1854F403F016A68284FECC52FB22E4A7C`) |
-| **Linux AppImage** | `BitChat-0.4.0-x86_64.AppImage` (`17.55 MB`, SHA-256 `94047E116F3353A30A33CB878A8000BAB42CA9C9C9256AA88077BFBF530ECAC4`) |
-| **Linux Flatpak Bundle** | `io.github.java_mx.bitchat.flatpak` (`14.97 MB`, SHA-256 `5F307D984C0F4BDFBE264AD5C522B642BCEC89F1C7BFE11F90128BBBC32C8734`) |
-| **Release Date** | `2026-11-29` |
-| **Digital Signature Status (Windows)** | NotSigned — No commercial code-signing certificate configured yet. Always verify the official SHA-256 checksum from GitHub Releases. |
-| **Official Release Page** | [https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.0](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.0) |
+| **Platform / Architecture** | Windows 10 (1809+) & Windows 11 (`x64`) |
+| **Installer Filename** | `BitChat-0.4.1-windows-x64.exe` |
+| **Installer File Size** | 16.46 MB (17,255,771 bytes) |
+| **Release Date** | `2026-11-30` |
+| **SHA-256 Checksum** | `D4CA7E27E01F19D67076B13766804E65634C91264E211C429024AB238B70FFC2` |
+| **Digital Signature Status** | NotSigned — No commercial code-signing certificate configured yet. Do not treat as a Microsoft-verified publisher until a real certificate signature is verified. Always verify the SHA-256 checksum below. |
+| **Official Download URL** | [https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.4.1/BitChat-0.4.1-windows-x64.exe](https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.4.1/BitChat-0.4.1-windows-x64.exe) |
 | **All Releases** | [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) |
 
 ---
@@ -28,75 +27,90 @@
 Before downloading or installing BitChat, please review:
 
 1. **[BitChat Terms of Use](../TERMS_OF_USE.md)** *(Draft — pending publisher/legal review)*
-2. **[BitChat Privacy Policy](../PRIVACY_POLICY.md)** *(Draft — audited zero-telemetry, no accounts, local-only identity keys, no SQLite database)*
+2. **[BitChat Privacy Policy](../PRIVACY_POLICY.md)** *(Draft — audited zero-telemetry, no accounts, local-only identity keys)*
 3. **[MIT License](../LICENSE)** and **[Security Policy](../SECURITY.md)**
 
-> **Privacy Commitment:** No personal information, email address, account creation, tracking, or marketing consent is required to download or use BitChat. Chat messages are held in memory only (no SQLite database in any version nor future).
+> **Privacy Commitment:** No personal information, email address, account creation, tracking, or marketing consent is required to download or use BitChat. Acknowledging the Privacy Policy during download or installation is informational only and never authorizes optional data collection.
 
 ---
 
-## All Official `v0.4.0` Release Assets & SHA-256 Checksums
+## System Requirements
+
+- **Operating System:** Windows 10 version 1809 (build 17763) or later, or Windows 11 (x64).
+- **Hardware / Network:** Bluetooth 4.0+ Low Energy (BLE) adapter with Windows WinRT support, and/or Wi-Fi or Ethernet Local Area Network (LAN).
+- **Disk Space:** At least 80 MB of free disk space.
+- **Permissions:** Standard user account (installs to `%LOCALAPPDATA%\Programs\BitChat` by default; no Administrator privileges required).
+- **Dependencies:** None (Python 3 runtime, Rust `bitchat._bitchat_core` native extension, Textual TUI, Bleak WinRT stack, and Cryptography are fully bundled).
+
+---
+
+## All Official `v0.4.1` Release Assets & SHA-256 Checksums
+
+All official release artifacts are available on the [Official GitHub Release (`v0.4.1`)](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.1):
 
 | Platform / Format | Asset Filename | SHA-256 Checksum |
 |---|---|---|
-| **Windows x64 Installer** | `BitChat-0.4.0-windows-x64.exe` | `EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541` |
-| **Windows Wheel (`cp312-abi3`)** | `bitchat-0.4.0-cp312-abi3-win_amd64.whl` | `18CB96B803AA0883A02CF304AE98500671D4EC83A1F8D52395D8C16588A21859` |
-| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.4.0_amd64.deb` | `F597056B15FDDBDFA53280BEE9F970D1854F403F016A68284FECC52FB22E4A7C` |
-| **Linux AppImage (`x86_64`)** | `BitChat-0.4.0-x86_64.AppImage` | `94047E116F3353A30A33CB878A8000BAB42CA9C9C9256AA88077BFBF530ECAC4` |
-| **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `5F307D984C0F4BDFBE264AD5C522B642BCEC89F1C7BFE11F90128BBBC32C8734` |
-| **Linux Wheel (`cp312-abi3`)** | `bitchat-0.4.0-cp312-abi3-linux_x86_64.whl` | `6ECBBDE57AD997661F2D4FB9058D5065C74B9CD03EE858A75C10EBD26EA7DF31` |
-| **macOS Apple Silicon Wheel (`cp312-abi3`)** | `bitchat-0.4.0-cp312-abi3-macosx_11_0_arm64.whl` | `82C8CE29E3A9E7210F83BEA1752F15750C6E7FBAB43043347722ED46C3313741` |
-| **Source Archive (`sdist`)** | `bitchat-0.4.0.tar.gz` | `ED8189C5B1884580474C86CE98C9DA25F835652D732BC6A705AA28C0CD9514F7` |
+| **Windows x64 Installer** | `BitChat-0.4.1-windows-x64.exe` | `D4CA7E27E01F19D67076B13766804E65634C91264E211C429024AB238B70FFC2` |
+| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.4.1_amd64.deb` | `42D60D72F6DD7FA78D2A2056388A716054B00A25EDDE451E9A848F5E6E0358F8` |
+| **Linux AppImage (`x86_64`)** | `BitChat-0.4.1-x86_64.AppImage` | `04F0D73BAA3D9063BD72C4C510CBDFD2B041E16B3EA5174411346920B35457E8` |
+| **Windows Wheel (`cp312-abi3`)** | `bitchat-0.4.1-cp312-abi3-win_amd64.whl` | `B5F7DB74CF31F39260106C3FB6FC66F5E090AC9BACB1349B8E1D2849ACF7C5D0` |
+| **Linux Wheel (`cp312-abi3`)** | `bitchat-0.4.1-cp312-abi3-linux_x86_64.whl` | `82E238D949B6103FA36D29B07FAB4FE748014954D9A56DAB284E202672265A2B` |
+| **Source Archive (`sdist`)** | `bitchat-0.4.1.tar.gz` | `3743DD4F3EF00543C2D759B8B33BDE8010A2DA6B513B2B59ACFB50D8B6969067` |
 
 ---
 
-## Standardized Installation & Upgrade Commands (`v0.4.0`)
+## Checksum & Signature Verification
 
-### Linux (Debian / Ubuntu, AppImage, Fedora RPM, Arch, Flatpak, Snap)
-
-```bash
-# Debian / Ubuntu (.deb) — recommended (handles desktop icons & dependencies)
-sha256sum -c bitchat_0.4.0_amd64.deb.sha256
-sudo apt install ./bitchat_0.4.0_amd64.deb
-
-# Universal Linux AppImage
-sha256sum -c BitChat-0.4.0-x86_64.AppImage.sha256
-chmod +x BitChat-0.4.0-x86_64.AppImage
-./BitChat-0.4.0-x86_64.AppImage
-
-# Python ABI3 Wheel (Linux x86_64, Python 3.12+ — no runtime cryptography dependency)
-pip install --upgrade bitchat-0.4.0-cp312-abi3-linux_x86_64.whl
-
-# Fedora / RHEL (build from packaging/linux/rpm/bitchat.spec)
-sudo dnf install ./bitchat-0.4.0-1.*.x86_64.rpm
-
-# Arch Linux (from packaging/linux/arch/PKGBUILD)
-cd packaging/linux/arch && makepkg -si
-```
-
-### Windows (WinGet & Inno Setup Installer)
+After downloading `BitChat-0.4.1-windows-x64.exe`, verify its integrity in PowerShell before running Setup:
 
 ```powershell
-# Install or upgrade via Microsoft WinGet
-winget install bitchat-rustpy
-winget upgrade --id Java-Mx.BitChat --exact
+# 1. Verify SHA-256 Checksum
+Get-FileHash .\BitChat-0.4.1-windows-x64.exe -Algorithm SHA256
+# Expected: D4CA7E27E01F19D67076B13766804E65634C91264E211C429024AB238B70FFC2
 
-# Verify downloaded Inno Setup installer checksum
-Get-FileHash .\BitChat-0.4.0-windows-x64.exe -Algorithm SHA256
-Get-AuthenticodeSignature .\BitChat-0.4.0-windows-x64.exe | Format-List *
-
-# Silent user-scope installation / in-place upgrade (preserves ~/.bitchat/identity.json & config.json)
-.\BitChat-0.4.0-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES
+# 2. Inspect Authenticode Signature
+Get-AuthenticodeSignature .\BitChat-0.4.1-windows-x64.exe | Format-List *
 ```
 
-### Command-Line Verification & Uninstallation
+---
 
-```bash
+## Installation, Startup, Upgrade & Uninstallation
+
+### Interactive Setup Wizard
+Run `BitChat-0.4.1-windows-x64.exe` to step through the 7-screen setup wizard:
+1. **Welcome** — BitChat branding, version `0.4.1`, and publisher (`Java-Mx`).
+2. **Terms of Use** — Scrollable Terms of Use with required acceptance checkbox.
+3. **Privacy Policy** — Scrollable Privacy Policy with required acknowledgment checkbox.
+4. **Installation Location** — Defaults to `%LOCALAPPDATA%\Programs\BitChat` with permission, disk-space, and conflict validation.
+5. **Installation Options** — Configure Desktop shortcut (enabled), Start Menu shortcut (enabled), user `PATH` integration (enabled), Launch after installation (enabled), Start with Windows after sign-in (disabled by default), and Windows Installed Apps uninstaller entry (enabled).
+6. **Installation Progress** — Real-time extraction progress and automatic rollback on interruption.
+7. **Completion** — Summary of installed version, path, `PATH` status, startup configuration, and immediate launch option.
+
+### Command-Line & WinGet Usage
+```powershell
+# Launch interactive TUI
+bitchat --tui
+
+# Launch headless CLI mode
+bitchat --cli
+
+# Inspect version, help, and hardware diagnostics
 bitchat --version
 bitchat --help
 bitchat --configure
+
+# Check or toggle per-user Windows sign-in startup
+bitchat --startup status
+bitchat --startup enable
+bitchat --startup disable
+
+# Preview or run uninstallation (see docs/UNINSTALLATION.md)
 bitchat --uninstall --dry-run
 bitchat --uninstall
+bitchat --uninstall --remove-user-data --yes
 ```
 
-See [`docs/platform/LINUX.md`](platform/LINUX.md), [`docs/platform/WINDOWS.md`](platform/WINDOWS.md), [`docs/platform/MACOS.md`](platform/MACOS.md), and [`docs/UNINSTALLATION.md`](UNINSTALLATION.md) for platform details.
+### Troubleshooting
+- **`bitchat` command not recognized:** Reopen your PowerShell or Command Prompt window after installation so the updated user `PATH` environment variable is loaded.
+- **Uninstalling completely:** See [`docs/UNINSTALLATION.md`](UNINSTALLATION.md) for normal vs. complete removal (`--remove-user-data`).
+- **Windows Defender SmartScreen:** See [`docs/platform/WINDOWS.md`](platform/WINDOWS.md) for the distinction between Authenticode signature validity, publisher identity, and SmartScreen download reputation. Never disable Windows Defender or SmartScreen; always verify the SHA-256 checksum above.

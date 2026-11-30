@@ -5,6 +5,21 @@ All notable changes to this project will be documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-11-30
+
+### Fixed — Universal LAN Reliability, Windows Diagnostics & Least-Privilege Installer (Phase 4.1)
+- **Authoritative Native Rust/Tokio LAN Runtime (`rust/bitchat-core/src/lan/`, `src/bitchat/network/transport.py`):** Completed the Phase 4 migration of active UDP peer discovery, per-interface broadcast transmission, framed TCP peer transport, connection arbitration, and bounded event delivery into a single shared-runtime `NativeLanTransportManager` in Rust/Tokio. Removed the competing active Python socket engine from `LANTransport`.
+- **Root-Cause Fixes for Windows-to-Windows LAN Discovery Failure:**
+  - Replaced name-only adapter scoring (which previously selected `Ethernet 2` / `VirtualBox Host-Only Ethernet Adapter` `192.168.56.1` over physical `Wi-Fi` `192.168.1.x`) with native OS interface enumeration (`GetAdaptersAddresses` on Windows, `libc::getifaddrs` on Linux/macOS) scoring adapter name, description, operational state, gateway presence, and default route.
+  - Replaced unbound `0.0.0.0:0` UDP broadcasting (which Windows routed onto the lowest-metric virtual NIC) with per-interface bound UDP sender sockets (`(iface_ip, 0)` + `SO_BROADCAST`) emitting both exact directed subnet broadcasts and global `255.255.255.255` out physical LAN adapters.
+  - Eliminated guessed `/24` subnet broadcast fabrication across Rust and Python (`compute_broadcast_targets`, `get_broadcast_targets`, `provider.py`); separated IPv4/IPv6 prefix alignment on Windows/Linux and added native macOS `ifconfig`/`route`/`scutil` provider support.
+  - Corrected Windows UDP listener socket semantics (`SO_EXCLUSIVEADDRUSE` / no `SO_REUSEADDR`) to detect port conflicts truthfully and prevent silent port hijacking.
+  - Migrated discovery beacon serialization/parsing in Rust from manual string interpolation to structured `serde`/`serde_json` with explicit rejection categorization.
+- **Read-Only Windows LAN Diagnostics & Real-Time Telemetry (`scripts/diagnostics/windows-lan.ps1`, `src/bitchat/platform/capabilities.py`, Settings & Telemetry screens):** Added an unelevated, strictly read-only PowerShell 5.1/7 diagnostic script outputting readable terminal and machine-readable JSON reports (interfaces, routes, bound sockets, COM `HNetCfg.FwPolicy2` rules & explicit Block conflict detection, GPO/MDM checks, optional `-PeerIPv4` check with honest TCP vs. UDP disclaimer). Exposed real-time outbound/inbound/valid/rejected/rate-limited LAN telemetry in Settings, Telemetry, and `bitchat --configure` (probing actual runtime ports `41234`/`41235` with explicit local-probe disclaimer).
+- **Windows Installer Least-Privilege Fix (`packaging/windows/bitchat.iss`):** Marked the optional LAN firewall task (`Name: "firewall"`) with `Flags: unchecked` and prevented unexpected UAC prompts during normal interactive installation, silent/WinGet installation, and standard user-scope uninstallation.
+- **Linux Firewall & Cross-Platform Alignment:** Removed unnecessary diagnostic probe ports (`24024`/`24025`) from Linux firewall documentation and Flatpak metadata, scoping UFW/firewalld examples to runtime LAN ports `41234/UDP` and `41235/TCP`.
+- **Automated Version Consistency Gate (`scripts/check_versions.py`):** Enforced synchronized `0.4.1` metadata across Python, Rust, CLI, Windows installer, WinGet manifests, Linux RPM/Arch/Snap/Flatpak metadata, `CHANGELOG.md`, and website assets while preserving historical `v0.4.0` records.
+
 ## [0.4.0] - 2026-11-29
 
 ### Changed (Phase 3.1 — Post-Phase-3 Cleanup, Rust Migration Parity & Regression Hardening)

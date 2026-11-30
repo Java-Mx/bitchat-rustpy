@@ -94,7 +94,7 @@ checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
 
 [[package]]
 name = "bitchat-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aes-gcm",
  "chacha20poly1305",
@@ -102,14 +102,17 @@ dependencies = [
  "futures-util",
  "hkdf",
  "hmac",
+ "libc",
  "pbkdf2",
  "proptest",
  "pyo3",
  "rand",
  "rand_core 0.6.4",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "snow",
+ "socket2",
  "tokio",
  "windows",
  "x25519-dalek",
@@ -119,7 +122,7 @@ dependencies = [
 
 [[package]]
 name = "bitchat-fw-helper"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "windows",
 ]

@@ -5,7 +5,7 @@
 </p>
 
 > **BLE LOGIC VERIFIED VIA MOCKS — PHYSICAL TWO-MACHINE HARDWARE TESTING PENDING**
-> **WINDOWS INSTALLER 2.0 (`BitChat-0.4.0-windows-x64.exe`) — PUBLISHED & VERIFIED FOR WINDOWS 10/11 x64 (SHA-256 `EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541`)**
+> **WINDOWS INSTALLER 2.0 (`BitChat-0.4.1-windows-x64.exe`) — LEAST-PRIVILEGE USER-SCOPE INSTALLER FOR WINDOWS 10/11 x64 (RELEASE CANDIDATE; CI CHECKSUM GENERATED ON TAG `v0.4.1`)**
 
 ---
 
@@ -31,7 +31,7 @@
 - **Operating System:** Windows 10 (version 1809 / build 17763+) or Windows 11 (`x64`).
 - **Bluetooth / Network:**
   - Bluetooth 4.0+ BLE-capable adapter with Windows WinRT support, **and/or**
-  - Wi-Fi or Ethernet Local Area Network (LAN) for runtime UDP discovery (default port `41234`) and framed TCP transport (default port `41235`), plus diagnostic probe ports (`24024`/`24025`).
+  - Wi-Fi or Ethernet Local Area Network (LAN) for runtime UDP discovery (default port `41234`) and framed TCP transport (default port `41235`), powered by BitChat's native Rust/Tokio `NativeLanTransportManager`.
 - **Disk Space:** Minimum 80 MB free disk space.
 - **Privileges:** Standard user account (default user-scope installation into `%LOCALAPPDATA%\Programs\BitChat` requires no Administrator privileges).
 - **Bundled Runtime:** Self-contained executable bundle (Python 3 runtime, authoritative Rust `bitchat._bitchat_core` native crypto/protocol/WinRT BLE extension, Textual TUI, and Bleak are bundled; no manual Python, Rust, Git, pip, or Python `cryptography` installation is required).
@@ -44,13 +44,13 @@ Official Windows installers are distributed through [GitHub Releases](https://gi
 
 - **Package Identifier:** `Java-Mx.BitChat`
 - **Publisher:** `Java-Mx`
-- **Current Installer:** `BitChat-0.4.0-windows-x64.exe`
+- **Current Installer:** `BitChat-0.4.1-windows-x64.exe`
 
-Before running the installer, verify its cryptographic SHA-256 checksum in PowerShell against the published `BitChat-0.4.0-windows-x64.exe.sha256` release asset:
+Before running the installer, verify its cryptographic SHA-256 checksum in PowerShell against the published `BitChat-0.4.1-windows-x64.exe.sha256` release asset:
 
 ```powershell
-Get-FileHash .\BitChat-0.4.0-windows-x64.exe -Algorithm SHA256
-Get-Content .\BitChat-0.4.0-windows-x64.exe.sha256
+Get-FileHash .\BitChat-0.4.1-windows-x64.exe -Algorithm SHA256
+Get-Content .\BitChat-0.4.1-windows-x64.exe.sha256
 ```
 
 ---
@@ -93,9 +93,9 @@ $sig | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertific
 
 ### Interactive Setup Wizard (7 Screens)
 
-Running `BitChat-0.4.0-windows-x64.exe` launches the BitChat Setup Wizard:
+Running `BitChat-0.4.1-windows-x64.exe` launches the BitChat Setup Wizard:
 
-1. **Screen 1 — Welcome:** Displays official BitChat branding, version (`0.4.0`), publisher (`Java-Mx`), application summary, and official repository links.
+1. **Screen 1 — Welcome:** Displays official BitChat branding, version (`0.4.1`), publisher (`Java-Mx`), application summary, and official repository links.
 2. **Screen 2 — Terms of Use:** Displays the [`TERMS_OF_USE.md`](../../TERMS_OF_USE.md) draft with a clickable link to the online document and a required, initially unchecked checkbox (`I have read and agree to the BitChat Terms of Use.`). The **Next** button stays disabled until checked.
 3. **Screen 3 — Privacy Policy:** Displays the [`PRIVACY_POLICY.md`](../../PRIVACY_POLICY.md) draft with a clickable link and required acknowledgment checkbox (`I have read the BitChat Privacy Policy.`). Clarifies that BitChat collects zero telemetry or account data and that acknowledgment is never consent to tracking or marketing.
 4. **Screen 4 — Installation Location:** Defaults to `%LOCALAPPDATA%\Programs\BitChat` (user scope, no admin elevation required). Validates write permissions, free disk space (≥ 80 MB), existing installations, and blocks conflicting paths (drive roots, Windows system folders, or `~/.bitchat` user data directory).
@@ -109,6 +109,8 @@ Running `BitChat-0.4.0-windows-x64.exe` launches the BitChat Setup Wizard:
    | Launch BitChat after installation | `launchapp` | **Enabled** | Pre-selects immediate launch on the Completion screen |
    | Start BitChat when Windows starts | `startupicon` | **Disabled** | Creates per-user sign-in shortcut in `%APPDATA%\...\Startup\BitChat.lnk` |
    | Create uninstaller entry in Installed Apps | `uninstallentry` | **Enabled** | Registers BitChat in Windows Settings → Apps → Installed apps |
+   | Configure BitChat LAN Firewall | `firewall` | **Disabled (Opt-in)** | Optional; never triggers UAC by default. Configures narrow LocalSubnet rules (UDP `41234`, TCP `41235`) via elevated `bitchat-fw-helper.exe` only when checked or later via Settings / `bitchat --repair-firewall` |
+   | Also allow BitChat LAN on Public networks | `firewallpublic` | **Disabled (Opt-in)** | Optional; extends LocalSubnet LAN rules to Public profile |
 
 6. **Screen 6 — Installation Progress:** Extracts runtime files, updates shortcuts/environment, and safely rolls back incomplete installations if cancelled or interrupted.
 7. **Screen 7 — Completion:** Summarizes the installed version, installation location, `PATH` status, Windows startup state, user data preservation status, and provides the **Launch BitChat** checkbox and **Finish** button.
@@ -116,25 +118,35 @@ Running `BitChat-0.4.0-windows-x64.exe` launches the BitChat Setup Wizard:
 ### WinGet Installation & Upgrade
 
 ```powershell
-# Install via WinGet (v0.3.5 is live in microsoft/winget-pkgs#492183; v0.4.0 PR follows Windows CI build):
+# Install via WinGet:
 winget install bitchat-rustpy
 winget install --id Java-Mx.BitChat --exact
 
 # Upgrade an existing WinGet installation:
 winget upgrade --id Java-Mx.BitChat --exact
 
-# Or install directly using the local manifest in this repository (once SHA-256 is populated):
-winget install --manifest manifests/j/Java-Mx/BitChat/0.4.0/
+# Or install directly using the local manifest in this repository (once v0.4.1 CI SHA-256 is populated):
+winget install --manifest manifests/j/Java-Mx/BitChat/0.4.1/
+```
+
+### Read-Only Windows LAN Diagnostics (No Admin Required)
+
+```powershell
+# Collect interfaces, routes, bound sockets, effective Windows Firewall rules & findings:
+.\scripts\diagnostics\windows-lan.ps1
+
+# Include optional peer subnet + TCP reachability check and JSON export:
+.\scripts\diagnostics\windows-lan.ps1 -PeerIPv4 192.168.1.25 -JsonOut .\windows-lan-report.json
 ```
 
 ### Unattended / Silent CLI Installation
 
 ```powershell
-# Silent install to default user directory (%LOCALAPPDATA%\Programs\BitChat):
-.\BitChat-0.4.0-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+# Silent install to default user directory (%LOCALAPPDATA%\Programs\BitChat) — zero UAC prompts:
+.\BitChat-0.4.1-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 
 # Silent install to a custom directory with Windows sign-in startup enabled:
-.\BitChat-0.4.0-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Apps\BitChat" /TASKS="desktopicon,startmenuicon,envPath,startupicon,uninstallentry,!launchapp"
+.\BitChat-0.4.1-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Apps\BitChat" /TASKS="desktopicon,startmenuicon,envPath,startupicon,uninstallentry,!launchapp"
 ```
 
 ---
