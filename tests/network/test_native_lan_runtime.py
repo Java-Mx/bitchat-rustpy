@@ -6,6 +6,7 @@ selection, subnet broadcast computation, and Windows installer least-privilege.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import socket
 import struct
@@ -468,13 +469,21 @@ def test_native_discovery_security_malformed_flooding_and_event_queue_bounds() -
     assert telem3["discovered_peers_count"] <= 256
 
 
-async def _assert_stream_closed(reader: asyncio.StreamReader) -> None:
-    """Assert the server closed the TCP stream (clean EOF or RST on macOS/BSD)."""
+async def _assert_stream_closed(
+    reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+) -> None:
+    """Assert the server closed the TCP stream (clean EOF or RST on macOS/BSD)
+    and close the client writer cleanly without propagating peer RST on wait_closed().
+    """
     try:
         data = await asyncio.wait_for(reader.read(16), timeout=2.0)
+        assert data == b""
     except (ConnectionResetError, BrokenPipeError):
-        return
-    assert data == b""
+        pass
+    finally:
+        writer.close()
+        with contextlib.suppress(ConnectionResetError, BrokenPipeError, OSError):
+            await writer.wait_closed()
 
 
 @pytest.mark.asyncio
@@ -499,17 +508,13 @@ async def test_native_tcp_oversized_frame_and_connection_cap_and_udp_bind_confli
         r_bad, w_bad = await asyncio.open_connection("127.0.0.1", bound_tcp)
         w_bad.write(b"BAD!\x00\x00\x00\x04abcd")
         await w_bad.drain()
-        await _assert_stream_closed(r_bad)
-        w_bad.close()
-        await w_bad.wait_closed()
+        await _assert_stream_closed(r_bad, w_bad)
 
         # Send oversized frame header (70,000 > 65,536) -> server rejects before allocating
         r_big, w_big = await asyncio.open_connection("127.0.0.1", bound_tcp)
         w_big.write(b"BC\x01\x00" + struct.pack(">I", 70_000))
         await w_big.drain()
-        await _assert_stream_closed(r_big)
-        w_big.close()
-        await w_big.wait_closed()
+        await _assert_stream_closed(r_big, w_big)
 
         await _wait_until(lambda: mgr.get_telemetry()["tcp_framing_errors"] >= 2)
 
@@ -521,9 +526,7 @@ async def test_native_tcp_oversized_frame_and_connection_cap_and_udp_bind_confli
 
         # 3rd inbound connection must be rejected (EOF or RST)
         r3, w3 = await asyncio.open_connection("127.0.0.1", bound_tcp)
-        await _assert_stream_closed(r3)
-        w3.close()
-        await w3.wait_closed()
+        await _assert_stream_closed(r3, w3)
         for _, w in conns:
             w.close()
             await w.wait_closed()
