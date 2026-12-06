@@ -10,11 +10,11 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BitChat RustPy" />
   <meta property="og:title" content="Development Roadmap — BitChat RustPy" />
-  <meta property="og:description" content="BitChat RustPy 7-stage Rust migration roadmap: Phases 1–3.1 completed through v0.4.0, Phases 4–6 deferred, and Stage 7 reserved for future discussion." />
+  <meta property="og:description" content="BitChat RustPy 7-stage Rust migration roadmap: Phases 1–4.1 completed through v0.4.1 (native Rust/Tokio LAN), Phases 5–6 planned, and Stage 7 reserved for future discussion." />
   <meta property="og:url" content="https://java-mx.github.io/bitchat-rustpy/roadmap.html" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Development Roadmap — BitChat RustPy" />
-  <meta name="twitter:description" content="BitChat RustPy 7-stage Rust migration roadmap: Phases 1–3.1 completed through v0.4.0, Phases 4–6 deferred, and Stage 7 reserved for future discussion." />
+  <meta name="twitter:description" content="BitChat RustPy 7-stage Rust migration roadmap: Phases 1–4.1 completed through v0.4.1 (native Rust/Tokio LAN), Phases 5–6 planned, and Stage 7 reserved for future discussion." />
 
   <link rel="icon" type="image/svg+xml" href="assets/img/brand/Bitchat-Icon-Framed.svg" />
   <link rel="alternate icon" type="image/x-icon" href="assets/img/brand/bitchat.ico" />
@@ -232,13 +232,13 @@
       </div>
 
       <!-- Phase 3.1: Completed (v0.4.0) -->
-      <div class="roadmap-phase-card active-phase">
+      <div class="roadmap-phase-card">
         <div class="phase-header">
           <div>
             <span class="phase-badge phase-completed">PHASE 3.1: COMPLETED (v0.4.0)</span>
             <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Post-Phase-3 Cleanup, Rust Migration Parity &amp; Independent Regression Hardening</h2>
           </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Current Release</span>
+          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Shipped</span>
         </div>
         <p style="font-size: 0.925rem; color: var(--text-secondary);">
           Dedicated consolidation milestone eliminating duplicate Python production engines across protocol, cryptography, Noise XX, and mesh routing, removing Python <code>cryptography</code> from runtime dependencies, adding independent regression oracles, and standardizing Linux desktop icons &amp; cross-platform Bluetooth diagnostics.
@@ -252,7 +252,7 @@
           </div>
           <div class="phase-item">
             <div class="phase-item-title">&check; Independent <code>snow</code> Noise XX Oracle &amp; Golden Vectors</div>
-            <div class="phase-item-desc">Cross-verified M1/M2/M3 byte-for-byte against dev-only Rust <code>snow 0.9.6</code> and immutable wire/crypto golden vectors under <code>tests/vectors/</code>.</div>
+            <div class="phase-item-desc">Cross-verified M1/M2/M3 byte-for-byte against dev-only Rust <code>snow</code> and immutable wire/crypto golden vectors under <code>tests/vectors/</code>.</div>
           </div>
           <div class="phase-item">
             <div class="phase-item-title">&check; Property-Based Tests &amp; 8 Fuzz Targets</div>
@@ -265,31 +265,61 @@
         </div>
       </div>
 
-      <!-- Phases 4-6: Deferred -->
+      <!-- Phase 4.1: Completed (v0.4.1) -->
+      <div class="roadmap-phase-card active-phase">
+        <div class="phase-header">
+          <div>
+            <span class="phase-badge phase-completed">PHASE 4.1: COMPLETED (v0.4.1)</span>
+            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Authoritative Native Rust/Tokio LAN Runtime, Universal Cross-Platform LAN Reliability &amp; Least-Privilege Windows Installer</h2>
+          </div>
+          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Current Release</span>
+        </div>
+        <p style="font-size: 0.925rem; color: var(--text-secondary);">
+          Migrated all active UDP peer discovery (<code>41234</code>), per-interface subnet broadcast transmission, and framed TCP peer messaging (<code>41235</code>) into an authoritative Rust/Tokio runtime with zero Python production sockets, native OS interface enumeration, read-only Windows diagnostics, and a zero-unexpected-UAC Windows installer.
+          <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.4.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer">Read the v0.4.1 Verification Report &rarr;</a>
+        </p>
+
+        <div class="phase-items-grid">
+          <div class="phase-item">
+            <div class="phase-item-title">&check; Native Rust/Tokio LAN Runtime</div>
+            <div class="phase-item-desc"><code>NativeLanTransportManager</code> owns UDP discovery (<code>SO_EXCLUSIVEADDRUSE</code> on Windows), per-NIC subnet broadcasts, and framed TCP messaging (<code>&le; 64 KiB</code>, <code>max_connections=32</code>).</div>
+          </div>
+          <div class="phase-item">
+            <div class="phase-item-title">&check; Native Cross-Platform NIC Scoring</div>
+            <div class="phase-item-desc"><code>GetAdaptersAddresses</code> (Windows) and <code>getifaddrs</code> (Linux/macOS) filter VirtualBox/VPN/WSL adapters and compute exact CIDR broadcasts with zero <code>/24</code> guessing.</div>
+          </div>
+          <div class="phase-item">
+            <div class="phase-item-title">&check; Read-Only Windows Diagnostics &amp; Capture Guide</div>
+            <div class="phase-item-desc">Shipped unelevated <code>scripts/diagnostics/windows-lan.ps1</code> COM firewall inspector and Wireshark packet-capture troubleshooting guide.</div>
+          </div>
+          <div class="phase-item">
+            <div class="phase-item-title">&check; Least-Privilege Installer &amp; CI Version Gate</div>
+            <div class="phase-item-desc">Opt-in Windows firewall task with zero automatic UAC on install/upgrade/WinGet/uninstall, plus automated cross-OS CI verification across Windows, Linux, and macOS.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phases 5-6: Planned -->
       <div class="roadmap-phase-card">
         <div class="phase-header">
           <div>
-            <span class="phase-badge phase-planned">PHASES 4–6: DEFERRED (NOT STARTED)</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Native Rust LAN I/O (Tokio), macOS CoreBluetooth &amp; Session Coordinator</h2>
+            <span class="phase-badge phase-planned">PHASES 5–6: PLANNED</span>
+            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">macOS CoreBluetooth Native Runtime &amp; Native Session Coordinator</h2>
           </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">Deferred Until After v0.4.0</span>
+          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">Scheduled After v0.4.1</span>
         </div>
         <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Explicitly deferred until Phase 3.1 (<code>v0.4.0</code>) is reviewed and accepted. BitChat intentionally uses no SQLite database in any version nor future.
+          Next Rust consolidation milestones following Phase 4.1 (<code>v0.4.1</code>). BitChat intentionally uses no SQLite database in any version nor future.
           <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/ROADMAP.md" target="_blank" rel="noopener noreferrer">View full acceptance criteria in ROADMAP.md &rarr;</a>
         </p>
 
         <div class="phase-items-grid">
           <div class="phase-item">
-            <div class="phase-item-title">&bull; Phase 4 (Deferred): Full Tokio LAN Transport Runtime</div>
-            <div class="phase-item-desc">Move active UDP discovery loops, TCP listener/client management, and 32-connection bounds from Python asyncio into Tokio feeding NativeProtocolEngine directly.</div>
+            <div class="phase-item-title">&bull; Phase 5 (Planned): macOS CoreBluetooth Native Runtime</div>
+            <div class="phase-item-desc">Add native Rust CoreBluetooth Central/Peripheral support so macOS gains full BLE Peripheral hosting without requiring the Bleak hybrid fallback.</div>
           </div>
           <div class="phase-item">
-            <div class="phase-item-title">&bull; Phase 5 (Deferred): macOS CoreBluetooth Native Runtime</div>
-            <div class="phase-item-desc">Add native Rust CoreBluetooth Central/Peripheral support so macOS no longer requires the Bleak hybrid fallback.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&bull; Phase 6 (Deferred): Native Session Coordinator &amp; Secure JSON Storage</div>
+            <div class="phase-item-title">&bull; Phase 6 (Planned): Native Session Coordinator &amp; Secure JSON Storage</div>
             <div class="phase-item-desc">Move remaining coordinator orchestration, <code>~/.bitchat/config.json</code> &amp; <code>identity.json</code> persistence, and optional passphrase protection into Rust (no SQLite).</div>
           </div>
           <div class="phase-item">
@@ -304,7 +334,7 @@
         <div class="phase-header">
           <div>
             <span class="phase-badge phase-planned">STAGE 7: RESERVED FOR SEPARATE FUTURE DISCUSSION</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">100% Native Rust Application (Not Scheduled for v0.4.0)</h2>
+            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">100% Native Rust Application (Not Scheduled for v0.4.x)</h2>
           </div>
           <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">Requires Explicit Approval</span>
         </div>

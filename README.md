@@ -41,7 +41,7 @@
 <!-- Release & Distribution -->
 [![Release](https://img.shields.io/github/v/release/Java-Mx/bitchat-rustpy?display_name=tag&label=Release&color=10B981&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Java-Mx/bitchat-rustpy/total?label=Downloads&color=0EA5E9&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases)
-[![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20(v0.4.1%20RC)-0EA5E9?style=flat-square)](manifests/j/Java-Mx/BitChat/0.4.1/)
+[![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20v0.4.1-0EA5E9?style=flat-square)](https://github.com/microsoft/winget-pkgs/pull/498593)
 [![License](https://img.shields.io/github/license/Java-Mx/bitchat-rustpy?label=License&color=2563EB&style=flat-square)](LICENSE)
 
 <!-- Repository & Community -->
@@ -63,7 +63,14 @@
 
 </div>
 
-**BitChat RustPy** is an asynchronous terminal client implementing the [BitChat](https://github.com/vaibhav-mattoo/bitchat-tui) protocol, built with Python and accelerated by a compiled native Rust core (`_bitchat_core`). Nodes discover each other over Bluetooth Low Energy or local Wi-Fi, negotiate authenticated Noise XX sessions, and exchange end-to-end encrypted messages across a self-forming multi-hop mesh — no infrastructure required.
+**BitChat RustPy** is an asynchronous terminal client implementing the [BitChat](https://github.com/vaibhav-mattoo/bitchat-tui) protocol, built with Python and accelerated by a compiled native Rust core (`_bitchat_core`). Nodes discover each other over Bluetooth Low Energy or local Wi-Fi (powered by the native Rust/Tokio LAN runtime in `v0.4.1`), negotiate authenticated Noise XX sessions, and exchange end-to-end encrypted messages across a self-forming multi-hop mesh — no infrastructure required.
+
+> [!TIP]
+> **What's New in `v0.4.1` (Phase 4.1):**
+> - **Authoritative Native Rust/Tokio LAN Runtime:** Active UDP peer discovery (`41234`), per-interface subnet broadcasts, and framed TCP messaging (`41235`) now run exclusively in Rust/Tokio (`NativeLanTransportManager`) with zero Python production sockets.
+> - **Cross-Platform Multi-Homed Adapter Selection:** Native OS enumeration (`GetAdaptersAddresses` on Windows, `getifaddrs` on Linux/macOS) filters VirtualBox/VMware/Hyper-V/WSL/VPN interfaces and computes exact CIDR broadcast targets (zero `/24` guessing).
+> - **Least-Privilege Windows Installer & Read-Only LAN Diagnostics:** Zero unexpected UAC prompts on install, upgrade, silent/WinGet install, or user-scope uninstall; includes unelevated [`scripts/diagnostics/windows-lan.ps1`](scripts/diagnostics/windows-lan.ps1) and [`docs/diagnostics/LAN-PACKET-CAPTURE-GUIDE.md`](docs/diagnostics/LAN-PACKET-CAPTURE-GUIDE.md).
+> - **Published Release & Packages:** [GitHub Release `v0.4.1`](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.1) (Windows `.exe`/`.whl`, Linux `.deb`/`.AppImage`/`.flatpak`/`.whl`, macOS Apple Silicon `.whl`, sdist) & WinGet PR [microsoft/winget-pkgs#498593](https://github.com/microsoft/winget-pkgs/pull/498593).
 
 ---
 
@@ -135,8 +142,8 @@ BitChat provides dedicated distribution channels tailored for each platform:
 #### WinGet
 
 > [!NOTE]
-> **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`, initial `v0.1.0` merged in [microsoft/winget-pkgs#443445](https://github.com/microsoft/winget-pkgs/pull/443445); `v0.3.1` update with moniker `bitchat-rustpy` merged in [microsoft/winget-pkgs#481727](https://github.com/microsoft/winget-pkgs/pull/481727); `v0.3.3` merged in [microsoft/winget-pkgs#483934](https://github.com/microsoft/winget-pkgs/pull/483934); `v0.3.4` merged in [microsoft/winget-pkgs#484273](https://github.com/microsoft/winget-pkgs/pull/484273); `v0.3.5` merged in [microsoft/winget-pkgs#492183](https://github.com/microsoft/winget-pkgs/pull/492183)).
-> `v0.4.0` WinGet manifests were submitted upstream in [microsoft/winget-pkgs#492464](https://github.com/microsoft/winget-pkgs/pull/492464). `v0.4.1` manifests are prepared in [`manifests/j/Java-Mx/BitChat/0.4.1/`](manifests/j/Java-Mx/BitChat/0.4.1/) (awaiting Windows CI release build SHA-256 and upstream submission after physical LAN acceptance verification).
+> **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`, `v0.1.0` merged in [#443445](https://github.com/microsoft/winget-pkgs/pull/443445); `v0.3.1` with moniker `bitchat-rustpy` merged in [#481727](https://github.com/microsoft/winget-pkgs/pull/481727); `v0.3.3` merged in [#483934](https://github.com/microsoft/winget-pkgs/pull/483934); `v0.3.4` merged in [#484273](https://github.com/microsoft/winget-pkgs/pull/484273); `v0.3.5` merged in [#492183](https://github.com/microsoft/winget-pkgs/pull/492183); `v0.4.0` merged in [#492464](https://github.com/microsoft/winget-pkgs/pull/492464)).
+> `v0.4.1` has been submitted upstream in [microsoft/winget-pkgs#498593](https://github.com/microsoft/winget-pkgs/pull/498593) with manifests in [`manifests/j/Java-Mx/BitChat/0.4.1/`](manifests/j/Java-Mx/BitChat/0.4.1/) verified against the published GitHub Release `v0.4.1` installer SHA-256.
 
 Install via Microsoft WinGet:
 ```powershell
@@ -504,11 +511,11 @@ bitchat --cli
 - **Solution:** Windows Package Manager comes standard with Windows 11 and modern Windows 10 (build 17763+). If missing, install **App Installer** from the Microsoft Store, or download the latest `.msixbundle` installer directly from [microsoft/winget-cli Releases](https://github.com/microsoft/winget-cli/releases).
 
 ### 2. Package not found (`Java-Mx.BitChat`)
-- **What it means:** Your local WinGet index may be stale, or the latest `v0.4.1` manifest PR may still be pending CI build/review (`v0.3.5` is live via [microsoft/winget-pkgs#492183](https://github.com/microsoft/winget-pkgs/pull/492183); `v0.4.0` PR [microsoft/winget-pkgs#492464](https://github.com/microsoft/winget-pkgs/pull/492464)).
+- **What it means:** Your local WinGet index may be stale, or the latest `v0.4.1` manifest PR ([microsoft/winget-pkgs#498593](https://github.com/microsoft/winget-pkgs/pull/498593)) may still be propagating (`v0.4.0` is live via [microsoft/winget-pkgs#492464](https://github.com/microsoft/winget-pkgs/pull/492464)).
 - **Solution:**
   - Refresh WinGet sources: `winget source update`
-  - Fallback 1: Download `BitChat-0.4.1-windows-x64.exe` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) and run setup.
-  - Fallback 2: Install directly from the local repository manifest (once populated with the Windows CI SHA-256):
+  - Fallback 1: Download `BitChat-0.4.1-windows-x64.exe` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.1) and run setup.
+  - Fallback 2: Install directly from the verified repository manifest:
     ```powershell
     winget install --manifest manifests/j/Java-Mx/BitChat/0.4.1/
     ```
