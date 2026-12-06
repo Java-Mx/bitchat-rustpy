@@ -13,7 +13,7 @@ BitChat employs a strictly scoped permission model adhering to the principle of 
 
 | Permission | Technical Requirement | Justification |
 | :--- | :--- | :--- |
-| `--share=network` | LAN Discovery & TCP Messaging | Required for UDP broadcast peer discovery on default port `41234` (plus diagnostic probe port `24024`) and direct peer-to-peer framed TCP messaging connections on default port `41235` (plus diagnostic probe port `24025`). |
+| `--share=network` | LAN Discovery & TCP Messaging | Required for UDP broadcast peer discovery on default port `41234` and direct peer-to-peer framed TCP messaging connections on default port `41235`. |
 | `--system-talk-name=org.bluez` | Bluetooth Low Energy Mesh | Required for the application to communicate with the host BlueZ system daemon over the D-Bus system bus to discover adapters, scan for BLE peers, host peripheral advertisements, and manage GATT services. |
 
 ### Filesystem Permissions

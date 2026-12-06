@@ -231,7 +231,7 @@ BitChat provides native, sandboxed, and portable Linux distributables that bundl
 
 Flatpak delivers a secure, containerized sandbox adhering strictly to the principle of least privilege:
 - BlueZ system D-Bus access (`--system-talk-name=org.bluez`) for BLE mesh communication.
-- Network access (`--share=network`) for LAN discovery (UDP port `41234`, plus diagnostic probe port `24024`) and TCP messaging (port `41235`, plus diagnostic probe port `24025`).
+- Network access (`--share=network`) for LAN discovery (UDP port `41234`) and TCP messaging (port `41235`).
 - No unconfined host filesystem access (`--filesystem=host` is not requested).
 
 To build and run the Flatpak locally:
@@ -381,25 +381,20 @@ BitChat communicates with Bluetooth adapters via BlueZ over D-Bus:
 
 ### Linux LAN Requirements & Firewall
 
-LAN mesh transport requires local subnet communication:
+LAN mesh transport requires local subnet communication on the two runtime ports only (no separate inbound diagnostic probe ports are needed):
 - **UDP Discovery (Runtime Default):** Port `41234` (peer discovery announcements; configurable via `lan_discovery_port`)
 - **TCP Transport (Runtime Default):** Port `41235` (Noise XX direct messaging; configurable via `lan_tcp_port`)
-- **Diagnostic Probe Ports (`bitchat --configure`):** UDP `24024` and TCP `24025`
 
-If using `ufw`:
+If using `ufw` (replace `192.168.1.0/24` with your actual local LAN subnet CIDR):
 ```bash
-sudo ufw allow 41234/udp comment 'BitChat LAN discovery'
-sudo ufw allow 41235/tcp comment 'BitChat LAN transport'
-sudo ufw allow 24024/udp comment 'BitChat diagnostic probe'
-sudo ufw allow 24025/tcp comment 'BitChat diagnostic probe'
+sudo ufw allow from 192.168.1.0/24 to any port 41234 proto udp comment 'BitChat LAN discovery'
+sudo ufw allow from 192.168.1.0/24 to any port 41235 proto tcp comment 'BitChat LAN transport'
 ```
 
-If using `firewalld`:
+If using `firewalld` (replace `192.168.1.0/24` with your actual local LAN subnet CIDR):
 ```bash
-sudo firewall-cmd --add-port=41234/udp --permanent
-sudo firewall-cmd --add-port=41235/tcp --permanent
-sudo firewall-cmd --add-port=24024/udp --permanent
-sudo firewall-cmd --add-port=24025/tcp --permanent
+sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port protocol="udp" port="41234" accept'
+sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port protocol="tcp" port="41235" accept'
 sudo firewall-cmd --reload
 ```
 

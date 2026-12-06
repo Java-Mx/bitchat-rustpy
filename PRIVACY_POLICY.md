@@ -1,9 +1,9 @@
 # BitChat Privacy Policy
 
-> **DRAFT — LEGAL REVIEW REQUIRED:** This document is a technical privacy disclosure draft prepared for the open-source BitChat project (`v0.4.0`). It describes the actual data-handling behavior of the software as implemented in the repository and must be reviewed by the project publisher or qualified legal counsel before any commercial, enterprise, or regulated deployment.
+> **DRAFT — LEGAL REVIEW REQUIRED:** This document is a technical privacy disclosure draft prepared for the open-source BitChat project (`v0.4.1`). It describes the actual data-handling behavior of the software as implemented in the repository and must be reviewed by the project publisher or qualified legal counsel before any commercial, enterprise, or regulated deployment.
 
-**Effective Date:** November 19, 2026  
-**Applicable Release:** BitChat `v0.4.0`  
+**Effective Date:** November 30, 2026  
+**Applicable Release:** BitChat `v0.4.1`  
 **Repository:** [https://github.com/Java-Mx/bitchat-rustpy](https://github.com/Java-Mx/bitchat-rustpy)
 
 ---

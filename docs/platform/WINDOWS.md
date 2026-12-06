@@ -63,7 +63,7 @@ It is critical to distinguish between four separate Windows security concepts:
 
 | Mechanism | What It Proves | How It Is Verified |
 |---|---|---|
-| **1. Authenticode Signature Validity** | The binary has not been modified or tampered with since it was signed, and the signing certificate chain is valid (plus an RFC3161 timestamp proving when it was signed). | `Get-AuthenticodeSignature .\BitChat-0.4.0-windows-x64.exe` (`Status: Valid`, `TimeStamperCertificate` present). |
+| **1. Authenticode Signature Validity** | The binary has not been modified or tampered with since it was signed, and the signing certificate chain is valid (plus an RFC3161 timestamp proving when it was signed). | `Get-AuthenticodeSignature .\BitChat-0.4.1-windows-x64.exe` (`Status: Valid`, `TimeStamperCertificate` present). |
 | **2. Publisher Identity** | Identifies the legal entity or developer (`SignerCertificate.Subject`) holding the code-signing certificate issued by a trusted Certificate Authority (CA). | Inspecting `SignerCertificate.Subject` and `SignerCertificate.Issuer` in `Get-AuthenticodeSignature` or File Properties → Digital Signatures. |
 | **3. Windows Defender SmartScreen Reputation** | Microsoft's cloud reputation scoring for downloaded executables based on aggregate download volume, certificate history, and telemetry across Windows devices. | A valid Authenticode signature provides publisher identity and integrity, **not** immediate SmartScreen reputation. Newly signed certificates (and unsigned open-source binaries) may still display a SmartScreen prompt until download reputation is established. |
 | **4. WinGet / Microsoft Store Distribution Trust** | Package manifest validation and automated malware scanning performed by Microsoft's `winget-pkgs` pipeline or Microsoft Store certification. | `winget validate` and upstream PR review in [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs). |
@@ -83,7 +83,7 @@ It is critical to distinguish between four separate Windows security concepts:
 ### Verifying a Signed Installer
 
 ```powershell
-$sig = Get-AuthenticodeSignature .\BitChat-0.4.0-windows-x64.exe
+$sig = Get-AuthenticodeSignature .\BitChat-0.4.1-windows-x64.exe
 $sig | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 ```
 
@@ -184,7 +184,7 @@ bitchat --configure
      bitchat --startup enable
      bitchat --startup disable
      ```
-  2. **From Installer Maintenance Mode:** Re-run `BitChat-0.4.0-windows-x64.exe` and check or uncheck **Start BitChat automatically when Windows starts**.
+  2. **From Installer Maintenance Mode:** Re-run `BitChat-0.4.1-windows-x64.exe` and check or uncheck **Start BitChat automatically when Windows starts**.
   3. **From Windows Settings:** Toggle or remove `BitChat.lnk` in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`.
 
 ---
@@ -247,7 +247,7 @@ BitChat's LAN transport uses two configurable ports (verified from `src/bitchat/
 
 - The BitChat desktop application (`bitchat.exe`) **never** runs with Administrator privileges (`asInvoker` / unelevated), and installation remains **user-scope** (`PrivilegesRequired=lowest`, `%LOCALAPPDATA%\Programs\BitChat`).
 - Instead, the Windows installer bundles a dedicated, narrowly scoped native Rust helper (`bitchat-fw-helper.exe`) that embeds a `requireAdministrator` UAC manifest and uses the supported Windows Firewall COM API (`INetFwPolicy2` / `INetFwRule`).
-- During installation (strictly **before** `bitchat.exe` is launched for the first time), Setup prompts via UAC to create two tightly scoped inbound `Allow` rules bound strictly to the exact installed `bitchat.exe` path:
+- **Opt-In Elevation Only (Zero Unexpected UAC):** Firewall configuration is **unchecked by default** during normal interactive installation, interactive upgrades from v0.4.0 (explicitly unchecked on `wpSelectTasks`), silent/WinGet installation, and user-scope uninstallation. Setup invokes `bitchat-fw-helper.exe` via UAC **only** if you explicitly check the optional firewall task, pass `/CONFIGUREFIREWALL`, or later click **Settings → Network & Connectivity → Repair Windows Firewall Rules** / run `bitchat --repair-firewall`. When requested, it creates two tightly scoped inbound `Allow` rules bound strictly to the exact installed `bitchat.exe` path:
   - `BitChat LAN Discovery (UDP 41234)` — Inbound, Allow, UDP, `LocalSubnet` remote addresses, `Lan,Wireless` interfaces, `EdgeTraversal=false`, `Private` & `Domain` profiles by default.
   - `BitChat LAN Messaging (TCP 41235)` — Inbound, Allow, TCP, `LocalSubnet` remote addresses, `Lan,Wireless` interfaces, `EdgeTraversal=false`, `Private` & `Domain` profiles by default.
 - **Public Networks:** Disabled by default. Users on Wi-Fi classified as `Public` can explicitly opt in during Setup (`Also allow BitChat LAN on Public networks`) or later via **Settings → Network & Connectivity → Repair Windows Firewall Rules** (`LocalSubnet` only). BitChat never automatically changes your Windows network profile (`Set-NetConnectionProfile`).
@@ -255,27 +255,30 @@ BitChat's LAN transport uses two configurable ports (verified from `src/bitchat/
 - **Conflict Detection & Consent:** Windows Defender Firewall gives explicit inbound `Block` rules (such as Windows-generated `Query User` TCP/UDP rules) precedence over `Allow` rules. BitChat detects conflicting `Block` rules by normalized `bitchat.exe` path and requires explicit user confirmation before removing ONLY those BitChat-matching Block rules. Rules for unrelated applications and enterprise Group Policy / MDM rules (`LAN Firewall: Managed by Organization`) are never modified.
 - **Silent / Unattended Switches:**
   - `/SKIPFIREWALL` — Skip firewall configuration during setup.
-  - `/CONFIGUREFIREWALL` — Configure `Private`/`Domain` firewall rules during silent install.
+  - `/CONFIGUREFIREWALL` — Explicitly opt in to configure `Private`/`Domain` firewall rules during silent install (add `/ALLOWELEVATION` if non-admin).
   - `/ALLOWPUBLICFIREWALL` — Explicit opt-in to also include `Public` profile (`LocalSubnet` only) during silent install.
   - `/REMEDIATEFIREWALLCONFLICTS` — Explicitly authorize removing conflicting BitChat-matching Block rules during silent install.
-- **Clean Uninstall:** Uninstalling BitChat removes ONLY BitChat-owned rules matching that exact installed `bitchat.exe` path while preserving user data (`%USERPROFILE%\.bitchat\`) and unrelated firewall rules.
+- **Clean Uninstall (Zero Unexpected UAC):** Standard user-scope uninstallation never triggers an unexpected UAC prompt. BitChat-owned firewall rules are removed only when the uninstaller is already elevated (`/ALLUSERS` admin install) or when `/CLEANUPFIREWALL` is explicitly passed, while always preserving user data (`%USERPROFILE%\.bitchat\`) and unrelated firewall rules.
 
 ### Router / AP Isolation Diagnostics
 
 If Windows Defender Firewall reports `LAN Firewall: Configured` on both machines yet peers still cannot discover each other over Wi-Fi, check for Wi-Fi **AP / Client Isolation** or guest-VLAN segmentation on your router, VPN split-tunneling, or third-party endpoint firewalls:
 
 ```powershell
+# Run the read-only, unelevated Windows LAN diagnostic script:
+.\scripts\diagnostics\windows-lan.ps1 -PeerIPv4 <PEER_LAN_IP>
+
 # Verify BitChat LAN diagnostics & effective Windows Firewall status:
 bitchat --configure
 
 # Repair Windows Firewall rules from CLI (add --allow-public for Public Wi-Fi):
 bitchat --repair-firewall
 
-# Test direct TCP reachability to another peer on your subnet:
+# Test direct TCP reachability to another peer on your subnet (does not prove UDP discovery):
 Test-NetConnection -ComputerName <PEER_LAN_IP> -Port 41235
 ```
 
-> **Note:** The Windows Firewall helper integration is committed on `main` following `v0.4.0` and will ship in the next Windows release after `v0.4.0` (the already-published `v0.4.0` installer artifact predates this integration).
+> **Note:** The scoped Windows Firewall helper (`bitchat-fw-helper.exe`) and opt-in installer privilege policy ship in `v0.4.1` (Phase 4.1).
 
 ---
 
@@ -299,7 +302,7 @@ Test-NetConnection -ComputerName <PEER_LAN_IP> -Port 41235
 
 1. **Windows SmartScreen Warning ("Windows protected your PC"):**
    - Because community builds are compiled without a commercial EV/OV certificate (`Status: NotSigned`), Windows Defender SmartScreen displays an unknown publisher prompt.
-   - Verify the SHA-256 hash using `Get-FileHash .\BitChat-0.4.0-windows-x64.exe -Algorithm SHA256` against `BitChat-0.4.0-windows-x64.exe.sha256`. If it matches, click **More info → Run anyway**. Never disable SmartScreen or Microsoft Defender system-wide.
+   - Verify the SHA-256 hash using `Get-FileHash .\BitChat-0.4.1-windows-x64.exe -Algorithm SHA256` against `BitChat-0.4.1-windows-x64.exe.sha256`. If it matches, click **More info → Run anyway**. Never disable SmartScreen or Microsoft Defender system-wide.
 2. **`bitchat` is not recognized in PowerShell:**
    - Close and reopen your terminal window so the updated user `PATH` is loaded, or refresh it in your current session:
      ```powershell
@@ -309,5 +312,5 @@ Test-NetConnection -ComputerName <PEER_LAN_IP> -Port 41235
    - Ensure you selected a user-writable directory such as `%LOCALAPPDATA%\Programs\BitChat`, or run the installer as Administrator if installing to `C:\Program Files\BitChat`.
    - Generate a diagnostic setup log with:
      ```powershell
-     .\BitChat-0.4.0-windows-x64.exe /LOG="bitchat-install.log"
+     .\BitChat-0.4.1-windows-x64.exe /LOG="bitchat-install.log"
      ```

@@ -153,6 +153,7 @@ var
   ExistingInstalledVersion: string;
   ExistingInstalledLocation: string;
   HadStartupShortcutBeforeInstall: Boolean;
+  FirewallTasksResetDone: Boolean;
   FirewallStatusCode: string;
   FirewallSummaryText: string;
 
@@ -539,6 +540,8 @@ var
   StartupSummary: string;
   PathSummary: string;
   DataSummary: string;
+  I: Integer;
+  ItemText: string;
 begin
   if CurPageID = TermsPage.ID then
   begin
@@ -549,6 +552,25 @@ begin
   begin
     if not WizardSilent() then
       WizardForm.NextButton.Enabled := PrivacyCheckBox.Checked;
+  end
+  else if CurPageID = wpSelectTasks then
+  begin
+    { Ensure optional firewall tasks are NEVER auto-checked on upgrade from
+      v0.4.0 via UsePreviousTasks=yes unless explicitly passed via /TASKS. }
+    if (not FirewallTasksResetDone) and (not HasCommandLineSwitch('TASKS')) and
+       (not HasCommandLineSwitch('MERGETASKS')) then
+    begin
+      FirewallTasksResetDone := True;
+      for I := 0 to WizardForm.TasksList.Items.Count - 1 do
+      begin
+        ItemText := WizardForm.TasksList.ItemCaption[I];
+        if (Pos('Configure BitChat LAN', ItemText) > 0) or
+           (Pos('Also allow BitChat LAN on', ItemText) > 0) then
+        begin
+          WizardForm.TasksList.Checked[I] := False;
+        end;
+      end;
+    end;
   end
   else if CurPageID = wpFinished then
   begin

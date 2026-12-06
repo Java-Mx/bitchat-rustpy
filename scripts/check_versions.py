@@ -87,6 +87,24 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         f"{version}.0",
         "FileVersion",
     )
+    _expect_regex(
+        "packaging/windows/assets.py",
+        r'def\s+ensure_windows_assets\(version:\s*str\s*=\s*"([^"]+)"\)',
+        version,
+        "ensure_windows_assets default version",
+    )
+    _expect_regex(
+        "packaging/windows/legal/PRIVACY_POLICY.txt",
+        r"^Applicable Release:\s*BitChat v(\S+)",
+        version,
+        "installer PRIVACY_POLICY.txt Applicable Release",
+    )
+    _expect_regex(
+        "packaging/windows/legal/TERMS_OF_USE.txt",
+        r"^Applicable Release:\s*BitChat v(\S+)",
+        version,
+        "installer TERMS_OF_USE.txt Applicable Release",
+    )
 
     # WinGet singleton + multi-file manifests
     _expect_regex(
@@ -164,6 +182,12 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         r"^version:\s*['\"]?([^'\"\s]+)['\"]?",
         version,
         "Snapcraft version",
+    )
+    _expect_regex(
+        "packaging/linux/snap/README.md",
+        r"sudo snap install bitchat_([^\s_]+)_amd64\.snap",
+        version,
+        "Snap README install command version",
     )
 
     metainfo_root = ET.fromstring(
