@@ -226,6 +226,10 @@ try {
         $edition = [string]$cv.ProductName
         $displayVersion = [string]$cv.DisplayVersion
         $currentBuild = [string]$cv.CurrentBuild
+        $buildNum = 0
+        if ([int]::TryParse($currentBuild, [ref]$buildNum) -and $buildNum -ge 22000 -and $edition -like 'Windows 10*') {
+            $edition = $edition -replace '^Windows 10', 'Windows 11'
+        }
     }
 } catch {}
 
@@ -627,7 +631,7 @@ try {
     $firewallInfo.udp_allowed_active_prof = $udpAllowed
     $firewallInfo.tcp_allowed_active_prof = $tcpAllowed
     $firewallInfo.explicit_block_detected = ($firewallInfo.matching_block_rules.Count -gt 0)
-    $firewallInfo.active_profile_covered = ($udpAllowed -and $tcpAllowed -and -not $firewallInfo.explicit_block_detected)
+    $firewallInfo.active_profile_covered = ($udpAllowed -and $tcpAllowed -and -not $firewallInfo.explicit_block_detected -and $modState -ne 'inbound_blocked')
 } catch {
     $firewallInfo.inspection_status = "inconclusive"
     $firewallInfo.inspection_error = $_.Exception.Message
@@ -656,12 +660,28 @@ if (-not [string]::IsNullOrWhiteSpace($PeerIPv4)) {
     $routeInterface = $null
     $routeNextHop = $null
     try {
-        $rtResult = Find-NetRoute -RemoteIPAddress $peerClean -ErrorAction Stop
-        if ($rtResult) {
-            $routeInterface = [string]$rtResult[0].InterfaceAlias
-            $routeNextHop = [string]$rtResult[0].NextHop
+        $rtResult = @(Find-NetRoute -RemoteIPAddress $peerClean -ErrorAction Stop)
+        if ($rtResult.Count -gt 0) {
+            $rtRoute = $rtResult | Where-Object { $null -ne $_.PSObject.Properties['NextHop'] } | Select-Object -First 1
+            if ($rtRoute) {
+                $routeInterface = [string]$rtRoute.InterfaceAlias
+                $routeNextHop = [string]$rtRoute.NextHop
+            } else {
+                $routeInterface = [string]$rtResult[0].InterfaceAlias
+            }
         }
     } catch {}
+    if (-not $routeInterface) {
+        if ($onLocalSubnet -and $matchingLocalIface) {
+            $routeInterface = ($matchingLocalIface -split '\s+\(', 2)[0]
+            $routeNextHop = "0.0.0.0 (on-link)"
+        } elseif ($selectedAdapter) {
+            $routeInterface = $selectedAdapter.name
+            if ($selectedAdapter.default_gateways.Count -gt 0) {
+                $routeNextHop = $selectedAdapter.default_gateways[0]
+            }
+        }
+    }
 
     # Separate TCP reachability check to PeerIPv4:TcpPort (1.5s timeout)
     $tcpReachable = $false
@@ -753,6 +773,7 @@ if ($firewallInfo.inspection_status -eq "inconclusive") {
         area           = "windows_firewall"
         summary        = "Could not query Windows Defender Firewall COM policy: $($firewallInfo.inspection_error)"
     }
+    $nextActions += "Windows Defender Firewall inspection was inconclusive ($($firewallInfo.inspection_error)). Run this script from a normal user PowerShell session outside any restricted sandbox, or check Windows Security -> Firewall & network protection -> Allow an app through firewall for '$expectedExe' (UDP $UdpPort and TCP $TcpPort)."
 } else {
     if ($firewallInfo.managed_by_gpo_or_mdm) {
         $findings += [ordered]@{
@@ -762,7 +783,14 @@ if ($firewallInfo.inspection_status -eq "inconclusive") {
         }
         $nextActions += "Ask your network administrator to permit inbound LocalSubnet UDP $UdpPort and TCP $TcpPort for $expectedExe."
     }
-    if ($firewallInfo.explicit_block_detected) {
+    if ($firewallInfo.local_policy_modify_state -eq "inbound_blocked") {
+        $findings += [ordered]@{
+            classification = "CONFIRMED"
+            area           = "windows_firewall"
+            summary        = "Windows Defender Firewall has 'Block all incoming connections, including those in the list of allowed apps' enabled on the active profile, overriding all Allow rules."
+        }
+        $nextActions += "In Windows Security -> Firewall & network protection, disable 'Blocks all incoming connections' for your trusted network profile if you want BitChat LAN discovery."
+    } elseif ($firewallInfo.explicit_block_detected) {
         $blockNames = ($firewallInfo.matching_block_rules | ForEach-Object { "$($_.name) ($($_.protocol) $($_.local_ports) [$($_.profiles -join ',')])" }) -join '; '
         $findings += [ordered]@{
             classification = "CONFIRMED"

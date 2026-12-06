@@ -377,6 +377,9 @@ impl NativeIpRateLimiter {
 
     /// Sliding-window rate check: auto-prunes expired entries once tracked IPs
     /// exceed 256 without dropping still-active entries inside the current window.
+    ///
+    /// For strict `max_tracked_ips` cap enforcement under spoofed-IP floods, use
+    /// `allow()` (used by `NativeLanTransportManager`).
     pub fn is_rate_limited(&mut self, ip: &str, now: f64) -> bool {
         if self.events.len() > 256 {
             self.prune(self.window_seconds, now);

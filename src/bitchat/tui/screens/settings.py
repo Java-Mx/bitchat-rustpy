@@ -1462,6 +1462,31 @@ class SettingsScreen(ModalScreen[None]):
             f"port {telemetry.get('listening_port') or 'Unavailable'}"
         )
         bcast_targets = ", ".join(telemetry.get("broadcast_targets") or ()) or "None"
+        last_beacon_ts = telemetry.get("last_successful_beacon_at")
+        last_beacon_str = (
+            time.strftime("%H:%M:%S", time.localtime(float(last_beacon_ts)))
+            if isinstance(last_beacon_ts, (int, float)) and last_beacon_ts > 0
+            else "Never"
+        )
+        last_disc_ts = telemetry.get("last_peer_discovery_at")
+        last_disc_str = (
+            time.strftime("%H:%M:%S", time.localtime(float(last_disc_ts)))
+            if isinstance(last_disc_ts, (int, float)) and last_disc_ts > 0
+            else "Never"
+        )
+        rej_map = telemetry.get("rejection_reasons")
+        rej_summary = (
+            ", ".join(
+                f"{k}={v}"
+                for k, v in sorted(rej_map.items())[:5]
+                if isinstance(v, int) and v > 0
+            )
+            if isinstance(rej_map, dict) and rej_map
+            else "none"
+        )
+        engine_state = telemetry.get("engine_state") or telemetry.get(
+            "state", "offline"
+        )
         values = {
             "#settings-network-connection": (
                 f"Connection: {connection_name} / "
@@ -1506,10 +1531,10 @@ class SettingsScreen(ModalScreen[None]):
                 f"(bind {udp_bind_label}; "
                 f"sent {telemetry.get('outbound_beacons_sent', 0)} beacons / "
                 f"{telemetry.get('outbound_sends_succeeded', 0)} ok / "
-                f"{telemetry.get('outbound_sends_failed', 0)} err; "
+                f"{telemetry.get('outbound_sends_failed', 0)} err / last {last_beacon_str}; "
                 f"inbound {telemetry.get('inbound_datagrams', 0)} / "
                 f"valid {telemetry.get('valid_discovery_packets', 0)} / "
-                f"rejected {telemetry.get('invalid_or_rejected_packets', 0)} / "
+                f"rejected {telemetry.get('invalid_or_rejected_packets', 0)} [{rej_summary}] / "
                 f"rate-limited {telemetry.get('rate_limit_events', 0)}; "
                 f"targets {bcast_targets})"
             ),
@@ -1517,8 +1542,8 @@ class SettingsScreen(ModalScreen[None]):
                 f"TCP listener: {telemetry.get('listening', 'Not initialized')} "
                 f"(bind {tcp_bind_label}; "
                 f"peers {telemetry.get('discovered_peers_count', 0)} discovered / "
-                f"{telemetry.get('connected_peers_count', 0)} connected; "
-                f"engine {telemetry.get('runtime', 'rust_tokio')})"
+                f"{telemetry.get('connected_peers_count', 0)} connected / last peer {last_disc_str}; "
+                f"engine {telemetry.get('runtime', 'rust_tokio')} [{engine_state}])"
             ),
             "#settings-network-error": (
                 "Last initialization/runtime error: "

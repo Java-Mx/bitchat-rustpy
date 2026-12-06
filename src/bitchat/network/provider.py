@@ -858,7 +858,7 @@ def _discover_macos() -> tuple[tuple[NetworkInterfaceInfo, ...], str]:
     found: list[NetworkInterfaceInfo] = []
     blocks = re.split(r"(?m)^(?=[A-Za-z0-9_.-]+:\s+flags=)", if_proc.stdout)
     for block in blocks:
-        header = re.match(r"^([A-Za-z0-9_.-]+):\s+flags=\d+<([^>]*)>", block)
+        header = re.match(r"^([A-Za-z0-9_.-]+):\s+flags=[0-9a-fA-F]+<([^>]*)>", block)
         if not header:
             continue
         name = header.group(1)

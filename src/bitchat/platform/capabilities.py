@@ -481,13 +481,20 @@ def detect_lan_capabilities(
     udp_status = "Available"
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            # Never set SO_REUSEADDR on Windows: binding against an active
+            # SO_EXCLUSIVEADDRUSE listener with SO_REUSEADDR raises WSAEACCES
+            # (PermissionError 10013) instead of WSAEADDRINUSE (10048).
+            if sys.platform != "win32":
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             s.bind(("", udp_port))
             udp_status = f"Available (Port {udp_port})"
     except PermissionError:
         udp_status = "Permission denied"
     except OSError as e:
-        if getattr(e, "errno", None) in (errno.EADDRINUSE, 10048):
+        if (
+            getattr(e, "errno", None) in (errno.EADDRINUSE, 10048)
+            or getattr(e, "winerror", None) == 10048
+        ):
             udp_status = f"Active (Port {udp_port})"
         else:
             udp_status = f"Failed ({e})"
@@ -495,13 +502,17 @@ def detect_lan_capabilities(
     tcp_status = "Available"
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if sys.platform != "win32":
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             s.bind(("", tcp_port))
             tcp_status = f"Available (Port {tcp_port})"
     except PermissionError:
         tcp_status = "Permission denied"
     except OSError as e:
-        if getattr(e, "errno", None) in (errno.EADDRINUSE, 10048):
+        if (
+            getattr(e, "errno", None) in (errno.EADDRINUSE, 10048)
+            or getattr(e, "winerror", None) == 10048
+        ):
             tcp_status = f"Active (Port {tcp_port})"
         else:
             tcp_status = f"Failed ({e})"

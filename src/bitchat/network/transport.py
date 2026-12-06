@@ -476,6 +476,30 @@ class LANTransport(BaseTransport):
             )
             self._handle_peer_discovered(peer)
 
+        elif event_type == "peer_lost":
+            lost_addr = str(detail.get("address") or peer_address)
+            self.discovery._discovered_peers.pop(lost_addr, None)
+            if (
+                self._state == TransportState.PEER_FOUND
+                and not self.connected_peers
+                and not self.discovered_peers
+            ):
+                self._set_state(
+                    TransportState.SCANNING
+                    if self.discovery.is_running
+                    else TransportState.READY
+                )
+
+        elif event_type == "discovery_stopped":
+            self.discovery._is_running = False
+            self.discovery._discovered_peers.clear()
+            if (
+                self._is_running
+                and not self.connected_peers
+                and self._state in (TransportState.SCANNING, TransportState.PEER_FOUND)
+            ):
+                self._set_state(TransportState.READY)
+
         elif event_type == "connection_established":
             is_inbound = bool(detail.get("inbound", False))
             handle = _NativeLANConnectionHandle(

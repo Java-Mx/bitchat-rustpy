@@ -149,10 +149,10 @@ def test_macos_network_provider_parses_hex_netmask_and_default_route() -> None:
     ifconfig_out = (
         "lo0: flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 16384\n"
         "\tinet 127.0.0.1 netmask 0xff000000\n"
-        "en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n"
+        "en0: flags=88e3<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n"
         "\tinet 192.168.10.20 netmask 0xfffffe00 broadcast 192.168.11.255\n"
         "\tstatus: active\n"
-        "utun0: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1380\n"
+        "utun0: flags=80d1<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1380\n"
         "\tinet 10.8.0.2 netmask 0xffffff00\n"
     )
     scutil_out = "  nameserver[0] : 1.1.1.1\n"
@@ -559,15 +559,24 @@ def test_windows_installer_firewall_task_unchecked_and_no_auto_uac() -> None:
     assert "PrivilegesRequired=lowest" in content
     assert "{B17CHA70-B1EC-4E87-99B7-4DA78D0B7001}" in content
 
-    # The 'firewall' task MUST be unchecked by default!
+    # The 'firewall' and 'firewallpublic' tasks MUST be unchecked AND must be
+    # explicitly cleared on wpSelectTasks so upgrading from v0.4.0 via
+    # UsePreviousTasks=yes never auto-re-checks firewall UAC!
     fw_task_lines = [
         line for line in content.splitlines() if 'Name: "firewall";' in line
     ]
     assert len(fw_task_lines) == 1
     assert "Flags: unchecked" in fw_task_lines[0], (
-        "Windows installer 'firewall' task must have 'Flags: unchecked' so normal "
-        "installation never unexpectedly triggers a UAC prompt"
+        "Windows installer 'firewall' task must have 'Flags: unchecked' "
+        "so normal installation never unexpectedly triggers UAC"
     )
+    fw_pub_lines = [
+        line for line in content.splitlines() if 'Name: "firewallpublic";' in line
+    ]
+    assert len(fw_pub_lines) == 1
+    assert "Flags: unchecked" in fw_pub_lines[0]
+    assert "CurPageID = wpSelectTasks" in content
+    assert "FirewallTasksResetDone := True;" in content
 
     # Silent install must not auto-configure firewall unless /CONFIGUREFIREWALL is passed
     assert "ShouldConfigure := HasCommandLineSwitch('CONFIGUREFIREWALL');" in content
@@ -576,3 +585,112 @@ def test_windows_installer_firewall_task_unchecked_and_no_auto_uac() -> None:
         "if (not IsAdminInstallMode) and (not HasCommandLineSwitch('CLEANUPFIREWALL')) then"
         in content
     )
+
+
+def test_detect_lan_capabilities_reports_active_when_native_lan_holds_ports() -> None:
+    """On Windows, binding against an active SO_EXCLUSIVEADDRUSE listener must report
+    'Active (Port ...)' rather than falsely claiming 'Permission denied'.
+    """
+    from bitchat.platform.capabilities import detect_lan_capabilities
+
+    mgr = _core.NativeLanTransportManager(
+        local_peer_id="0102030405060708",
+        local_nickname="PortCheck",
+        tcp_port=0,
+        discovery_port=0,
+        bind_host="0.0.0.0",
+        broadcast_interval=60.0,
+    )
+    bound_tcp, bound_udp = mgr.start()
+    try:
+        caps = detect_lan_capabilities(udp_port=bound_udp, tcp_port=bound_tcp)
+        assert caps.udp_discovery == f"Active (Port {bound_udp})"
+        assert caps.tcp_transport == f"Active (Port {bound_tcp})"
+    finally:
+        mgr.stop()
+
+
+def test_windows_firewall_inbound_blocked_overrides_allow_rules() -> None:
+    """Windows 'Block all incoming connections' (inbound_blocked) overrides Allow rules."""
+    from bitchat.platform.windows_firewall import (
+        PROFILE_PRIVATE,
+        PROTO_TCP,
+        PROTO_UDP,
+        FirewallRuleInfo,
+        evaluate_windows_firewall_policy,
+    )
+
+    app = r"C:\Users\Alice\AppData\Local\Programs\BitChat\bitchat.exe"
+    rules = [
+        FirewallRuleInfo(
+            name="BitChat LAN Discovery (UDP 41234)",
+            application_name=app,
+            direction="in",
+            action="allow",
+            protocol=PROTO_UDP,
+            local_ports="41234",
+            profiles=PROFILE_PRIVATE,
+            enabled=True,
+        ),
+        FirewallRuleInfo(
+            name="BitChat LAN Messaging (TCP 41235)",
+            application_name=app,
+            direction="in",
+            action="allow",
+            protocol=PROTO_TCP,
+            local_ports="41235",
+            profiles=PROFILE_PRIVATE,
+            enabled=True,
+        ),
+    ]
+    diag = evaluate_windows_firewall_policy(
+        rules=rules,
+        app_path=app,
+        active_profile_mask=PROFILE_PRIVATE,
+        local_policy_modify_state="inbound_blocked",
+    )
+    assert diag.status_code == "blocked_by_existing_rule"
+    assert "Block all incoming connections" in diag.detail
+
+
+def test_lan_transport_handles_peer_lost_and_discovery_stopped_events() -> None:
+    """Native peer_lost and discovery_stopped events transition LANTransport state cleanly."""
+    from bitchat.transport.base import TransportState
+
+    transport = LANTransport(
+        local_peer_id="1122334455667788",
+        local_nickname="EventNode",
+        tcp_port=0,
+        discovery_port=0,
+    )
+    transport._is_running = True
+    transport.discovery._is_running = True
+    transport._set_state(TransportState.SCANNING)
+
+    transport._dispatch_native_event(
+        "peer_discovered",
+        "192.168.1.50:41235",
+        json.dumps(
+            {
+                "address": "192.168.1.50:41235",
+                "ip": "192.168.1.50",
+                "port": 41235,
+                "peer_id": "aabbccddeeff0011",
+                "nickname": "Peer1",
+            }
+        ),
+        None,
+    )
+    assert transport.state == TransportState.PEER_FOUND
+
+    transport._dispatch_native_event(
+        "peer_lost",
+        "192.168.1.50:41235",
+        json.dumps({"address": "192.168.1.50:41235", "peer_id": "aabbccddeeff0011"}),
+        None,
+    )
+    assert transport.state == TransportState.SCANNING
+
+    transport._dispatch_native_event("discovery_stopped", "", "{}", None)
+    assert transport.discovery._is_running is False
+    assert transport.state == TransportState.READY

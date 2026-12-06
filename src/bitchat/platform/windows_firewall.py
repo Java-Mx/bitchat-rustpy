@@ -457,6 +457,16 @@ def evaluate_windows_firewall_policy(
             "Group Policy / MDM. Your network administrator must deploy inbound "
             f"LocalSubnet rules for UDP {udp_port} and TCP {tcp_port}."
         )
+    elif local_policy_modify_state.lower() == "inbound_blocked":
+        status_code = "blocked_by_existing_rule"
+        prof_str = "/".join(active_names) if active_names else "active"
+        detail = (
+            f"Windows Defender Firewall is set to 'Block all incoming connections' "
+            f"on the {prof_str} profile, overriding all Allow rules for UDP "
+            f"{udp_port} and TCP {tcp_port}. Disable 'Blocks all incoming "
+            "connections' in Windows Security -> Firewall & network protection "
+            "if you want LAN peer discovery."
+        )
     elif conflicts:
         status_code = "blocked_by_existing_rule"
         conflict_names = ", ".join(c.display_name for c in conflicts[:3])

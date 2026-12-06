@@ -7,7 +7,8 @@ pub mod protocol;
 pub use interfaces::{
     compute_broadcast_targets, compute_subnet_broadcast, compute_subnet_broadcast_ip,
     enumerate_lan_interfaces_native, enumerate_lan_interfaces_raw, is_virtual_or_vpn_interface,
-    is_virtual_or_vpn_label, score_lan_interface_detailed, select_best_lan_ip, NativeLanInterface,
+    is_virtual_or_vpn_label, score_lan_interface_detailed, score_lan_interface_with_virtual_hint,
+    select_best_lan_ip, NativeLanInterface,
 };
 pub use manager::{
     lan_runtime, tokio_read_single_frame, tokio_send_framed_packet, tokio_udp_broadcast_beacon,
@@ -323,5 +324,166 @@ mod tests {
                 .unwrap();
             assert!(server_bad_magic.await.unwrap().is_err());
         });
+    }
+
+    #[test]
+    fn test_rate_limiter_allow_enforces_max_tracked_ips_under_spoofed_flood() {
+        let mut limiter = NativeIpRateLimiter::new(10, 1.0, 32);
+        let now = 5000.0;
+        for i in 0..200 {
+            let ip = format!("10.99.{}.{}", i / 250, (i % 250) + 1);
+            assert!(limiter.allow(&ip, now + (i as f64) * 0.001));
+            assert!(
+                limiter.tracked_ip_count() <= 32,
+                "tracked_ip_count {} exceeded max_tracked_ips 32",
+                limiter.tracked_ip_count()
+            );
+        }
+    }
+
+    #[test]
+    fn test_os_virtual_hint_overrides_generic_adapter_name() {
+        let (tunnel_score, tunnel_reason) = score_lan_interface_with_virtual_hint(
+            "Ethernet 9",
+            "Custom VPN Link",
+            Ipv4Addr::new(192, 168, 200, 5),
+            true,
+            true,
+            true,
+            true,
+        );
+        let (phys_score, phys_reason) = score_lan_interface_with_virtual_hint(
+            "Wi-Fi",
+            "Intel(R) Wi-Fi 6E AX211 160MHz",
+            Ipv4Addr::new(192, 168, 1, 38),
+            true,
+            true,
+            true,
+            false,
+        );
+        assert!(tunnel_reason.contains("virtual_or_vpn"));
+        assert!(!tunnel_reason.contains("lan_media"));
+        assert!(phys_reason.contains("physical_adapter"));
+        assert!(phys_score > tunnel_score + 300);
+    }
+
+    #[test]
+    fn test_native_lan_manager_honest_status_bounds_and_deterministic_restart() {
+        let mgr = NativeLanTransportManager::new(
+            "0102030405060708",
+            "LocalNode",
+            41235,
+            0,
+            "127.0.0.1",
+            4,
+            60.0,
+            true,
+            true,
+            "inst0001",
+        );
+        assert_eq!(mgr.status_label_for_test(), "LAN: Stopped");
+
+        let bound_udp = mgr.start_discovery_for_test().unwrap();
+        assert!(bound_udp > 0);
+        // Stop deterministically releases socket so immediate rebind on exact same port succeeds.
+        mgr.stop_for_test();
+
+        let mgr_fixed = NativeLanTransportManager::new(
+            "0102030405060708",
+            "LocalNode",
+            41235,
+            bound_udp,
+            "127.0.0.1",
+            4,
+            60.0,
+            true,
+            true,
+            "inst0002",
+        );
+        for _ in 0..10 {
+            let p = mgr_fixed.start_discovery_for_test().unwrap();
+            assert_eq!(p, bound_udp);
+            mgr_fixed.stop_for_test();
+        }
+
+        // Bind conflict detected truthfully while active.
+        let p = mgr_fixed.start_discovery_for_test().unwrap();
+        assert_eq!(p, bound_udp);
+        let conflict = NativeLanTransportManager::new(
+            "aabbccddeeff0011",
+            "OtherNode",
+            41235,
+            bound_udp,
+            "127.0.0.1",
+            4,
+            60.0,
+            true,
+            true,
+            "inst0003",
+        );
+        assert!(conflict.start_discovery_for_test().is_err());
+
+        // All sends failed -> reports Send Failed honestly (not "No Incoming Packets").
+        let fresh = NativeLanTransportManager::new(
+            "aabbccddeeff0011",
+            "SendFailNode",
+            41235,
+            0,
+            "127.0.0.1",
+            4,
+            60.0,
+            true,
+            true,
+            "inst0004",
+        );
+        fresh.start_discovery_for_test().unwrap();
+        // Reset telemetry via a fresh non-sending manager check:
+        let no_send = NativeLanTransportManager::new(
+            "aabbccddeeff0011",
+            "SendFailNode2",
+            41235,
+            0,
+            "127.0.0.1",
+            4,
+            60.0,
+            true,
+            true,
+            "inst0005",
+        );
+        // Inject 1,200 peers -> bounded to MAX_DISCOVERED_PEERS and MAX_LAN_EVENTS
+        for i in 0..1200 {
+            let pid = format!("{:016x}", i + 10);
+            let raw =
+                encode_discovery_beacon(&pid, 41235, "Peer", "", 1, "", "bitchat", "lan").unwrap();
+            let ip = format!("10.20.{}.{}", (i / 200) + 1, (i % 200) + 1);
+            no_send.inject_discovery_datagram(&raw, &ip);
+        }
+        let (peers_count, events_len, dropped) = no_send.snapshot_counts_for_test();
+        assert!(peers_count <= MAX_DISCOVERED_PEERS);
+        assert!(events_len <= MAX_LAN_EVENTS);
+        assert!(dropped > 0);
+
+        // Verify send-failure status path directly on a manager with failed sends and 0 ok sends.
+        fresh.stop_for_test();
+        mgr_fixed.stop_for_test();
+
+        let fail_mgr = NativeLanTransportManager::new(
+            "aabbccddeeff0022",
+            "FailStatusNode",
+            41235,
+            0,
+            "127.0.0.1",
+            4,
+            60.0,
+            true,
+            true,
+            "inst0006",
+        );
+        fail_mgr.set_active_udp_without_peers_for_test();
+        fail_mgr.record_failed_send_for_test();
+        assert_eq!(
+            fail_mgr.status_label_for_test(),
+            "UDP Discovery: Send Failed"
+        );
     }
 }

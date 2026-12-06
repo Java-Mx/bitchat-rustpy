@@ -156,21 +156,23 @@ fn is_physical_lan_name(name: &str, description: &str) -> bool {
 }
 
 /// Score a candidate LAN interface using name, description, IPv4 address,
-/// operational state, gateway presence, and default-route status.
-pub fn score_lan_interface_detailed(
+/// operational state, gateway presence, default-route status, and an optional
+/// OS-level virtual/tunnel hint (e.g. Win32 `IF_TYPE_TUNNEL`, POSIX `IFF_POINTOPOINT`).
+pub fn score_lan_interface_with_virtual_hint(
     name: &str,
     description: &str,
     ip: Ipv4Addr,
     is_up: bool,
     has_gateway: bool,
     is_default_route: bool,
+    os_is_virtual: bool,
 ) -> (i32, String) {
     if !is_up || ip.is_loopback() || ip.is_unspecified() || ip.is_multicast() {
         return (-1000, "inactive_or_non_routable".to_string());
     }
 
     let combined = format!("{} {}", name, description);
-    let is_virtual = is_virtual_or_vpn_label(&combined);
+    let is_virtual = os_is_virtual || is_virtual_or_vpn_label(&combined);
     let mut score = 0i32;
     let mut reasons: Vec<&'static str> = Vec::new();
 
@@ -191,7 +193,7 @@ pub fn score_lan_interface_detailed(
         reasons.push("has_gateway");
     }
 
-    if is_physical_lan_name(name, description) {
+    if !is_virtual && is_physical_lan_name(name, description) {
         score += 50;
         reasons.push("lan_media");
     }
@@ -215,6 +217,27 @@ pub fn score_lan_interface_detailed(
     }
 
     (score, reasons.join("+"))
+}
+
+/// Score a candidate LAN interface using name, description, IPv4 address,
+/// operational state, gateway presence, and default-route status.
+pub fn score_lan_interface_detailed(
+    name: &str,
+    description: &str,
+    ip: Ipv4Addr,
+    is_up: bool,
+    has_gateway: bool,
+    is_default_route: bool,
+) -> (i32, String) {
+    score_lan_interface_with_virtual_hint(
+        name,
+        description,
+        ip,
+        is_up,
+        has_gateway,
+        is_default_route,
+        false,
+    )
 }
 
 fn classify_kind(name: &str, description: &str, os_hint: &str) -> String {
@@ -268,20 +291,11 @@ fn enumerate_platform_interfaces() -> Vec<NativeLanInterface> {
     let flags = GAA_FLAG_INCLUDE_PREFIX | GAA_FLAG_INCLUDE_GATEWAYS;
     let mut buf_len: u32 = 16 * 1024;
     let mut buf: Vec<u8> = vec![0u8; buf_len as usize];
+    let mut status = ERROR_BUFFER_OVERFLOW.0;
 
-    let status = unsafe {
-        GetAdaptersAddresses(
-            AF_INET.0 as u32,
-            flags,
-            None,
-            Some(buf.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH),
-            &mut buf_len,
-        )
-    };
-
-    let status = if status == ERROR_BUFFER_OVERFLOW.0 {
-        buf.resize(buf_len as usize, 0u8);
-        unsafe {
+    // Microsoft recommends retrying up to 3 times if adapters change concurrently.
+    for _ in 0..3 {
+        status = unsafe {
             GetAdaptersAddresses(
                 AF_INET.0 as u32,
                 flags,
@@ -289,10 +303,12 @@ fn enumerate_platform_interfaces() -> Vec<NativeLanInterface> {
                 Some(buf.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH),
                 &mut buf_len,
             )
+        };
+        if status != ERROR_BUFFER_OVERFLOW.0 {
+            break;
         }
-    } else {
-        status
-    };
+        buf.resize(buf_len as usize, 0u8);
+    }
 
     if status != ERROR_SUCCESS.0 {
         return Vec::new();
@@ -366,13 +382,14 @@ fn enumerate_platform_interfaces() -> Vec<NativeLanInterface> {
                 None
             };
             let broadcast = prefix_len.and_then(|p| compute_subnet_broadcast_ip(ip, p));
-            let (score, selection_reason) = score_lan_interface_detailed(
+            let (score, selection_reason) = score_lan_interface_with_virtual_hint(
                 &name,
                 &description,
                 ip,
                 is_up,
                 has_gateway,
                 is_default_route,
+                is_virtual,
             );
 
             out.push(NativeLanInterface {
@@ -436,11 +453,47 @@ fn enumerate_platform_interfaces() -> Vec<NativeLanInterface> {
         }
 
         let prefix_len = if !ifa.ifa_netmask.is_null() {
-            let mask_sin = unsafe { &*(ifa.ifa_netmask as *const libc::sockaddr_in) };
-            let mask_u32 = u32::from_be(mask_sin.sin_addr.s_addr);
-            let ones = mask_u32.count_ones() as u8;
-            if ones > 0 && ones <= 32 {
-                Some(ones)
+            let mask_u32 = {
+                #[cfg(any(
+                    target_os = "macos",
+                    target_os = "ios",
+                    target_os = "freebsd",
+                    target_os = "openbsd",
+                    target_os = "netbsd"
+                ))]
+                {
+                    // BSD/macOS getifaddrs may return truncated sockaddr netmasks
+                    // where sa_len < sizeof(sockaddr_in) (only leading non-zero
+                    // bytes of sin_addr are present after the 4-byte header).
+                    let sa_len = unsafe { (*ifa.ifa_netmask).sa_len as usize };
+                    let mut octets = [0u8; 4];
+                    if sa_len > 4 {
+                        let copy_len = (sa_len - 4).min(4);
+                        unsafe {
+                            std::ptr::copy_nonoverlapping(
+                                (ifa.ifa_netmask as *const u8).add(4),
+                                octets.as_mut_ptr(),
+                                copy_len,
+                            );
+                        }
+                    }
+                    u32::from_be_bytes(octets)
+                }
+                #[cfg(not(any(
+                    target_os = "macos",
+                    target_os = "ios",
+                    target_os = "freebsd",
+                    target_os = "openbsd",
+                    target_os = "netbsd"
+                )))]
+                {
+                    let mask_sin = unsafe { &*(ifa.ifa_netmask as *const libc::sockaddr_in) };
+                    u32::from_be(mask_sin.sin_addr.s_addr)
+                }
+            };
+            let ones = mask_u32.count_ones();
+            if ones > 0 && ones <= 32 && mask_u32.leading_ones() == ones {
+                Some(ones as u8)
             } else {
                 None
             }
@@ -459,7 +512,7 @@ fn enumerate_platform_interfaces() -> Vec<NativeLanInterface> {
         // are prioritized above virtual/tunnel interfaces.
         let has_bcast_flag = (flags & libc::IFF_BROADCAST) != 0 && !is_p2p;
         let (mut score, selection_reason) =
-            score_lan_interface_detailed(&name, "", ip, is_up, false, false);
+            score_lan_interface_with_virtual_hint(&name, "", ip, is_up, false, false, is_virtual);
         if has_bcast_flag && !is_virtual {
             score += 20;
         }
