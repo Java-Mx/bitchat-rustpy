@@ -468,6 +468,15 @@ def test_native_discovery_security_malformed_flooding_and_event_queue_bounds() -
     assert telem3["discovered_peers_count"] <= 256
 
 
+async def _assert_stream_closed(reader: asyncio.StreamReader) -> None:
+    """Assert the server closed the TCP stream (clean EOF or RST on macOS/BSD)."""
+    try:
+        data = await asyncio.wait_for(reader.read(16), timeout=2.0)
+    except (ConnectionResetError, BrokenPipeError):
+        return
+    assert data == b""
+
+
 @pytest.mark.asyncio
 async def test_native_tcp_oversized_frame_and_connection_cap_and_udp_bind_conflict() -> (
     None
@@ -490,8 +499,7 @@ async def test_native_tcp_oversized_frame_and_connection_cap_and_udp_bind_confli
         r_bad, w_bad = await asyncio.open_connection("127.0.0.1", bound_tcp)
         w_bad.write(b"BAD!\x00\x00\x00\x04abcd")
         await w_bad.drain()
-        data = await asyncio.wait_for(r_bad.read(16), timeout=2.0)
-        assert data == b""
+        await _assert_stream_closed(r_bad)
         w_bad.close()
         await w_bad.wait_closed()
 
@@ -499,8 +507,7 @@ async def test_native_tcp_oversized_frame_and_connection_cap_and_udp_bind_confli
         r_big, w_big = await asyncio.open_connection("127.0.0.1", bound_tcp)
         w_big.write(b"BC\x01\x00" + struct.pack(">I", 70_000))
         await w_big.drain()
-        data2 = await asyncio.wait_for(r_big.read(16), timeout=2.0)
-        assert data2 == b""
+        await _assert_stream_closed(r_big)
         w_big.close()
         await w_big.wait_closed()
 
@@ -512,10 +519,9 @@ async def test_native_tcp_oversized_frame_and_connection_cap_and_udp_bind_confli
             conns.append(await asyncio.open_connection("127.0.0.1", bound_tcp))
         await _wait_until(lambda: len(mgr.connected_peers()) == 2)
 
-        # 3rd inbound connection must be rejected (EOF)
+        # 3rd inbound connection must be rejected (EOF or RST)
         r3, w3 = await asyncio.open_connection("127.0.0.1", bound_tcp)
-        eof3 = await asyncio.wait_for(r3.read(16), timeout=2.0)
-        assert eof3 == b""
+        await _assert_stream_closed(r3)
         w3.close()
         await w3.wait_closed()
         for _, w in conns:
@@ -694,3 +700,60 @@ def test_lan_transport_handles_peer_lost_and_discovery_stopped_events() -> None:
     transport._dispatch_native_event("discovery_stopped", "", "{}", None)
     assert transport.discovery._is_running is False
     assert transport.state == TransportState.READY
+
+
+def test_lan_transport_reuses_canonical_native_handle_without_self_disconnect() -> None:
+    """Concurrent connect_peer and event-pump connection_established must not disconnect the peer."""
+    from bitchat.network.transport import _NativeLANConnectionHandle
+    from bitchat.protocol.constants import MessageType
+    from bitchat.protocol.packet import BitchatPacket
+
+    disconnected: list[str] = []
+
+    class _FakeNative:
+        def connected_peers(self) -> list[str]:
+            return ["127.0.0.1:41235"]
+
+        def is_inbound_connection(self, _addr: str) -> bool:
+            return False
+
+        def disconnect_peer(self, addr: str) -> bool:
+            disconnected.append(addr)
+            return True
+
+    transport = LANTransport(
+        local_peer_id="1122334455667788",
+        local_nickname="LocalNode",
+        tcp_port=0,
+        discovery_port=0,
+    )
+    transport._native = _FakeNative()
+
+    # 1. Event pump establishes connection and packet binds canonical peer_id key
+    transport._dispatch_native_event(
+        "connection_established",
+        "127.0.0.1:41235",
+        json.dumps({"address": "127.0.0.1:41235", "inbound": False}),
+        None,
+    )
+    h1 = transport._connections["127.0.0.1:41235"]
+    pkt = BitchatPacket.create(
+        message_type=MessageType.Announce,
+        sender_id=bytes.fromhex("aabbccddeeff0011"),
+        payload=b"RemoteNode",
+    )
+    transport._handle_packet_received(pkt, "127.0.0.1:41235")
+
+    # 2. Canonical handle lookup must return the identical object
+    h2 = transport._get_or_create_native_handle("127.0.0.1:41235", is_inbound=False)
+    assert h2 is h1
+
+    # 3. Even if two distinct wrapper instances share the same peer_address,
+    # _handle_packet_received must NEVER close the underlying socket.
+    transport._connections["127.0.0.1:41235"] = _NativeLANConnectionHandle(
+        peer_address="127.0.0.1:41235",
+        native=transport._native,
+        is_inbound=False,
+    )
+    transport._handle_packet_received(pkt, "127.0.0.1:41235")
+    assert disconnected == []

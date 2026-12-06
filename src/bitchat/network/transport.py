@@ -502,10 +502,8 @@ class LANTransport(BaseTransport):
 
         elif event_type == "connection_established":
             is_inbound = bool(detail.get("inbound", False))
-            handle = _NativeLANConnectionHandle(
-                peer_address=peer_address,
-                native=self._native,
-                is_inbound=is_inbound,
+            handle = self._get_or_create_native_handle(
+                peer_address, is_inbound=is_inbound
             )
             peer_key = self._get_peer_key(peer_address)
             self._connections[peer_address] = handle
@@ -594,6 +592,20 @@ class LANTransport(BaseTransport):
         local_endpoint = f"{local_ip}:{local_port}"
         return local_endpoint < remote_addr
 
+    def _get_or_create_native_handle(
+        self, peer_address: str, *, is_inbound: bool
+    ) -> _NativeLANConnectionHandle:
+        """Return the canonical handle for a native peer address without duplicates."""
+        existing = self._connections.get(peer_address)
+        if isinstance(existing, _NativeLANConnectionHandle):
+            existing.is_inbound = is_inbound
+            return existing
+        return _NativeLANConnectionHandle(
+            peer_address=peer_address,
+            native=self._native,
+            is_inbound=is_inbound,
+        )
+
     def _find_existing_connection(self, address: str) -> Any | None:
         """Find an existing active connection (native or test-injected)."""
         conn = self._connections.get(address)
@@ -623,9 +635,8 @@ class LANTransport(BaseTransport):
             if native_addr == address or (
                 not ip.startswith("127.") and native_addr.split(":", 1)[0] == ip
             ):
-                return _NativeLANConnectionHandle(
-                    peer_address=native_addr,
-                    native=self._native,
+                return self._get_or_create_native_handle(
+                    native_addr,
                     is_inbound=bool(self._native.is_inbound_connection(native_addr)),
                 )
 
@@ -650,7 +661,12 @@ class LANTransport(BaseTransport):
 
         peer_key = self._get_peer_key(connection.peer_address)
         existing = self._find_existing_connection(connection.peer_address)
-        if existing and existing.is_ready and existing is not connection:
+        if (
+            existing
+            and existing.is_ready
+            and existing is not connection
+            and existing.peer_address != connection.peer_address
+        ):
             if existing.is_inbound:
                 self._spawn_task(connection.close())
                 return
@@ -718,6 +734,7 @@ class LANTransport(BaseTransport):
             and existing.is_ready
             and conn
             and conn.is_ready
+            and existing.peer_address != conn.peer_address
         ):
             if self._should_keep_outbound(sender_id_hex, peer_address):
                 to_keep = existing if not existing.is_inbound else conn
@@ -1119,16 +1136,18 @@ class LANTransport(BaseTransport):
             resolved_addr = await asyncio.to_thread(
                 self._native.connect_peer, address, int(max(0.1, timeout) * 1000)
             )
-            handle = _NativeLANConnectionHandle(
-                peer_address=str(resolved_addr),
-                native=self._native,
-                is_inbound=bool(self._native.is_inbound_connection(str(resolved_addr))),
-            )
+            resolved_str = str(resolved_addr)
+            is_inbound = bool(self._native.is_inbound_connection(resolved_str))
             async with self._lock:
-                self._connections[str(resolved_addr)] = handle
-                peer_key = self._get_peer_key(str(resolved_addr))
+                handle = self._get_or_create_native_handle(
+                    resolved_str, is_inbound=is_inbound
+                )
+                self._connections[resolved_str] = handle
+                peer_key = self._address_to_peer_key.get(
+                    resolved_str
+                ) or self._get_peer_key(resolved_str)
                 self._peer_connections[peer_key] = handle
-                self._address_to_peer_key[str(resolved_addr)] = peer_key
+                self._address_to_peer_key[resolved_str] = peer_key
             self._drain_native_events_now()
             self._set_state(TransportState.CONNECTED)
             return handle

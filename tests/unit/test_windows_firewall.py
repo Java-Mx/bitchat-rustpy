@@ -736,16 +736,21 @@ async def test_settings_network_ui_displays_firewall_and_requires_consent_on_con
     async with app.run_test(size=(120, 60)) as pilot:
         screen = SettingsScreen(initial_category="network")
         await app.push_screen(screen)
-        await pilot.pause(0.2)
-
         fw_static = screen.query_one("#settings-network-firewall", Static)
+        for _ in range(60):
+            if "LAN Firewall: Blocked by Existing Rule" in str(fw_static.render()):
+                break
+            await pilot.pause(0.05)
         assert "LAN Firewall: Blocked by Existing Rule" in str(fw_static.render())
 
         # Pressing Repair must open FirewallRepairConfirmModal before mutating anything
         repair_btn = screen.query_one("#btn-settings-firewall-repair", Button)
         assert repair_btn.disabled is False
         repair_btn.press()
-        await pilot.pause(0.15)
+        for _ in range(40):
+            if isinstance(app.screen, FirewallRepairConfirmModal):
+                break
+            await pilot.pause(0.05)
         assert isinstance(app.screen, FirewallRepairConfirmModal)
         assert repair_calls == []
 
@@ -768,7 +773,12 @@ async def test_settings_network_ui_displays_firewall_and_requires_consent_on_con
 
         # Approving Private + Public triggers repair with explicit flags
         modal_screen.query_one("#btn-fw-allow-public", Button).press()
-        await pilot.pause(0.25)
+        for _ in range(60):
+            if len(repair_calls) == 1 and "LAN Firewall: Configured" in str(
+                fw_static.render()
+            ):
+                break
+            await pilot.pause(0.05)
 
         assert len(repair_calls) == 1
         assert repair_calls[0]["allow_public"] is True
