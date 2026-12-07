@@ -9,6 +9,7 @@
 //! - Lifecycle & Shutdown (`NativeShutdownCoordinator`)
 
 pub mod lifecycle;
+pub mod session;
 
 use std::path::PathBuf;
 

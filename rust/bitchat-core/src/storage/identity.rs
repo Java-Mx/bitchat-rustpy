@@ -1,0 +1,453 @@
+//! Pure-Rust Local Identity Persistence & Zeroization (Stage 6).
+//!
+//! 100% backward-compatible with BitChat's `~/.bitchat/identity.json` format:
+//! ```json
+//! {
+//!   "x25519_private": "<64 lowercase hex chars>",
+//!   "ed25519_private": "<64 lowercase hex chars>",
+//!   "fingerprint": "<64 lowercase hex SHA-256(x25519_public)>",
+//!   "peer_id": "<16 lowercase hex first 8 bytes>"
+//! }
+//! ```
+//!
+//! Security properties:
+//! - Private key bytes are zeroized on drop (`Zeroize`).
+//! - `Debug` never prints private key material.
+//! - Atomic write (same-directory temp file + `sync_all` + rename).
+//! - Restrictive permissions (`0o600` on Unix; best-effort user-only ACL on Windows).
+//! - Cross-process advisory lock file (`identity.json.lock`) with stale-lock recovery.
+//! - Corrupt identity files are preserved to `identity.json.corrupt.<unix_ts>` before recovery.
+//! - Security mode `"maximum"` uses strictly ephemeral in-memory identities without touching disk.
+
+use std::fmt;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use rand_core::{OsRng, RngCore};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use zeroize::Zeroize;
+
+use crate::crypto::{ed25519_public_from_private_slice, x25519_public_from_private_slice};
+use crate::errors::CoreError;
+
+const LOCK_STALE_SECS: u64 = 30;
+const LOCK_WAIT_TIMEOUT_MS: u64 = 3_000;
+const LOCK_POLL_MS: u64 = 25;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IdentityLoadOutcome {
+    LoadedExisting,
+    CreatedNew,
+    EphemeralMaximumPrivacy,
+    RecoveredFromCorruption { backup_path: PathBuf },
+}
+
+#[derive(Serialize, Deserialize)]
+struct IdentityFileJson {
+    x25519_private: String,
+    ed25519_private: String,
+    #[serde(default)]
+    fingerprint: Option<String>,
+    #[serde(default)]
+    peer_id: Option<String>,
+}
+
+/// Authoritative local cryptographic identity (X25519 + Ed25519).
+#[derive(Clone)]
+pub struct LocalIdentity {
+    x25519_private: [u8; 32],
+    x25519_public: [u8; 32],
+    ed25519_private: [u8; 32],
+    ed25519_public: [u8; 32],
+    fingerprint: String,
+    peer_id: String,
+    ephemeral: bool,
+}
+
+impl Drop for LocalIdentity {
+    fn drop(&mut self) {
+        self.x25519_private.zeroize();
+        self.ed25519_private.zeroize();
+    }
+}
+
+impl fmt::Debug for LocalIdentity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LocalIdentity")
+            .field("peer_id", &self.peer_id)
+            .field("fingerprint", &self.fingerprint)
+            .field("ephemeral", &self.ephemeral)
+            .field("x25519_private", &"[REDACTED]")
+            .field("ed25519_private", &"[REDACTED]")
+            .finish()
+    }
+}
+
+fn hex_encode_lower(bytes: &[u8]) -> String {
+    let mut s = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        use std::fmt::Write as _;
+        let _ = write!(&mut s, "{b:02x}");
+    }
+    s
+}
+
+fn decode_hex_32(raw: &str, label: &str) -> Result<[u8; 32], CoreError> {
+    let clean = raw.trim();
+    if clean.len() != 64 || !clean.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(CoreError::invalid_key(format!(
+            "Invalid {label}: expected 64 hex characters"
+        )));
+    }
+    let mut out = [0u8; 32];
+    let bytes = clean.as_bytes();
+    for (i, slot) in out.iter_mut().enumerate() {
+        let hi = hex_nibble(bytes[i * 2])?;
+        let lo = hex_nibble(bytes[i * 2 + 1])?;
+        *slot = (hi << 4) | lo;
+    }
+    Ok(out)
+}
+
+fn hex_nibble(b: u8) -> Result<u8, CoreError> {
+    match b {
+        b'0'..=b'9' => Ok(b - b'0'),
+        b'a'..=b'f' => Ok(b - b'a' + 10),
+        b'A'..=b'F' => Ok(b - b'A' + 10),
+        _ => Err(CoreError::invalid_key("Invalid hex digit in identity key")),
+    }
+}
+
+fn now_unix_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+struct AdvisoryFileLock {
+    lock_path: PathBuf,
+}
+
+impl AdvisoryFileLock {
+    fn acquire(target_path: &Path) -> Result<Self, CoreError> {
+        if let Some(parent) = target_path.parent() {
+            fs::create_dir_all(parent).map_err(|e| {
+                CoreError::configuration(format!("Failed creating identity directory: {e}"))
+            })?;
+        }
+        let file_name = target_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("identity.json");
+        let lock_path = target_path.with_file_name(format!("{file_name}.lock"));
+
+        let deadline = std::time::Instant::now() + Duration::from_millis(LOCK_WAIT_TIMEOUT_MS);
+        loop {
+            match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&lock_path)
+            {
+                Ok(mut f) => {
+                    let _ = writeln!(f, "pid={} ts={}", std::process::id(), now_unix_secs());
+                    return Ok(Self { lock_path });
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    // Check for stale lock file
+                    if let Ok(meta) = fs::metadata(&lock_path) {
+                        if let Ok(modified) = meta.modified() {
+                            if let Ok(age) = SystemTime::now().duration_since(modified) {
+                                if age.as_secs() >= LOCK_STALE_SECS {
+                                    let _ = fs::remove_file(&lock_path);
+                                    continue;
+                                }
+                            }
+                        }
+                    }
+                    if std::time::Instant::now() >= deadline {
+                        return Err(CoreError::configuration(format!(
+                            "Timed out waiting for identity lock: {}",
+                            lock_path.display()
+                        )));
+                    }
+                    thread::sleep(Duration::from_millis(LOCK_POLL_MS));
+                }
+                Err(e) => {
+                    return Err(CoreError::configuration(format!(
+                        "Failed acquiring identity lock: {e}"
+                    )));
+                }
+            }
+        }
+    }
+}
+
+impl Drop for AdvisoryFileLock {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.lock_path);
+    }
+}
+
+fn apply_restrictive_permissions(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(user) = std::env::var("USERNAME") {
+            let trimmed = user.trim();
+            if !trimmed.is_empty() {
+                let grant = format!("{trimmed}:(R,W)");
+                let _ = std::process::Command::new("icacls")
+                    .arg(path)
+                    .args(["/inheritance:r", "/grant:r", &grant])
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+            }
+        }
+    }
+}
+
+impl LocalIdentity {
+    /// Generate a fresh cryptographic identity using OS CSPRNG.
+    pub fn generate(ephemeral: bool) -> Result<Self, CoreError> {
+        let mut x25519_priv = [0u8; 32];
+        let mut ed25519_priv = [0u8; 32];
+        OsRng.fill_bytes(&mut x25519_priv);
+        OsRng.fill_bytes(&mut ed25519_priv);
+        let res = Self::from_private_keys(x25519_priv, ed25519_priv, ephemeral);
+        x25519_priv.zeroize();
+        ed25519_priv.zeroize();
+        res
+    }
+
+    /// Reconstruct a verified `LocalIdentity` from raw 32-byte X25519 and Ed25519 private keys.
+    pub fn from_private_keys(
+        x25519_private: [u8; 32],
+        ed25519_private: [u8; 32],
+        ephemeral: bool,
+    ) -> Result<Self, CoreError> {
+        let x25519_public = x25519_public_from_private_slice(&x25519_private)?;
+        let ed25519_public = ed25519_public_from_private_slice(&ed25519_private)?;
+        let digest = Sha256::digest(x25519_public);
+        let fingerprint = hex_encode_lower(&digest);
+        let peer_id = fingerprint[..16].to_string();
+        Ok(Self {
+            x25519_private,
+            x25519_public,
+            ed25519_private,
+            ed25519_public,
+            fingerprint,
+            peer_id,
+            ephemeral,
+        })
+    }
+
+    /// Load and cryptographically verify an existing `identity.json`.
+    pub fn load_from_file(path: &Path) -> Result<Self, CoreError> {
+        let content = fs::read_to_string(path).map_err(|e| {
+            CoreError::configuration(format!(
+                "Failed reading identity file {}: {e}",
+                path.display()
+            ))
+        })?;
+        let parsed: IdentityFileJson = serde_json::from_str(&content)
+            .map_err(|e| CoreError::configuration(format!("Corrupted identity JSON: {e}")))?;
+        let mut x25519_priv = decode_hex_32(&parsed.x25519_private, "x25519_private")?;
+        let mut ed25519_priv = decode_hex_32(&parsed.ed25519_private, "ed25519_private")?;
+        let identity = Self::from_private_keys(x25519_priv, ed25519_priv, false);
+        x25519_priv.zeroize();
+        ed25519_priv.zeroize();
+        let identity = identity?;
+
+        if let Some(recorded_fp) = parsed.fingerprint.as_deref() {
+            let clean = recorded_fp.trim().to_ascii_lowercase();
+            if !clean.is_empty() && clean != identity.fingerprint {
+                return Err(CoreError::authentication(
+                    "Identity file fingerprint does not match derived X25519 public key",
+                ));
+            }
+        }
+        if let Some(recorded_pid) = parsed.peer_id.as_deref() {
+            let clean = recorded_pid.trim().to_ascii_lowercase();
+            if !clean.is_empty() && clean != identity.peer_id {
+                return Err(CoreError::authentication(
+                    "Identity file peer_id does not match derived X25519 public key",
+                ));
+            }
+        }
+        Ok(identity)
+    }
+
+    /// Persist this identity atomically to `path` with restrictive permissions.
+    pub fn save_to_file(&self, path: &Path) -> Result<(), CoreError> {
+        if self.ephemeral {
+            return Err(CoreError::configuration(
+                "Refusing to persist an ephemeral maximum-privacy identity to disk",
+            ));
+        }
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|e| {
+                CoreError::configuration(format!("Failed creating identity directory: {e}"))
+            })?;
+        }
+        let mut payload = IdentityFileJson {
+            x25519_private: hex_encode_lower(&self.x25519_private),
+            ed25519_private: hex_encode_lower(&self.ed25519_private),
+            fingerprint: Some(self.fingerprint.clone()),
+            peer_id: Some(self.peer_id.clone()),
+        };
+        let mut serialized = serde_json::to_string_pretty(&payload).map_err(|e| {
+            CoreError::configuration(format!("Failed serializing identity JSON: {e}"))
+        })?;
+        payload.x25519_private.zeroize();
+        payload.ed25519_private.zeroize();
+
+        static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+        let pid = std::process::id();
+        let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let file_name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("identity.json");
+        let tmp_path = path.with_file_name(format!(".{file_name}.{pid}.{stamp}.{seq}.tmp"));
+
+        let write_res = (|| -> std::io::Result<()> {
+            let mut opts = OpenOptions::new();
+            opts.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                opts.mode(0o600);
+            }
+            let mut f = opts.open(&tmp_path)?;
+            f.write_all(serialized.as_bytes())?;
+            f.write_all(b"\n")?;
+            f.flush()?;
+            f.sync_all()?;
+            Ok(())
+        })();
+        serialized.zeroize();
+
+        if let Err(e) = write_res {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(CoreError::configuration(format!(
+                "Failed writing temporary identity file: {e}"
+            )));
+        }
+
+        apply_restrictive_permissions(&tmp_path);
+
+        if let Err(first_err) = fs::rename(&tmp_path, path) {
+            #[cfg(target_os = "windows")]
+            {
+                if path.exists() {
+                    if let Err(copy_err) = fs::copy(&tmp_path, path) {
+                        let _ = fs::remove_file(&tmp_path);
+                        return Err(CoreError::configuration(format!(
+                            "Failed replacing identity file: {first_err}; fallback copy failed: {copy_err}"
+                        )));
+                    }
+                    let _ = fs::remove_file(&tmp_path);
+                    apply_restrictive_permissions(path);
+                    return Ok(());
+                }
+            }
+            let _ = fs::remove_file(&tmp_path);
+            return Err(CoreError::configuration(format!(
+                "Failed replacing identity file atomically: {first_err}"
+            )));
+        }
+
+        apply_restrictive_permissions(path);
+        Ok(())
+    }
+
+    /// Load an existing identity or create a new one with cross-process locking
+    /// and automatic corrupt-file backup recovery.
+    ///
+    /// When `ephemeral_mode` is `true` (`security_mode == "maximum"`), generates
+    /// a fresh in-memory identity per launch and never reads or writes disk.
+    pub fn load_or_create(
+        path: &Path,
+        ephemeral_mode: bool,
+    ) -> Result<(Self, IdentityLoadOutcome), CoreError> {
+        if ephemeral_mode {
+            let id = Self::generate(true)?;
+            return Ok((id, IdentityLoadOutcome::EphemeralMaximumPrivacy));
+        }
+
+        let _lock = AdvisoryFileLock::acquire(path)?;
+        if path.exists() {
+            match Self::load_from_file(path) {
+                Ok(id) => return Ok((id, IdentityLoadOutcome::LoadedExisting)),
+                Err(_) => {
+                    let ts = now_unix_secs();
+                    let file_name = path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("identity.json");
+                    let backup_path = path.with_file_name(format!("{file_name}.corrupt.{ts}"));
+                    let _ = fs::rename(path, &backup_path);
+                    let fresh = Self::generate(false)?;
+                    fresh.save_to_file(path)?;
+                    return Ok((
+                        fresh,
+                        IdentityLoadOutcome::RecoveredFromCorruption { backup_path },
+                    ));
+                }
+            }
+        }
+
+        let fresh = Self::generate(false)?;
+        fresh.save_to_file(path)?;
+        Ok((fresh, IdentityLoadOutcome::CreatedNew))
+    }
+
+    pub fn x25519_private_bytes(&self) -> &[u8; 32] {
+        &self.x25519_private
+    }
+
+    pub fn x25519_public_bytes(&self) -> &[u8; 32] {
+        &self.x25519_public
+    }
+
+    pub fn ed25519_private_bytes(&self) -> &[u8; 32] {
+        &self.ed25519_private
+    }
+
+    pub fn ed25519_public_bytes(&self) -> &[u8; 32] {
+        &self.ed25519_public
+    }
+
+    pub fn fingerprint(&self) -> &str {
+        &self.fingerprint
+    }
+
+    pub fn peer_id(&self) -> &str {
+        &self.peer_id
+    }
+
+    pub fn is_ephemeral(&self) -> bool {
+        self.ephemeral
+    }
+
+    /// Explicitly zeroize private key material in memory (used during coordinated shutdown).
+    pub fn zeroize_secrets(&mut self) {
+        self.x25519_private.zeroize();
+        self.ed25519_private.zeroize();
+    }
+}

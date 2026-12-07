@@ -16,6 +16,7 @@ pub mod noise;
 pub mod peers;
 pub mod protocol;
 pub mod settings;
+pub mod storage;
 pub mod telemetry;
 
 /// Authoritative native Rust core crate version (usable without Python).

@@ -172,6 +172,7 @@ pub struct NativePeerRegistry {
     local_peer_id: Option<String>,
     local_nickname: Option<String>,
     local_addresses: Vec<String>,
+    allow_loopback: bool,
     records: HashMap<String, PeerRecord>,
     blocked_ids: HashMap<String, String>,
     events: VecDeque<PeerRegistryEvent>,
@@ -183,6 +184,7 @@ impl NativePeerRegistry {
             local_peer_id: None,
             local_nickname: None,
             local_addresses: Vec::new(),
+            allow_loopback: false,
             records: HashMap::new(),
             blocked_ids: HashMap::new(),
             events: VecDeque::with_capacity(MAX_PEER_EVENTS),
@@ -200,9 +202,15 @@ impl NativePeerRegistry {
         self.events.push_back(ev);
     }
 
+    /// Opt-in loopback allowance strictly for local multi-node integration tests.
+    /// Production runtime leaves this `false` so localhost peers are filtered out.
+    pub fn set_allow_loopback(&mut self, allow: bool) {
+        self.allow_loopback = allow;
+    }
+
     fn is_self_peer(&self, address: &str, peer_id: Option<&str>, nickname: Option<&str>) -> bool {
         let clean_addr = address.trim();
-        if is_loopback_addr(clean_addr) {
+        if !self.allow_loopback && is_loopback_addr(clean_addr) {
             return true;
         }
         if self

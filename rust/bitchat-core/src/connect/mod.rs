@@ -315,6 +315,7 @@ pub struct NativeConnectManager {
     events: VecDeque<ConnectEvent>,
     local_peer_id: Option<String>,
     local_addresses: Vec<String>,
+    allow_loopback: bool,
     default_timeout_secs: f64,
     max_retries: u32,
     base_retry_delay_ms: u64,
@@ -343,6 +344,7 @@ impl NativeConnectManager {
             events: VecDeque::with_capacity(MAX_CONNECT_EVENTS),
             local_peer_id: None,
             local_addresses: Vec::new(),
+            allow_loopback: false,
             default_timeout_secs: default_timeout_secs.clamp(1.0, 120.0),
             max_retries,
             base_retry_delay_ms: DEFAULT_BASE_RETRY_DELAY_MS,
@@ -500,6 +502,12 @@ impl NativeConnectManager {
         Ok(())
     }
 
+    /// Opt-in loopback allowance strictly for local multi-node integration tests.
+    /// Production runtime leaves this `false` so localhost connections are rejected.
+    pub fn set_allow_loopback(&mut self, allow: bool) {
+        self.allow_loopback = allow;
+    }
+
     pub fn validate_connection_request_inner(
         &self,
         target: &str,
@@ -517,7 +525,7 @@ impl NativeConnectManager {
                 "Cannot initiate peer connection while in Offline Mode. Select Bluetooth or LAN first.",
             ));
         }
-        if is_loopback_target(&clean) {
+        if !self.allow_loopback && is_loopback_target(&clean) {
             return Err(CoreError::validation(
                 "Cannot connect to local loopback address.",
             ));
