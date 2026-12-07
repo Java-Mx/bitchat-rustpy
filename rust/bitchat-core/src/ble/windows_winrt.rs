@@ -39,7 +39,7 @@ use windows::Foundation::{EventRegistrationToken, TypedEventHandler};
 use windows::Storage::Streams::{DataReader, DataWriter, IBuffer};
 
 use crate::ble::advertisement::{
-    bitchat_service_uuid_bytes, encode_ble_manufacturer_payload, match_bitchat_advertisement,
+    bitchat_service_uuid_bytes, encode_ble_manufacturer_payload_bytes, match_bitchat_advertisement,
     validate_gatt_characteristic,
 };
 use crate::ble::types::{
@@ -1304,7 +1304,7 @@ impl WindowsBleBackend {
         } else {
             None
         };
-        let payload = match encode_ble_manufacturer_payload(
+        let payload = match encode_ble_manufacturer_payload_bytes(
             &bitchat_service_uuid_bytes(),
             peer_bytes.as_deref(),
         ) {

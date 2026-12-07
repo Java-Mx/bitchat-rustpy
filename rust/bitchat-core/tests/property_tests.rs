@@ -9,7 +9,7 @@
 
 use _bitchat_core::ble::advertisement::{
     bitchat_service_uuid_bytes, compute_ble_write_chunk_size, decode_ble_manufacturer_payload,
-    encode_ble_manufacturer_payload, extract_ble_service_data_peer_id, normalize_uuid,
+    encode_ble_manufacturer_payload_bytes, extract_ble_service_data_peer_id, normalize_uuid,
     validate_gatt_characteristic,
 };
 use _bitchat_core::ble::connection::NativeBleConnectionEngine;
@@ -219,7 +219,7 @@ proptest! {
         prop_assume!(peer_id != [0u8; 8] && peer_id != [0xffu8; 8]);
         let svc = bitchat_service_uuid_bytes();
         let peer_hex = hex_encode_lower(&peer_id);
-        let encoded = encode_ble_manufacturer_payload(&svc, Some(&peer_id)).unwrap();
+        let encoded = encode_ble_manufacturer_payload_bytes(&svc, Some(&peer_id)).unwrap();
         let (matched, decoded_peer) = decode_ble_manufacturer_payload(&encoded, &svc);
         prop_assert!(matched);
         prop_assert_eq!(decoded_peer, Some(peer_hex));

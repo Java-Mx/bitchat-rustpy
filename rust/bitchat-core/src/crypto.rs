@@ -14,6 +14,7 @@ use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac};
 use pbkdf2::pbkdf2_hmac;
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
 use rand_core::{OsRng, RngCore};
 use sha2::{Digest, Sha256};
@@ -200,87 +201,88 @@ pub fn sha256_hex(data: &[u8]) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// PyO3 Exposed Functions
+// Pure-Rust Cryptographic API (shared by Rust frontends, tests, and PyO3)
 // ---------------------------------------------------------------------------
 
-#[pyfunction]
-pub fn ed25519_generate_signing_key() -> PyResult<Vec<u8>> {
+pub fn ed25519_generate_signing_key_bytes() -> [u8; ED25519_PRIVATE_KEY_SIZE] {
     let mut seed = [0u8; ED25519_PRIVATE_KEY_SIZE];
     OsRng.fill_bytes(&mut seed);
     let signing_key = SigningKey::from_bytes(&seed);
     seed.zeroize();
-    Ok(signing_key.to_bytes().to_vec())
+    signing_key.to_bytes()
 }
 
-#[pyfunction]
-pub fn ed25519_public_key_from_private(private_key_bytes: &[u8]) -> PyResult<Vec<u8>> {
+pub fn ed25519_public_from_private_slice(
+    private_key_bytes: &[u8],
+) -> Result<[u8; ED25519_PUBLIC_KEY_SIZE], CoreError> {
     if private_key_bytes.len() != ED25519_PRIVATE_KEY_SIZE {
         return Err(CoreError::invalid_key(format!(
             "Ed25519 private key must be {} bytes, got {}",
             ED25519_PRIVATE_KEY_SIZE,
             private_key_bytes.len()
-        ))
-        .into());
+        )));
     }
     let mut seed = [0u8; ED25519_PRIVATE_KEY_SIZE];
     seed.copy_from_slice(private_key_bytes);
     let signing_key = SigningKey::from_bytes(&seed);
     seed.zeroize();
-    Ok(signing_key.verifying_key().to_bytes().to_vec())
+    Ok(signing_key.verifying_key().to_bytes())
 }
 
-#[pyfunction]
-pub fn ed25519_load_public_key(public_key_bytes: &[u8]) -> PyResult<Vec<u8>> {
+pub fn ed25519_load_public_key_slice(
+    public_key_bytes: &[u8],
+) -> Result<[u8; ED25519_PUBLIC_KEY_SIZE], CoreError> {
     if public_key_bytes.len() != ED25519_PUBLIC_KEY_SIZE {
         return Err(CoreError::invalid_key(format!(
             "Ed25519 public key must be {} bytes, got {}",
             ED25519_PUBLIC_KEY_SIZE,
             public_key_bytes.len()
-        ))
-        .into());
+        )));
     }
     let mut arr = [0u8; ED25519_PUBLIC_KEY_SIZE];
     arr.copy_from_slice(public_key_bytes);
     VerifyingKey::from_bytes(&arr)
         .map_err(|_| CoreError::invalid_key("Invalid Ed25519 public key"))?;
-    Ok(arr.to_vec())
+    Ok(arr)
 }
 
-#[pyfunction]
-pub fn ed25519_sign(private_key_bytes: &[u8], data: &[u8]) -> PyResult<Vec<u8>> {
+pub fn ed25519_sign_slice(
+    private_key_bytes: &[u8],
+    data: &[u8],
+) -> Result<[u8; ED25519_SIGNATURE_SIZE], CoreError> {
     if private_key_bytes.len() != ED25519_PRIVATE_KEY_SIZE {
         return Err(CoreError::invalid_key(format!(
             "Ed25519 private key must be {} bytes, got {}",
             ED25519_PRIVATE_KEY_SIZE,
             private_key_bytes.len()
-        ))
-        .into());
+        )));
     }
     let mut seed = [0u8; ED25519_PRIVATE_KEY_SIZE];
     seed.copy_from_slice(private_key_bytes);
     let signing_key = SigningKey::from_bytes(&seed);
     seed.zeroize();
     let sig: Signature = signing_key.sign(data);
-    Ok(sig.to_bytes().to_vec())
+    Ok(sig.to_bytes())
 }
 
-#[pyfunction]
-pub fn ed25519_verify(public_key_bytes: &[u8], signature: &[u8], data: &[u8]) -> PyResult<()> {
+pub fn ed25519_verify_slice(
+    public_key_bytes: &[u8],
+    signature: &[u8],
+    data: &[u8],
+) -> Result<(), CoreError> {
     if public_key_bytes.len() != ED25519_PUBLIC_KEY_SIZE {
         return Err(CoreError::invalid_key(format!(
             "Ed25519 public key must be {} bytes, got {}",
             ED25519_PUBLIC_KEY_SIZE,
             public_key_bytes.len()
-        ))
-        .into());
+        )));
     }
     if signature.len() != ED25519_SIGNATURE_SIZE {
         return Err(CoreError::invalid_signature(format!(
             "Ed25519 signature must be {} bytes, got {}",
             ED25519_SIGNATURE_SIZE,
             signature.len()
-        ))
-        .into());
+        )));
     }
     let mut pub_arr = [0u8; ED25519_PUBLIC_KEY_SIZE];
     pub_arr.copy_from_slice(public_key_bytes);
@@ -292,51 +294,22 @@ pub fn ed25519_verify(public_key_bytes: &[u8], signature: &[u8], data: &[u8]) ->
 
     verifying_key
         .verify_strict(data, &sig)
-        .map_err(|_| CoreError::signature_verification("Ed25519 signature verification failed"))?;
-    Ok(())
+        .map_err(|_| CoreError::signature_verification("Ed25519 signature verification failed"))
 }
 
-#[pyfunction]
-pub fn x25519_generate_private_key() -> PyResult<Vec<u8>> {
+pub fn x25519_generate_private_key_bytes() -> [u8; X25519_KEY_SIZE] {
     let mut key = [0u8; X25519_KEY_SIZE];
     OsRng.fill_bytes(&mut key);
-    let out = key.to_vec();
-    key.zeroize();
-    Ok(out)
+    key
 }
 
-#[pyfunction]
-pub fn x25519_public_key_from_private(private_key_bytes: &[u8]) -> PyResult<Vec<u8>> {
-    let pub_bytes = x25519_public_from_private_slice(private_key_bytes)?;
-    Ok(pub_bytes.to_vec())
-}
-
-#[pyfunction]
-pub fn x25519_validate_public_key(public_key_bytes: &[u8]) -> PyResult<Vec<u8>> {
-    let valid = validate_x25519_public_key_slice(public_key_bytes)?;
-    Ok(valid.to_vec())
-}
-
-#[pyfunction]
-pub fn x25519_diffie_hellman(
-    local_private_bytes: &[u8],
-    remote_public_bytes: &[u8],
-) -> PyResult<Vec<u8>> {
-    let mut shared = x25519_dh_slices(local_private_bytes, remote_public_bytes)?;
-    let out = shared.to_vec();
-    shared.zeroize();
-    Ok(out)
-}
-
-#[pyfunction]
-pub fn aes_gcm_encrypt(key: &[u8], plaintext: &[u8]) -> PyResult<Vec<u8>> {
+pub fn aes_gcm_encrypt_bytes(key: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, CoreError> {
     if key.len() != AES_KEY_SIZE {
         return Err(CoreError::encryption(format!(
             "AES-256 key must be {} bytes, got {}",
             AES_KEY_SIZE,
             key.len()
-        ))
-        .into());
+        )));
     }
     let cipher = Aes256Gcm::new_from_slice(key)
         .map_err(|_| CoreError::encryption("AES-256-GCM key initialization failed"))?;
@@ -353,53 +326,41 @@ pub fn aes_gcm_encrypt(key: &[u8], plaintext: &[u8]) -> PyResult<Vec<u8>> {
     Ok(out)
 }
 
-#[pyfunction]
-pub fn aes_gcm_decrypt(key: &[u8], data: &[u8]) -> PyResult<Vec<u8>> {
+pub fn aes_gcm_decrypt_bytes(key: &[u8], data: &[u8]) -> Result<Vec<u8>, CoreError> {
     if key.len() != AES_KEY_SIZE {
         return Err(CoreError::encryption(format!(
             "AES-256 key must be {} bytes, got {}",
             AES_KEY_SIZE,
             key.len()
-        ))
-        .into());
+        )));
     }
     if data.len() < AES_MIN_CIPHERTEXT_SIZE {
         return Err(CoreError::decryption(format!(
             "AES-GCM data too short: need at least {} bytes (nonce + tag), got {}",
             AES_MIN_CIPHERTEXT_SIZE,
             data.len()
-        ))
-        .into());
+        )));
     }
     let cipher = Aes256Gcm::new_from_slice(key)
         .map_err(|_| CoreError::decryption("AES-256-GCM key initialization failed"))?;
     let nonce = AesNonce::from_slice(&data[..AES_NONCE_SIZE]);
     let ciphertext = &data[AES_NONCE_SIZE..];
-    cipher.decrypt(nonce, ciphertext).map_err(|_| {
-        CoreError::decryption("AES-256-GCM decryption or authentication failed").into()
-    })
+    cipher
+        .decrypt(nonce, ciphertext)
+        .map_err(|_| CoreError::decryption("AES-256-GCM decryption or authentication failed"))
 }
 
-#[pyfunction]
-pub fn noise_hkdf_raw(
-    chaining_key: &[u8],
-    ikm: &[u8],
-    num_outputs: usize,
-) -> PyResult<Vec<Vec<u8>>> {
-    let outputs = noise_hkdf_slices(chaining_key, ikm, num_outputs)?;
-    Ok(outputs.into_iter().map(|b| b.to_vec()).collect())
-}
-
-#[pyfunction]
-#[pyo3(signature = (ikm, salt=None, info=None, length=32))]
-pub fn legacy_hkdf_raw(
+pub fn legacy_hkdf_bytes(
     ikm: &[u8],
     salt: Option<&[u8]>,
     info: Option<&[u8]>,
     length: usize,
-) -> PyResult<Vec<u8>> {
+) -> Result<Vec<u8>, CoreError> {
     if length == 0 || length > 255 * 32 {
-        return Err(CoreError::value_err(format!("Invalid HKDF output length: {}", length)).into());
+        return Err(CoreError::value_err(format!(
+            "Invalid HKDF output length: {}",
+            length
+        )));
     }
     let salt_bytes = salt.unwrap_or(b"bitchat-v1");
     let info_bytes = info.unwrap_or(b"");
@@ -410,8 +371,10 @@ pub fn legacy_hkdf_raw(
     Ok(okm)
 }
 
-#[pyfunction]
-pub fn pbkdf2_derive_channel_key(password: &str, channel_name: &str) -> PyResult<Vec<u8>> {
+pub fn pbkdf2_derive_channel_key_bytes(
+    password: &str,
+    channel_name: &str,
+) -> [u8; PBKDF2_OUTPUT_LENGTH] {
     let mut key = [0u8; PBKDF2_OUTPUT_LENGTH];
     pbkdf2_hmac::<Sha256>(
         password.as_bytes(),
@@ -419,32 +382,164 @@ pub fn pbkdf2_derive_channel_key(password: &str, channel_name: &str) -> PyResult
         PBKDF2_ITERATIONS,
         &mut key,
     );
+    key
+}
+
+#[allow(clippy::type_complexity)]
+pub fn derive_identity_bytes(
+    x25519_private: &[u8],
+    ed25519_private: &[u8],
+) -> Result<([u8; 32], [u8; 32], [u8; 8], String), CoreError> {
+    let x25519_pub = x25519_public_from_private_slice(x25519_private)?;
+    let ed25519_pub = ed25519_public_from_private_slice(ed25519_private)?;
+    let digest = Sha256::digest(x25519_pub);
+    let mut peer_id = [0u8; 8];
+    peer_id.copy_from_slice(&digest[..8]);
+    let mut fingerprint = String::with_capacity(64);
+    for b in digest {
+        use std::fmt::Write;
+        let _ = write!(&mut fingerprint, "{:02x}", b);
+    }
+    Ok((x25519_pub, ed25519_pub, peer_id, fingerprint))
+}
+
+// ---------------------------------------------------------------------------
+// PyO3 Exposed Functions
+// ---------------------------------------------------------------------------
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn ed25519_generate_signing_key() -> PyResult<Vec<u8>> {
+    let mut key = ed25519_generate_signing_key_bytes();
     let out = key.to_vec();
     key.zeroize();
     Ok(out)
 }
 
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn ed25519_public_key_from_private(private_key_bytes: &[u8]) -> PyResult<Vec<u8>> {
+    Ok(ed25519_public_from_private_slice(private_key_bytes)?.to_vec())
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn ed25519_load_public_key(public_key_bytes: &[u8]) -> PyResult<Vec<u8>> {
+    Ok(ed25519_load_public_key_slice(public_key_bytes)?.to_vec())
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn ed25519_sign(private_key_bytes: &[u8], data: &[u8]) -> PyResult<Vec<u8>> {
+    Ok(ed25519_sign_slice(private_key_bytes, data)?.to_vec())
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn ed25519_verify(public_key_bytes: &[u8], signature: &[u8], data: &[u8]) -> PyResult<()> {
+    Ok(ed25519_verify_slice(public_key_bytes, signature, data)?)
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn x25519_generate_private_key() -> PyResult<Vec<u8>> {
+    let mut key = x25519_generate_private_key_bytes();
+    let out = key.to_vec();
+    key.zeroize();
+    Ok(out)
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn x25519_public_key_from_private(private_key_bytes: &[u8]) -> PyResult<Vec<u8>> {
+    let pub_bytes = x25519_public_from_private_slice(private_key_bytes)?;
+    Ok(pub_bytes.to_vec())
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn x25519_validate_public_key(public_key_bytes: &[u8]) -> PyResult<Vec<u8>> {
+    let valid = validate_x25519_public_key_slice(public_key_bytes)?;
+    Ok(valid.to_vec())
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn x25519_diffie_hellman(
+    local_private_bytes: &[u8],
+    remote_public_bytes: &[u8],
+) -> PyResult<Vec<u8>> {
+    let mut shared = x25519_dh_slices(local_private_bytes, remote_public_bytes)?;
+    let out = shared.to_vec();
+    shared.zeroize();
+    Ok(out)
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn aes_gcm_encrypt(key: &[u8], plaintext: &[u8]) -> PyResult<Vec<u8>> {
+    Ok(aes_gcm_encrypt_bytes(key, plaintext)?)
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn aes_gcm_decrypt(key: &[u8], data: &[u8]) -> PyResult<Vec<u8>> {
+    Ok(aes_gcm_decrypt_bytes(key, data)?)
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn noise_hkdf_raw(
+    chaining_key: &[u8],
+    ikm: &[u8],
+    num_outputs: usize,
+) -> PyResult<Vec<Vec<u8>>> {
+    let outputs = noise_hkdf_slices(chaining_key, ikm, num_outputs)?;
+    Ok(outputs.into_iter().map(|b| b.to_vec()).collect())
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+#[pyo3(signature = (ikm, salt=None, info=None, length=32))]
+pub fn legacy_hkdf_raw(
+    ikm: &[u8],
+    salt: Option<&[u8]>,
+    info: Option<&[u8]>,
+    length: usize,
+) -> PyResult<Vec<u8>> {
+    Ok(legacy_hkdf_bytes(ikm, salt, info, length)?)
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+pub fn pbkdf2_derive_channel_key(password: &str, channel_name: &str) -> PyResult<Vec<u8>> {
+    let mut key = pbkdf2_derive_channel_key_bytes(password, channel_name);
+    let out = key.to_vec();
+    key.zeroize();
+    Ok(out)
+}
+
+#[cfg(feature = "python")]
 #[pyfunction]
 pub fn calculate_fingerprint_raw(x25519_public_key: &[u8]) -> String {
     sha256_hex(x25519_public_key)
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 #[allow(clippy::type_complexity)]
 pub fn derive_identity_from_private(
     x25519_private: &[u8],
     ed25519_private: &[u8],
 ) -> PyResult<(Vec<u8>, Vec<u8>, Vec<u8>, String)> {
-    let x25519_pub = x25519_public_from_private_slice(x25519_private)?;
-    let ed25519_pub = ed25519_public_key_from_private(ed25519_private)?;
-    let digest = Sha256::digest(x25519_pub);
-    let peer_id = digest[..8].to_vec();
-    let mut fingerprint = String::with_capacity(64);
-    for b in digest {
-        use std::fmt::Write;
-        let _ = write!(&mut fingerprint, "{:02x}", b);
-    }
-    Ok((x25519_pub.to_vec(), ed25519_pub, peer_id, fingerprint))
+    let (x25519_pub, ed25519_pub, peer_id, fingerprint) =
+        derive_identity_bytes(x25519_private, ed25519_private)?;
+    Ok((
+        x25519_pub.to_vec(),
+        ed25519_pub.to_vec(),
+        peer_id.to_vec(),
+        fingerprint,
+    ))
 }
 
 #[cfg(test)]
@@ -463,11 +558,11 @@ mod tests {
             0xcf, 0x6f, 0x0f, 0xae, 0xbe, 0x68, 0xe0, 0x9f, 0xe8, 0x56, 0x42, 0x92, 0x11, 0x4e,
             0x41, 0xdc, 0x6a, 0x41,
         ];
-        let pub_key = ed25519_public_key_from_private(&priv_key).unwrap();
+        let pub_key = ed25519_public_from_private_slice(&priv_key).unwrap();
         assert_eq!(pub_key, expected_pub);
-        let sig = ed25519_sign(&priv_key, b"").unwrap();
+        let sig = ed25519_sign_slice(&priv_key, b"").unwrap();
         assert_eq!(sig.len(), 64);
-        ed25519_verify(&pub_key, &sig, b"").unwrap();
+        ed25519_verify_slice(&pub_key, &sig, b"").unwrap();
     }
 
     #[test]
@@ -503,14 +598,14 @@ mod tests {
     fn test_aes_gcm_roundtrip_and_tamper() {
         let key = [0x42u8; 32];
         let pt = b"confidential mesh payload";
-        let ct = aes_gcm_encrypt(&key, pt).unwrap();
+        let ct = aes_gcm_encrypt_bytes(&key, pt).unwrap();
         assert_eq!(ct.len(), pt.len() + 28);
-        let dec = aes_gcm_decrypt(&key, &ct).unwrap();
+        let dec = aes_gcm_decrypt_bytes(&key, &ct).unwrap();
         assert_eq!(dec, pt);
 
         let mut tampered = ct.clone();
         let last = tampered.len() - 1;
         tampered[last] ^= 0x01;
-        assert!(aes_gcm_decrypt(&key, &tampered).is_err());
+        assert!(aes_gcm_decrypt_bytes(&key, &tampered).is_err());
     }
 }

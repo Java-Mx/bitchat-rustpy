@@ -7,7 +7,9 @@
 use std::collections::VecDeque;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::{PyDict, PyList};
 use serde::{Deserialize, Serialize};
 
@@ -647,8 +649,8 @@ pub fn get_suggestions_inner(prefix: &str) -> Vec<&'static CommandSpecRecord> {
     results
 }
 
-/// Authoritative Rust Command Engine exposed to Python via PyO3.
-#[pyclass]
+/// Authoritative Rust Command Engine.
+#[cfg_attr(feature = "python", pyclass)]
 pub struct NativeCommandEngine {
     slash_only: bool,
     history: VecDeque<CommandExecutionRecord>,
@@ -924,6 +926,7 @@ impl NativeCommandEngine {
     }
 }
 
+#[cfg(feature = "python")]
 fn spec_to_pydict(py: Python<'_>, s: &CommandSpecRecord) -> PyResult<Py<PyAny>> {
     let d = PyDict::new(py);
     d.set_item("name", s.name)?;
@@ -936,6 +939,7 @@ fn spec_to_pydict(py: Python<'_>, s: &CommandSpecRecord) -> PyResult<Py<PyAny>> 
     Ok(d.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 #[pyo3(signature = (text, slash_only=false))]
 pub fn parse_command_raw(py: Python<'_>, text: &str, slash_only: bool) -> PyResult<Py<PyAny>> {
@@ -948,6 +952,7 @@ pub fn parse_command_raw(py: Python<'_>, text: &str, slash_only: bool) -> PyResu
     Ok(d.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 pub fn get_command_suggestions_raw(py: Python<'_>, prefix: &str) -> PyResult<Py<PyAny>> {
     let list = PyList::empty(py);
@@ -957,6 +962,7 @@ pub fn get_command_suggestions_raw(py: Python<'_>, prefix: &str) -> PyResult<Py<
     Ok(list.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeCommandEngine {
     #[new]

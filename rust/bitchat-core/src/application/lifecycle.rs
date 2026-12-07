@@ -12,7 +12,9 @@
 use std::collections::VecDeque;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::{PyDict, PyList};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
@@ -99,8 +101,8 @@ pub struct LifecycleEvent {
     pub timestamp: f64,
 }
 
-/// Authoritative Rust Shutdown & Lifecycle Coordinator exposed via PyO3.
-#[pyclass]
+/// Authoritative Rust Shutdown & Lifecycle Coordinator.
+#[cfg_attr(feature = "python", pyclass)]
 pub struct NativeShutdownCoordinator {
     state: AppLifecycleState,
     reason: Option<String>,
@@ -279,6 +281,27 @@ impl NativeShutdownCoordinator {
         );
         self.state
     }
+
+    pub fn state_enum(&self) -> AppLifecycleState {
+        self.state
+    }
+
+    pub fn is_shutting_down_inner(&self) -> bool {
+        matches!(
+            self.state,
+            AppLifecycleState::ShuttingDown
+                | AppLifecycleState::ShutdownComplete
+                | AppLifecycleState::ShutdownFailed
+        )
+    }
+
+    pub fn phases(&self) -> &[ShutdownPhaseRecord] {
+        &self.phases
+    }
+
+    pub fn shutdown_requests_count(&self) -> u32 {
+        self.shutdown_requests
+    }
 }
 
 impl Drop for NativeShutdownCoordinator {
@@ -287,6 +310,7 @@ impl Drop for NativeShutdownCoordinator {
     }
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeShutdownCoordinator {
     #[new]

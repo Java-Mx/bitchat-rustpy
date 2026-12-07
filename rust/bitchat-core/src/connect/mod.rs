@@ -10,7 +10,9 @@
 use std::collections::{HashMap, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::{PyDict, PyList};
 use serde::{Deserialize, Serialize};
 
@@ -304,8 +306,8 @@ fn is_loopback_or_unspecified_ip(ip: std::net::IpAddr) -> bool {
     false
 }
 
-/// Authoritative Rust Connect backend manager exposed to Python via PyO3.
-#[pyclass]
+/// Authoritative Rust Connect backend manager.
+#[cfg_attr(feature = "python", pyclass)]
 pub struct NativeConnectManager {
     selected_transport: TransportKind,
     transports: HashMap<TransportKind, TransportSlot>,
@@ -836,8 +838,39 @@ impl NativeConnectManager {
             _ => (false, 0),
         }
     }
+
+    pub fn set_local_identity_context_inner(
+        &mut self,
+        local_peer_id: Option<String>,
+        local_addresses: Vec<String>,
+    ) {
+        self.local_peer_id = local_peer_id.map(|s| s.trim().to_ascii_lowercase());
+        self.local_addresses = local_addresses
+            .into_iter()
+            .map(|a| a.trim().to_string())
+            .filter(|a| !a.is_empty())
+            .collect();
+    }
+
+    pub fn selected_transport_kind(&self) -> TransportKind {
+        self.selected_transport
+    }
+
+    pub fn transport_slot(&self, transport: TransportKind) -> Option<&TransportSlot> {
+        self.transports.get(&transport)
+    }
+
+    pub fn peer_record(&self, target: &str) -> Option<&PeerConnectionRecord> {
+        let clean = Self::normalize_target(target);
+        self.peers.get(&clean)
+    }
+
+    pub fn drain_events_inner(&mut self) -> Vec<ConnectEvent> {
+        self.events.drain(..).collect()
+    }
 }
 
+#[cfg(feature = "python")]
 fn slot_to_pydict(py: Python<'_>, slot: &TransportSlot) -> PyResult<Py<PyAny>> {
     let d = PyDict::new(py);
     d.set_item("transport", slot.transport.as_str())?;
@@ -851,6 +884,7 @@ fn slot_to_pydict(py: Python<'_>, slot: &TransportSlot) -> PyResult<Py<PyAny>> {
     Ok(d.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 fn peer_rec_to_pydict(py: Python<'_>, rec: &PeerConnectionRecord) -> PyResult<Py<PyAny>> {
     let d = PyDict::new(py);
     d.set_item("target", &rec.target)?;
@@ -871,6 +905,7 @@ fn peer_rec_to_pydict(py: Python<'_>, rec: &PeerConnectionRecord) -> PyResult<Py
     Ok(d.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 fn event_to_pydict(py: Python<'_>, ev: &ConnectEvent) -> PyResult<Py<PyAny>> {
     let d = PyDict::new(py);
     d.set_item("event_type", &ev.event_type)?;
@@ -884,6 +919,7 @@ fn event_to_pydict(py: Python<'_>, ev: &ConnectEvent) -> PyResult<Py<PyAny>> {
     Ok(d.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeConnectManager {
     #[new]
@@ -1156,7 +1192,7 @@ mod tests {
             .is_err());
 
         mgr.select_transport_inner(TransportKind::Lan).unwrap();
-        mgr.set_local_identity_context(
+        mgr.set_local_identity_context_inner(
             Some("aabbccddeeff0011".into()),
             vec!["192.168.1.10".into()],
         );

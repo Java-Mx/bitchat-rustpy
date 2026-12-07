@@ -13,7 +13,9 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::{PyBytes, PyDict, PyList};
 use socket2::{Domain, Protocol, SockAddr, SockRef, Socket, TcpKeepalive, Type};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -29,9 +31,10 @@ use crate::lan::interfaces::{
 };
 use crate::lan::protocol::{
     arbitrate_simultaneous_connection, decode_discovery_beacon_checked, encode_discovery_beacon,
-    DiscoveryRejectReason, NativeIpRateLimiter, DEFAULT_DISCOVERY_PORT, DEFAULT_TCP_PORT,
-    MAX_DISCOVERY_RATE_PER_IP,
+    DiscoveryRejectReason, NativeIpRateLimiter, MAX_DISCOVERY_RATE_PER_IP,
 };
+#[cfg(feature = "python")]
+use crate::lan::protocol::{DEFAULT_DISCOVERY_PORT, DEFAULT_TCP_PORT};
 
 pub const DEFAULT_MAX_CONNECTIONS: usize = 32;
 pub const MAX_DISCOVERED_PEERS: usize = 256;
@@ -42,7 +45,41 @@ pub const DEFAULT_READ_TIMEOUT_SECS: f64 = 120.0;
 pub const DEFAULT_WRITE_TIMEOUT_SECS: f64 = 5.0;
 pub const CONNECTION_WRITE_QUEUE_CAP: usize = 64;
 
+#[cfg(feature = "python")]
 type PyLanEventTuple = (String, String, String, Option<Py<PyBytes>>);
+
+/// Pure-Rust real-time LAN transport telemetry snapshot.
+#[derive(Debug, Clone)]
+pub struct LanTelemetrySnapshot {
+    pub is_running: bool,
+    pub engine_state: String,
+    pub status_summary: String,
+    pub last_error: Option<String>,
+    pub tcp_listener_active: bool,
+    pub tcp_bind_address: String,
+    pub listening_port: u16,
+    pub udp_listener_active: bool,
+    pub udp_broadcasting_active: bool,
+    pub udp_bind_address: String,
+    pub discovery_port: u16,
+    pub selected_interface: String,
+    pub selected_interface_description: String,
+    pub selected_ip: String,
+    pub selected_prefix_len: Option<u8>,
+    pub selected_reason: String,
+    pub broadcast_targets: Vec<String>,
+    pub outbound_beacons_sent: u64,
+    pub outbound_sends_succeeded: u64,
+    pub outbound_sends_failed: u64,
+    pub last_send_error: Option<String>,
+    pub inbound_datagrams: u64,
+    pub valid_discovery_packets: u64,
+    pub invalid_or_rejected_packets: u64,
+    pub discovered_peers_count: usize,
+    pub connected_peers_count: usize,
+    pub tcp_frames_received: u64,
+    pub tcp_frames_sent: u64,
+}
 
 #[derive(Debug, Clone)]
 struct BroadcastPlanEntry {
@@ -1117,8 +1154,8 @@ fn spawn_prepared_peer_tasks(
     });
 }
 
-/// Authoritative Native Rust/Tokio LAN Transport Manager exposed via PyO3.
-#[pyclass(module = "bitchat._bitchat_core")]
+/// Authoritative Native Rust/Tokio LAN Transport Manager.
+#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativeLanTransportManager {
     state: Arc<Mutex<SharedLanState>>,
     shutdown_tx: Mutex<Option<watch::Sender<bool>>>,
@@ -1377,6 +1414,779 @@ impl NativeLanTransportManager {
 
         Ok(actual_port)
     }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        local_peer_id: &str,
+        local_nickname: &str,
+        tcp_port: u16,
+        discovery_port: u16,
+        bind_host: &str,
+        max_connections: usize,
+        broadcast_interval: f64,
+        allow_ephemeral_tcp_fallback: bool,
+        allow_loopback_discovery: bool,
+        instance_id: &str,
+    ) -> Self {
+        let resolved_inst = if instance_id.trim().is_empty() {
+            generate_instance_id_hex()
+        } else {
+            instance_id.trim().chars().take(32).collect()
+        };
+        Self {
+            state: Arc::new(Mutex::new(SharedLanState::new(
+                local_peer_id.to_string(),
+                local_nickname.to_string(),
+                tcp_port,
+                discovery_port,
+                bind_host.to_string(),
+                max_connections,
+                broadcast_interval,
+                allow_ephemeral_tcp_fallback,
+                allow_loopback_discovery,
+                resolved_inst,
+            ))),
+            shutdown_tx: Mutex::new(None),
+            discovery_shutdown_tx: Mutex::new(None),
+            bg_tasks: Mutex::new(Vec::new()),
+            discovery_tasks: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// Start the TCP listener and UDP discovery engine inside the native Tokio runtime (pure Rust).
+    pub fn start_sync(&self) -> Result<(u16, u16), CoreError> {
+        let rt = lan_runtime()?;
+
+        let fresh_ifaces = enumerate_lan_interfaces_native();
+        let (bind_host, desired_tcp_port, allow_fallback, read_timeout_secs, max_connections) = {
+            let mut st = self
+                .state
+                .lock()
+                .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
+            if st.is_running {
+                return Ok((st.bound_tcp_port, st.bound_discovery_port));
+            }
+            st.engine_state = "checking".to_string();
+            st.last_error = None;
+            st.apply_interfaces(fresh_ifaces, false);
+            (
+                st.bind_host.clone(),
+                st.configured_tcp_port,
+                st.allow_ephemeral_tcp_fallback,
+                st.read_timeout_secs,
+                st.max_connections,
+            )
+        };
+
+        // 1. Bind TCP listener
+        let tcp_listener = rt
+            .block_on(async {
+                let primary = format!("{}:{}", bind_host, desired_tcp_port);
+                match TcpListener::bind(&primary).await {
+                    Ok(l) => Ok(l),
+                    Err(e) if allow_fallback && desired_tcp_port != 0 => {
+                        let fallback = format!("{}:0", bind_host);
+                        TcpListener::bind(&fallback).await.map_err(|_| e)
+                    }
+                    Err(e) => Err(e),
+                }
+            })
+            .map_err(|e| {
+                if let Ok(mut st) = self.state.lock() {
+                    let msg = format!(
+                        "Could not bind TCP LAN listener on {}:{}: {}",
+                        bind_host, desired_tcp_port, e
+                    );
+                    st.last_error = Some(msg.clone());
+                    st.engine_state = "error".to_string();
+                    let detail = serde_json::json!({
+                        "stage": "tcp_server_listen",
+                        "port": desired_tcp_port,
+                        "message": msg,
+                    })
+                    .to_string();
+                    st.push_event("transport_error", "", detail, None);
+                }
+                CoreError::value_err(format!("LAN TCP listener failed: {}", e))
+            })?;
+
+        let tcp_local_addr = tcp_listener
+            .local_addr()
+            .map_err(|e| CoreError::value_err(format!("TCP local_addr failed: {}", e)))?;
+        let bound_tcp_port = tcp_local_addr.port();
+
+        let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+        if let Ok(mut slot) = self.shutdown_tx.lock() {
+            *slot = Some(shutdown_tx);
+        }
+
+        if let Ok(mut st) = self.state.lock() {
+            st.is_running = true;
+            st.tcp_listening = true;
+            st.tcp_bind_address = tcp_local_addr.to_string();
+            st.bound_tcp_port = bound_tcp_port;
+        }
+
+        // 2. Spawn TCP accept loop
+        let state_accept = Arc::clone(&self.state);
+        let shutdown_rx_children = shutdown_rx.clone();
+        let accept_handle = rt.spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = shutdown_rx.changed() => {
+                        if *shutdown_rx.borrow() {
+                            break;
+                        }
+                    }
+                    accepted = tcp_listener.accept() => {
+                        let Ok((stream, remote_addr)) = accepted else {
+                            tokio::time::sleep(Duration::from_millis(50)).await;
+                            continue;
+                        };
+                        let peer_addr = remote_addr.to_string();
+                        let prepared = prepare_peer_connection(
+                            stream,
+                            peer_addr.clone(),
+                            true,
+                            None,
+                        );
+
+                        let accepted_for_io = if let Ok(mut st) = state_accept.lock() {
+                            let mut should_accept = true;
+                            if !st.is_running || st.connections.len() >= max_connections {
+                                should_accept = false;
+                            } else if let Some(existing_addr) = st.find_existing_connection_addr(&peer_addr) {
+                                let existing_inbound = st
+                                    .connections
+                                    .get(&existing_addr)
+                                    .map(|e| e.is_inbound)
+                                    .unwrap_or(false);
+                                if existing_inbound {
+                                    should_accept = false;
+                                } else {
+                                    let remote_id = st
+                                        .connections
+                                        .get(&existing_addr)
+                                        .and_then(|e| e.peer_id.clone())
+                                        .or_else(|| {
+                                            let ip = normalize_ip_str(&peer_addr);
+                                            st.discovered_peers
+                                                .values()
+                                                .find(|p| p.ip == ip)
+                                                .map(|p| p.peer_id.clone())
+                                        })
+                                        .unwrap_or_else(|| peer_addr.clone());
+
+                                    let keep_outbound = arbitrate_simultaneous_connection(
+                                        &st.local_peer_id,
+                                        &remote_id,
+                                    ) == "keep_outbound";
+                                    if keep_outbound {
+                                        should_accept = false;
+                                    } else if let Some(removed) = st.connections.remove(&existing_addr) {
+                                        let _ = removed.cancel_tx.send(true);
+                                        st.push_event("peer_disconnected", existing_addr, "{}", None);
+                                    }
+                                }
+                            }
+
+                            if should_accept {
+                                let PreparedPeerConnection { entry, io } = prepared;
+                                st.connections.insert(peer_addr.clone(), entry);
+                                st.telemetry.tcp_connections_accepted += 1;
+                                st.engine_state = "connected".to_string();
+                                let detail = serde_json::json!({
+                                    "address": peer_addr,
+                                    "inbound": true,
+                                })
+                                .to_string();
+                                st.push_event("connection_established", peer_addr.clone(), detail, None);
+                                Some(io)
+                            } else {
+                                drop(prepared);
+                                None
+                            }
+                        } else {
+                            drop(prepared);
+                            None
+                        };
+
+                        if let Some(io) = accepted_for_io {
+                            spawn_prepared_peer_tasks(
+                                Arc::clone(&state_accept),
+                                io,
+                                peer_addr,
+                                true,
+                                read_timeout_secs,
+                                shutdown_rx_children.clone(),
+                            );
+                        }
+                    }
+                }
+            }
+        });
+
+        if let Ok(mut tasks) = self.bg_tasks.lock() {
+            tasks.push(accept_handle);
+        }
+
+        // 3. Start UDP discovery
+        match self.start_discovery_internal() {
+            Ok(bound_udp_port) => Ok((bound_tcp_port, bound_udp_port)),
+            Err(e) => {
+                self.stop_all_internal();
+                if let Ok(mut st) = self.state.lock() {
+                    st.engine_state = "error".to_string();
+                    st.last_error = Some(e.message.clone());
+                }
+                Err(e)
+            }
+        }
+    }
+
+    pub fn stop_sync(&self) {
+        self.stop_all_internal();
+    }
+
+    pub fn start_discovery_sync(&self) -> Result<u16, CoreError> {
+        self.start_discovery_internal()
+    }
+
+    pub fn stop_discovery_sync(&self) {
+        self.stop_discovery_internal();
+    }
+
+    pub fn update_identity(&self, peer_id: &str, nickname: &str, ssid: &str) {
+        if let Ok(mut st) = self.state.lock() {
+            let new_pid = peer_id.trim().to_ascii_lowercase();
+            if new_pid != st.local_peer_id {
+                if !st.local_peer_id.is_empty() {
+                    let old = st.local_peer_id.clone();
+                    st.previous_peer_ids.insert(old);
+                }
+                st.discovered_peers.clear();
+            }
+            st.local_peer_id = new_pid;
+            st.local_nickname = nickname.to_string();
+            if !ssid.is_empty() {
+                st.local_ssid = if ssid.eq_ignore_ascii_case("unavailable") {
+                    String::new()
+                } else {
+                    ssid.to_string()
+                };
+            }
+        }
+    }
+
+    pub fn set_broadcast_interval(&self, interval_seconds: f64) {
+        if let Ok(mut st) = self.state.lock() {
+            st.broadcast_interval_secs = interval_seconds.max(0.05);
+        }
+    }
+
+    pub fn send_broadcast_now_sync(&self) -> Result<usize, CoreError> {
+        let rt = lan_runtime()?;
+        Ok(rt.block_on(transmit_broadcast_round(&self.state)))
+    }
+
+    pub fn send_beacon_to_sync(
+        &self,
+        target_ip: &str,
+        target_port: u16,
+    ) -> Result<bool, CoreError> {
+        let dest_str = format!("{}:{}", target_ip.trim(), target_port);
+        let dest: SocketAddr = dest_str
+            .parse()
+            .map_err(|_| CoreError::value_err(format!("Invalid target address: {}", dest_str)))?;
+        let rt = lan_runtime()?;
+        let (raw, source_ip) = {
+            let st = self
+                .state
+                .lock()
+                .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
+            let tcp_port = if st.bound_tcp_port > 0 {
+                st.bound_tcp_port
+            } else {
+                st.configured_tcp_port
+            };
+            let bytes = encode_discovery_beacon(
+                &st.local_peer_id,
+                tcp_port as i64,
+                &st.local_nickname,
+                &st.instance_id,
+                1,
+                &st.local_ssid,
+                "bitchat",
+                "lan",
+            )?;
+            let src = if dest.ip().is_loopback() {
+                Ipv4Addr::UNSPECIFIED
+            } else {
+                st.selected_ip
+                    .parse::<Ipv4Addr>()
+                    .unwrap_or(Ipv4Addr::UNSPECIFIED)
+            };
+            (bytes, src)
+        };
+        rt.block_on(async move {
+            let sock = bind_udp_sender_socket(source_ip)
+                .or_else(|_| bind_udp_sender_socket(Ipv4Addr::UNSPECIFIED))
+                .map_err(|e| CoreError::value_err(format!("UDP sender bind failed: {}", e)))?;
+            sock.send_to(&raw, dest)
+                .await
+                .map_err(|e| CoreError::value_err(format!("UDP send_to {} failed: {}", dest, e)))?;
+            Ok(true)
+        })
+    }
+
+    pub fn connect_peer_sync(&self, address: &str, timeout_ms: u64) -> Result<String, CoreError> {
+        let addr_clean = address.trim().to_string();
+        let state = Arc::clone(&self.state);
+        let global_rx = self
+            .shutdown_tx
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|tx| tx.subscribe()));
+        let rt = lan_runtime()?;
+
+        let (read_timeout_secs, max_connections, parsed_addr) = {
+            let mut st = state
+                .lock()
+                .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
+            if !st.is_running {
+                return Err(CoreError::value_err(
+                    "Connection failed: LAN transport is not running",
+                ));
+            }
+
+            let (host_part, port_num) = if let Some((h, p)) = addr_clean.split_once(':') {
+                let parsed_p = p.parse::<u16>().map_err(|_| {
+                    CoreError::value_err(format!(
+                        "Invalid peer address '{}' (expected host:port)",
+                        addr_clean
+                    ))
+                })?;
+                (h.trim().to_string(), parsed_p)
+            } else {
+                return Err(CoreError::value_err(format!(
+                    "Invalid peer address '{}' (expected host:port)",
+                    addr_clean
+                )));
+            };
+
+            if st.bound_tcp_port > 0
+                && port_num == st.bound_tcp_port
+                && st.is_local_ip_str(&host_part)
+            {
+                return Err(CoreError::value_err(format!(
+                    "Cannot connect to local listening endpoint: {}",
+                    addr_clean
+                )));
+            }
+
+            if let Some(existing_addr) = st.find_existing_connection_addr(&addr_clean) {
+                st.engine_state = "connected".to_string();
+                return Ok(existing_addr);
+            }
+
+            if st.connections.len() >= st.max_connections {
+                return Err(CoreError::value_err("Maximum LAN connection limit reached"));
+            }
+
+            let detail = serde_json::json!({ "address": addr_clean }).to_string();
+            st.push_event("connection_requested", addr_clean.clone(), detail, None);
+            (
+                st.read_timeout_secs,
+                st.max_connections,
+                format!("{}:{}", host_part, port_num),
+            )
+        };
+
+        let timeout = Duration::from_millis(timeout_ms.max(100));
+        let stream = rt
+            .block_on(async {
+                tokio::time::timeout(timeout, TcpStream::connect(&parsed_addr)).await
+            })
+            .map_err(|_| {
+                if let Ok(mut st) = state.lock() {
+                    let detail = serde_json::json!({
+                        "address": parsed_addr,
+                        "reason": "timeout",
+                    })
+                    .to_string();
+                    st.push_event("connection_failed", parsed_addr.clone(), detail, None);
+                }
+                CoreError::value_err(format!("TCP connect timed out to {}", parsed_addr))
+            })?
+            .map_err(|e| {
+                if let Ok(mut st) = state.lock() {
+                    let detail = serde_json::json!({
+                        "address": parsed_addr,
+                        "reason": e.to_string(),
+                    })
+                    .to_string();
+                    st.push_event("connection_failed", parsed_addr.clone(), detail, None);
+                }
+                CoreError::value_err(format!("TCP connect failed to {}: {}", parsed_addr, e))
+            })?;
+
+        let shutdown_rx = global_rx.unwrap_or_else(|| {
+            let (_tx, rx) = watch::channel(false);
+            rx
+        });
+
+        let prepared = prepare_peer_connection(stream, parsed_addr.clone(), false, None);
+
+        let io_parts = {
+            let mut st = state
+                .lock()
+                .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
+            if !st.is_running {
+                drop(prepared);
+                return Err(CoreError::value_err(
+                    "Connection failed: LAN transport is not running",
+                ));
+            }
+            if let Some(existing_addr) = st.find_existing_connection_addr(&parsed_addr) {
+                let existing_inbound = st
+                    .connections
+                    .get(&existing_addr)
+                    .map(|e| e.is_inbound)
+                    .unwrap_or(false);
+                if !existing_inbound {
+                    drop(prepared);
+                    st.engine_state = "connected".to_string();
+                    return Ok(existing_addr);
+                }
+                let remote_id = st
+                    .connections
+                    .get(&existing_addr)
+                    .and_then(|e| e.peer_id.clone())
+                    .or_else(|| {
+                        st.discovered_peers
+                            .get(&parsed_addr)
+                            .map(|p| p.peer_id.clone())
+                    })
+                    .unwrap_or_else(|| parsed_addr.clone());
+                let keep_outbound =
+                    arbitrate_simultaneous_connection(&st.local_peer_id, &remote_id)
+                        == "keep_outbound";
+                if !keep_outbound {
+                    drop(prepared);
+                    st.engine_state = "connected".to_string();
+                    return Ok(existing_addr);
+                }
+                if let Some(removed) = st.connections.remove(&existing_addr) {
+                    let _ = removed.cancel_tx.send(true);
+                    st.push_event("peer_disconnected", existing_addr, "{}", None);
+                }
+            }
+            if st.connections.len() >= max_connections {
+                drop(prepared);
+                return Err(CoreError::value_err("Maximum LAN connection limit reached"));
+            }
+
+            let PreparedPeerConnection { mut entry, io } = prepared;
+            if let Some(disc) = st.discovered_peers.get(&parsed_addr) {
+                entry.peer_id = Some(disc.peer_id.clone());
+            }
+            st.connections.insert(parsed_addr.clone(), entry);
+            st.telemetry.tcp_connections_initiated += 1;
+            st.engine_state = "connected".to_string();
+            let detail = serde_json::json!({
+                "address": parsed_addr,
+                "inbound": false,
+            })
+            .to_string();
+            st.push_event("connection_established", parsed_addr.clone(), detail, None);
+            io
+        };
+
+        let _rt_guard = rt.enter();
+        spawn_prepared_peer_tasks(
+            Arc::clone(&state),
+            io_parts,
+            parsed_addr.clone(),
+            false,
+            read_timeout_secs,
+            shutdown_rx,
+        );
+
+        Ok(parsed_addr)
+    }
+
+    pub fn disconnect_peer_sync(&self, address: &str) -> bool {
+        let addr = address.trim().to_string();
+        if let Ok(mut st) = self.state.lock() {
+            let resolved = st.find_existing_connection_addr(&addr).unwrap_or(addr);
+            if let Some(entry) = st.connections.remove(&resolved) {
+                let _ = entry.cancel_tx.send(true);
+                if st.connections.is_empty() && st.is_running {
+                    st.engine_state = if st.udp_listening {
+                        "scanning".to_string()
+                    } else {
+                        "ready".to_string()
+                    };
+                }
+                st.push_event("peer_disconnected", resolved, "{}", None);
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn send_payload_sync(&self, address: &str, payload: &[u8]) -> Result<(), CoreError> {
+        if payload.len() > MAX_FRAME_SIZE {
+            return Err(CoreError::framing(format!(
+                "Payload length {} exceeds maximum frame size {}",
+                payload.len(),
+                MAX_FRAME_SIZE
+            )));
+        }
+        let addr = address.trim().to_string();
+        let bytes = payload.to_vec();
+        let tx = {
+            let st = self
+                .state
+                .lock()
+                .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
+            let resolved = st.find_existing_connection_addr(&addr).ok_or_else(|| {
+                CoreError::value_err(format!("Cannot send: peer {} is not connected", addr))
+            })?;
+            st.connections
+                .get(&resolved)
+                .map(|e| e.writer_tx.clone())
+                .ok_or_else(|| {
+                    CoreError::value_err(format!("Cannot send: peer {} is not connected", addr))
+                })?
+        };
+        let rt = lan_runtime()?;
+        rt.block_on(async move {
+            tokio::time::timeout(Duration::from_secs(5), tx.send(bytes))
+                .await
+                .map_err(|_| CoreError::framing("TCP send queue timed out"))?
+                .map_err(|_| CoreError::framing("TCP connection closed"))
+        })
+    }
+
+    pub fn broadcast_payload_sync(
+        &self,
+        payload: &[u8],
+        exclude_address: Option<&str>,
+    ) -> Result<usize, CoreError> {
+        if payload.len() > MAX_FRAME_SIZE {
+            return Err(CoreError::framing(format!(
+                "Payload length {} exceeds maximum frame size {}",
+                payload.len(),
+                MAX_FRAME_SIZE
+            )));
+        }
+        let exclude = exclude_address.map(|s| s.trim().to_string());
+        let bytes = payload.to_vec();
+        let senders: Vec<mpsc::Sender<Vec<u8>>> = {
+            let st = self
+                .state
+                .lock()
+                .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
+            let exclude_resolved = exclude
+                .as_deref()
+                .and_then(|ex| st.find_existing_connection_addr(ex));
+            let mut seen_peers: HashSet<String> = HashSet::new();
+            let mut out = Vec::new();
+            for (addr, entry) in &st.connections {
+                if let Some(ref ex) = exclude {
+                    if addr == ex || &entry.address == ex {
+                        continue;
+                    }
+                }
+                if let Some(ref ex_res) = exclude_resolved {
+                    if addr == ex_res {
+                        continue;
+                    }
+                }
+                let dedup_key = entry
+                    .peer_id
+                    .as_ref()
+                    .map(|p| format!("peer:{}", p))
+                    .unwrap_or_else(|| format!("addr:{}", addr));
+                if seen_peers.insert(dedup_key) {
+                    out.push(entry.writer_tx.clone());
+                }
+            }
+            out
+        };
+
+        let rt = lan_runtime()?;
+        let count = rt.block_on(async move {
+            let mut ok = 0usize;
+            for tx in senders {
+                if tx.try_send(bytes.clone()).is_ok() {
+                    ok += 1;
+                }
+            }
+            ok
+        });
+        Ok(count)
+    }
+
+    pub fn drain_events_rust(&self, max_events: usize) -> Vec<LanRuntimeEvent> {
+        let mut out = Vec::new();
+        if let Ok(mut st) = self.state.lock() {
+            let cap = max_events.clamp(1, MAX_LAN_EVENTS);
+            while out.len() < cap {
+                if let Some(ev) = st.events.pop_front() {
+                    out.push(ev);
+                } else {
+                    break;
+                }
+            }
+        }
+        out
+    }
+
+    pub fn prune_stale_peers(&self, max_age: f64) -> Vec<String> {
+        if let Ok(mut st) = self.state.lock() {
+            let now = now_unix_seconds();
+            return st.prune_stale_peers_locked(max_age, now);
+        }
+        Vec::new()
+    }
+
+    pub fn clear_discovered_peers(&self) {
+        if let Ok(mut st) = self.state.lock() {
+            st.discovered_peers.clear();
+        }
+    }
+
+    pub fn refresh_interfaces_sync(&self) {
+        let fresh_ifaces = enumerate_lan_interfaces_native();
+        if let Ok(mut st) = self.state.lock() {
+            st.apply_interfaces(fresh_ifaces, true);
+        }
+    }
+
+    pub fn inject_discovery_datagram(&self, data: &[u8], sender_ip: &str) {
+        if let Ok(mut st) = self.state.lock() {
+            st.process_incoming_discovery(data, sender_ip);
+        }
+    }
+
+    pub fn is_running(&self) -> bool {
+        self.state.lock().map(|s| s.is_running).unwrap_or(false)
+    }
+
+    pub fn is_tcp_listening(&self) -> bool {
+        self.state.lock().map(|s| s.tcp_listening).unwrap_or(false)
+    }
+
+    pub fn is_udp_listening(&self) -> bool {
+        self.state.lock().map(|s| s.udp_listening).unwrap_or(false)
+    }
+
+    pub fn is_udp_broadcasting(&self) -> bool {
+        self.state
+            .lock()
+            .map(|s| s.udp_broadcasting)
+            .unwrap_or(false)
+    }
+
+    pub fn bound_tcp_port(&self) -> u16 {
+        self.state.lock().map(|s| s.bound_tcp_port).unwrap_or(0)
+    }
+
+    pub fn bound_discovery_port(&self) -> u16 {
+        self.state
+            .lock()
+            .map(|s| s.bound_discovery_port)
+            .unwrap_or(0)
+    }
+
+    pub fn connected_peers(&self) -> Vec<String> {
+        self.state
+            .lock()
+            .map(|s| s.connections.keys().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    pub fn is_inbound_connection(&self, address: &str) -> bool {
+        self.state
+            .lock()
+            .ok()
+            .and_then(|s| s.connections.get(address).map(|e| e.is_inbound))
+            .unwrap_or(false)
+    }
+
+    pub fn discovered_peers_list(&self) -> Vec<NativeLanPeer> {
+        self.state
+            .lock()
+            .map(|s| s.discovered_peers.values().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    pub fn telemetry_snapshot(&self) -> LanTelemetrySnapshot {
+        let Ok(st) = self.state.lock() else {
+            return LanTelemetrySnapshot {
+                is_running: false,
+                engine_state: "error".to_string(),
+                status_summary: "LAN: State Lock Poisoned".to_string(),
+                last_error: Some("LAN state lock poisoned".to_string()),
+                tcp_listener_active: false,
+                tcp_bind_address: String::new(),
+                listening_port: 0,
+                udp_listener_active: false,
+                udp_broadcasting_active: false,
+                udp_bind_address: String::new(),
+                discovery_port: 0,
+                selected_interface: "Unavailable".to_string(),
+                selected_interface_description: "Unavailable".to_string(),
+                selected_ip: String::new(),
+                selected_prefix_len: None,
+                selected_reason: "error".to_string(),
+                broadcast_targets: Vec::new(),
+                outbound_beacons_sent: 0,
+                outbound_sends_succeeded: 0,
+                outbound_sends_failed: 0,
+                last_send_error: None,
+                inbound_datagrams: 0,
+                valid_discovery_packets: 0,
+                invalid_or_rejected_packets: 0,
+                discovered_peers_count: 0,
+                connected_peers_count: 0,
+                tcp_frames_received: 0,
+                tcp_frames_sent: 0,
+            };
+        };
+        LanTelemetrySnapshot {
+            is_running: st.is_running,
+            engine_state: st.engine_state.clone(),
+            status_summary: st.honest_status_label(),
+            last_error: st.last_error.clone(),
+            tcp_listener_active: st.tcp_listening,
+            tcp_bind_address: st.tcp_bind_address.clone(),
+            listening_port: st.bound_tcp_port,
+            udp_listener_active: st.udp_listening,
+            udp_broadcasting_active: st.udp_broadcasting,
+            udp_bind_address: st.udp_bind_address.clone(),
+            discovery_port: st.bound_discovery_port,
+            selected_interface: st.selected_interface_name.clone(),
+            selected_interface_description: st.selected_interface_description.clone(),
+            selected_ip: st.selected_ip.clone(),
+            selected_prefix_len: st.selected_prefix_len,
+            selected_reason: st.selected_reason.clone(),
+            broadcast_targets: st.broadcast_targets.clone(),
+            outbound_beacons_sent: st.telemetry.outbound_beacons_sent,
+            outbound_sends_succeeded: st.telemetry.outbound_sends_succeeded,
+            outbound_sends_failed: st.telemetry.outbound_sends_failed,
+            last_send_error: st.telemetry.last_send_error.clone(),
+            inbound_datagrams: st.telemetry.inbound_datagrams,
+            valid_discovery_packets: st.telemetry.valid_discovery_packets,
+            invalid_or_rejected_packets: st.telemetry.invalid_or_rejected_packets,
+            discovered_peers_count: st.discovered_peers.len(),
+            connected_peers_count: st.connections.len(),
+            tcp_frames_received: st.telemetry.tcp_frames_received,
+            tcp_frames_sent: st.telemetry.tcp_frames_sent,
+        }
+    }
 }
 
 impl Drop for NativeLanTransportManager {
@@ -1438,6 +2248,7 @@ impl NativeLanTransportManager {
     }
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeLanTransportManager {
     #[new]
@@ -1454,7 +2265,7 @@ impl NativeLanTransportManager {
         instance_id=""
     ))]
     #[allow(clippy::too_many_arguments)]
-    pub fn new(
+    pub fn py_new(
         local_peer_id: &str,
         local_nickname: &str,
         tcp_port: u16,
@@ -1466,289 +2277,57 @@ impl NativeLanTransportManager {
         allow_loopback_discovery: bool,
         instance_id: &str,
     ) -> Self {
-        let resolved_inst = if instance_id.trim().is_empty() {
-            generate_instance_id_hex()
-        } else {
-            instance_id.trim().chars().take(32).collect()
-        };
-        Self {
-            state: Arc::new(Mutex::new(SharedLanState::new(
-                local_peer_id.to_string(),
-                local_nickname.to_string(),
-                tcp_port,
-                discovery_port,
-                bind_host.to_string(),
-                max_connections,
-                broadcast_interval,
-                allow_ephemeral_tcp_fallback,
-                allow_loopback_discovery,
-                resolved_inst,
-            ))),
-            shutdown_tx: Mutex::new(None),
-            discovery_shutdown_tx: Mutex::new(None),
-            bg_tasks: Mutex::new(Vec::new()),
-            discovery_tasks: Mutex::new(Vec::new()),
-        }
+        Self::new(
+            local_peer_id,
+            local_nickname,
+            tcp_port,
+            discovery_port,
+            bind_host,
+            max_connections,
+            broadcast_interval,
+            allow_ephemeral_tcp_fallback,
+            allow_loopback_discovery,
+            instance_id,
+        )
     }
 
     /// Start the TCP listener and UDP discovery engine inside the native Tokio runtime.
     pub fn start(&self, py: Python<'_>) -> PyResult<(u16, u16)> {
-        let res = py.detach(|| {
-            let rt = lan_runtime()?;
-
-            let fresh_ifaces = enumerate_lan_interfaces_native();
-            let (bind_host, desired_tcp_port, allow_fallback, read_timeout_secs, max_connections) = {
-                let mut st = self
-                    .state
-                    .lock()
-                    .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
-                if st.is_running {
-                    return Ok((st.bound_tcp_port, st.bound_discovery_port));
-                }
-                st.engine_state = "checking".to_string();
-                st.last_error = None;
-                st.apply_interfaces(fresh_ifaces, false);
-                (
-                    st.bind_host.clone(),
-                    st.configured_tcp_port,
-                    st.allow_ephemeral_tcp_fallback,
-                    st.read_timeout_secs,
-                    st.max_connections,
-                )
-            };
-
-            // 1. Bind TCP listener
-            let tcp_listener = rt
-                .block_on(async {
-                    let primary = format!("{}:{}", bind_host, desired_tcp_port);
-                    match TcpListener::bind(&primary).await {
-                        Ok(l) => Ok(l),
-                        Err(e) if allow_fallback && desired_tcp_port != 0 => {
-                            let fallback = format!("{}:0", bind_host);
-                            TcpListener::bind(&fallback).await.map_err(|_| e)
-                        }
-                        Err(e) => Err(e),
-                    }
-                })
-                .map_err(|e| {
-                    if let Ok(mut st) = self.state.lock() {
-                        let msg = format!(
-                            "Could not bind TCP LAN listener on {}:{}: {}",
-                            bind_host, desired_tcp_port, e
-                        );
-                        st.last_error = Some(msg.clone());
-                        st.engine_state = "error".to_string();
-                        let detail = serde_json::json!({
-                            "stage": "tcp_server_listen",
-                            "port": desired_tcp_port,
-                            "message": msg,
-                        })
-                        .to_string();
-                        st.push_event("transport_error", "", detail, None);
-                    }
-                    CoreError::value_err(format!("LAN TCP listener failed: {}", e))
-                })?;
-
-            let tcp_local_addr = tcp_listener
-                .local_addr()
-                .map_err(|e| CoreError::value_err(format!("TCP local_addr failed: {}", e)))?;
-            let bound_tcp_port = tcp_local_addr.port();
-
-            let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
-            if let Ok(mut slot) = self.shutdown_tx.lock() {
-                *slot = Some(shutdown_tx);
-            }
-
-            if let Ok(mut st) = self.state.lock() {
-                st.is_running = true;
-                st.tcp_listening = true;
-                st.tcp_bind_address = tcp_local_addr.to_string();
-                st.bound_tcp_port = bound_tcp_port;
-            }
-
-            // 2. Spawn TCP accept loop
-            let state_accept = Arc::clone(&self.state);
-            let shutdown_rx_children = shutdown_rx.clone();
-            let accept_handle = rt.spawn(async move {
-                loop {
-                    tokio::select! {
-                        _ = shutdown_rx.changed() => {
-                            if *shutdown_rx.borrow() {
-                                break;
-                            }
-                        }
-                        accepted = tcp_listener.accept() => {
-                            let Ok((stream, remote_addr)) = accepted else {
-                                tokio::time::sleep(Duration::from_millis(50)).await;
-                                continue;
-                            };
-                            let peer_addr = remote_addr.to_string();
-                            let prepared = prepare_peer_connection(
-                                stream,
-                                peer_addr.clone(),
-                                true,
-                                None,
-                            );
-
-                            // Single lock acquisition: enforce cap, arbitrate duplicates,
-                            // register entry, and emit connection_established BEFORE spawning
-                            // reader/writer tasks (prevents event reordering & zombie leaks).
-                            let accepted_for_io = if let Ok(mut st) = state_accept.lock() {
-                                let mut should_accept = true;
-                                if !st.is_running || st.connections.len() >= max_connections {
-                                    should_accept = false;
-                                } else if let Some(existing_addr) = st.find_existing_connection_addr(&peer_addr) {
-                                    let existing_inbound = st
-                                        .connections
-                                        .get(&existing_addr)
-                                        .map(|e| e.is_inbound)
-                                        .unwrap_or(false);
-                                    if existing_inbound {
-                                        should_accept = false;
-                                    } else {
-                                        let remote_id = st
-                                            .connections
-                                            .get(&existing_addr)
-                                            .and_then(|e| e.peer_id.clone())
-                                            .or_else(|| {
-                                                let ip = normalize_ip_str(&peer_addr);
-                                                st.discovered_peers
-                                                    .values()
-                                                    .find(|p| p.ip == ip)
-                                                    .map(|p| p.peer_id.clone())
-                                            })
-                                            .unwrap_or_else(|| peer_addr.clone());
-
-                                        let keep_outbound = arbitrate_simultaneous_connection(
-                                            &st.local_peer_id,
-                                            &remote_id,
-                                        ) == "keep_outbound";
-                                        if keep_outbound {
-                                            should_accept = false;
-                                        } else if let Some(removed) = st.connections.remove(&existing_addr) {
-                                            let _ = removed.cancel_tx.send(true);
-                                            st.push_event("peer_disconnected", existing_addr, "{}", None);
-                                        }
-                                    }
-                                }
-
-                                if should_accept {
-                                    let PreparedPeerConnection { entry, io } = prepared;
-                                    st.connections.insert(peer_addr.clone(), entry);
-                                    st.telemetry.tcp_connections_accepted += 1;
-                                    st.engine_state = "connected".to_string();
-                                    let detail = serde_json::json!({
-                                        "address": peer_addr,
-                                        "inbound": true,
-                                    })
-                                    .to_string();
-                                    st.push_event("connection_established", peer_addr.clone(), detail, None);
-                                    Some(io)
-                                } else {
-                                    drop(prepared);
-                                    None
-                                }
-                            } else {
-                                drop(prepared);
-                                None
-                            };
-
-                            if let Some(io) = accepted_for_io {
-                                spawn_prepared_peer_tasks(
-                                    Arc::clone(&state_accept),
-                                    io,
-                                    peer_addr,
-                                    true,
-                                    read_timeout_secs,
-                                    shutdown_rx_children.clone(),
-                                );
-                            }
-                        }
-                    }
-                }
-            });
-
-            if let Ok(mut tasks) = self.bg_tasks.lock() {
-                tasks.push(accept_handle);
-            }
-
-            // 3. Start UDP discovery
-            match self.start_discovery_internal() {
-                Ok(bound_udp_port) => Ok((bound_tcp_port, bound_udp_port)),
-                Err(e) => {
-                    // Release partial TCP listener cleanly on discovery bind failure.
-                    self.stop_all_internal();
-                    if let Ok(mut st) = self.state.lock() {
-                        st.engine_state = "error".to_string();
-                        st.last_error = Some(e.message.clone());
-                    }
-                    Err(e)
-                }
-            }
-        });
-
-        res.map_err(Into::into)
+        py.detach(|| self.start_sync()).map_err(Into::into)
     }
 
     /// Stop discovery, TCP listener, and all active peer connections cleanly.
     pub fn stop(&self, py: Python<'_>) {
-        py.detach(|| {
-            self.stop_all_internal();
-        });
+        py.detach(|| self.stop_sync());
     }
 
     /// Start UDP discovery if currently stopped.
     pub fn start_discovery(&self, py: Python<'_>) -> PyResult<u16> {
-        let res = py.detach(|| self.start_discovery_internal());
-        res.map_err(Into::into)
+        py.detach(|| self.start_discovery_sync())
+            .map_err(Into::into)
     }
 
     /// Stop UDP discovery without tearing down the TCP listener.
     pub fn stop_discovery(&self, py: Python<'_>) {
-        py.detach(|| {
-            self.stop_discovery_internal();
-        });
+        py.detach(|| self.stop_discovery_sync());
     }
 
     /// Update local peer identity metadata advertised in outgoing beacons.
-    #[pyo3(signature = (peer_id, nickname, ssid=""))]
-    pub fn update_identity(&self, peer_id: &str, nickname: &str, ssid: &str) {
-        if let Ok(mut st) = self.state.lock() {
-            let new_pid = peer_id.trim().to_ascii_lowercase();
-            if new_pid != st.local_peer_id {
-                if !st.local_peer_id.is_empty() {
-                    let old = st.local_peer_id.clone();
-                    st.previous_peer_ids.insert(old);
-                }
-                st.discovered_peers.clear();
-            }
-            st.local_peer_id = new_pid;
-            st.local_nickname = nickname.to_string();
-            if !ssid.is_empty() {
-                st.local_ssid = if ssid.eq_ignore_ascii_case("unavailable") {
-                    String::new()
-                } else {
-                    ssid.to_string()
-                };
-            }
-        }
+    #[pyo3(name = "update_identity", signature = (peer_id, nickname, ssid=""))]
+    pub fn py_update_identity(&self, peer_id: &str, nickname: &str, ssid: &str) {
+        self.update_identity(peer_id, nickname, ssid);
     }
 
     /// Adjust the periodic UDP broadcast interval in seconds.
-    pub fn set_broadcast_interval(&self, interval_seconds: f64) {
-        if let Ok(mut st) = self.state.lock() {
-            st.broadcast_interval_secs = interval_seconds.max(0.05);
-        }
+    #[pyo3(name = "set_broadcast_interval")]
+    pub fn py_set_broadcast_interval(&self, interval_seconds: f64) {
+        self.set_broadcast_interval(interval_seconds);
     }
 
     /// Trigger an immediate per-interface UDP discovery broadcast round.
     pub fn send_broadcast_now(&self, py: Python<'_>) -> PyResult<usize> {
-        let state = Arc::clone(&self.state);
-        let res = py.detach(|| {
-            let rt = lan_runtime()?;
-            Ok::<usize, CoreError>(rt.block_on(transmit_broadcast_round(&state)))
-        });
-        res.map_err(Into::into)
+        py.detach(|| self.send_broadcast_now_sync())
+            .map_err(Into::into)
     }
 
     /// Send a single discovery beacon directly to `(target_ip, target_port)` using
@@ -1759,304 +2338,26 @@ impl NativeLanTransportManager {
         target_ip: &str,
         target_port: u16,
     ) -> PyResult<bool> {
-        let dest_str = format!("{}:{}", target_ip.trim(), target_port);
-        let dest: SocketAddr = dest_str
-            .parse()
-            .map_err(|_| CoreError::value_err(format!("Invalid target address: {}", dest_str)))?;
-        let state = Arc::clone(&self.state);
-        let res = py.detach(|| {
-            let rt = lan_runtime()?;
-            let (raw, source_ip) = {
-                let st = state
-                    .lock()
-                    .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
-                let tcp_port = if st.bound_tcp_port > 0 {
-                    st.bound_tcp_port
-                } else {
-                    st.configured_tcp_port
-                };
-                let bytes = encode_discovery_beacon(
-                    &st.local_peer_id,
-                    tcp_port as i64,
-                    &st.local_nickname,
-                    &st.instance_id,
-                    1,
-                    &st.local_ssid,
-                    "bitchat",
-                    "lan",
-                )?;
-                let src = if dest.ip().is_loopback() {
-                    Ipv4Addr::UNSPECIFIED
-                } else {
-                    st.selected_ip
-                        .parse::<Ipv4Addr>()
-                        .unwrap_or(Ipv4Addr::UNSPECIFIED)
-                };
-                (bytes, src)
-            };
-            rt.block_on(async move {
-                let sock = bind_udp_sender_socket(source_ip)
-                    .or_else(|_| bind_udp_sender_socket(Ipv4Addr::UNSPECIFIED))
-                    .map_err(|e| CoreError::value_err(format!("UDP sender bind failed: {}", e)))?;
-                sock.send_to(&raw, dest).await.map_err(|e| {
-                    CoreError::value_err(format!("UDP send_to {} failed: {}", dest, e))
-                })?;
-                Ok::<bool, CoreError>(true)
-            })
-        });
-        res.map_err(Into::into)
+        py.detach(|| self.send_beacon_to_sync(target_ip, target_port))
+            .map_err(Into::into)
     }
 
     /// Establish an outbound framed TCP connection to `address` (`"ip:port"`).
     #[pyo3(signature = (address, timeout_ms=10000))]
     pub fn connect_peer(&self, py: Python<'_>, address: &str, timeout_ms: u64) -> PyResult<String> {
-        let addr_clean = address.trim().to_string();
-        let state = Arc::clone(&self.state);
-        let global_rx = self
-            .shutdown_tx
-            .lock()
-            .ok()
-            .and_then(|g| g.as_ref().map(|tx| tx.subscribe()));
-
-        let res = py.detach(|| {
-            let rt = lan_runtime()?;
-
-            let (read_timeout_secs, max_connections, parsed_addr) = {
-                let mut st = state
-                    .lock()
-                    .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
-                if !st.is_running {
-                    return Err(CoreError::value_err(
-                        "Connection failed: LAN transport is not running",
-                    ));
-                }
-
-                // Parse host:port
-                let (host_part, port_num) = if let Some((h, p)) = addr_clean.split_once(':') {
-                    let parsed_p = p.parse::<u16>().map_err(|_| {
-                        CoreError::value_err(format!(
-                            "Invalid peer address '{}' (expected host:port)",
-                            addr_clean
-                        ))
-                    })?;
-                    (h.trim().to_string(), parsed_p)
-                } else {
-                    return Err(CoreError::value_err(format!(
-                        "Invalid peer address '{}' (expected host:port)",
-                        addr_clean
-                    )));
-                };
-
-                // Reject self-connection to local TCP listening endpoint.
-                if st.bound_tcp_port > 0
-                    && port_num == st.bound_tcp_port
-                    && st.is_local_ip_str(&host_part)
-                {
-                    return Err(CoreError::value_err(format!(
-                        "Cannot connect to local listening endpoint: {}",
-                        addr_clean
-                    )));
-                }
-
-                // Reuse existing active connection if one exists.
-                if let Some(existing_addr) = st.find_existing_connection_addr(&addr_clean) {
-                    st.engine_state = "connected".to_string();
-                    return Ok(existing_addr);
-                }
-
-                if st.connections.len() >= st.max_connections {
-                    return Err(CoreError::value_err("Maximum LAN connection limit reached"));
-                }
-
-                let detail = serde_json::json!({ "address": addr_clean }).to_string();
-                st.push_event("connection_requested", addr_clean.clone(), detail, None);
-                (
-                    st.read_timeout_secs,
-                    st.max_connections,
-                    format!("{}:{}", host_part, port_num),
-                )
-            };
-
-            let timeout = Duration::from_millis(timeout_ms.max(100));
-            let stream = rt
-                .block_on(async {
-                    tokio::time::timeout(timeout, TcpStream::connect(&parsed_addr)).await
-                })
-                .map_err(|_| {
-                    if let Ok(mut st) = state.lock() {
-                        let detail = serde_json::json!({
-                            "address": parsed_addr,
-                            "reason": "timeout",
-                        })
-                        .to_string();
-                        st.push_event("connection_failed", parsed_addr.clone(), detail, None);
-                    }
-                    CoreError::value_err(format!("TCP connect timed out to {}", parsed_addr))
-                })?
-                .map_err(|e| {
-                    if let Ok(mut st) = state.lock() {
-                        let detail = serde_json::json!({
-                            "address": parsed_addr,
-                            "reason": e.to_string(),
-                        })
-                        .to_string();
-                        st.push_event("connection_failed", parsed_addr.clone(), detail, None);
-                    }
-                    CoreError::value_err(format!("TCP connect failed to {}: {}", parsed_addr, e))
-                })?;
-
-            let shutdown_rx = global_rx.unwrap_or_else(|| {
-                let (_tx, rx) = watch::channel(false);
-                rx
-            });
-
-            let prepared = prepare_peer_connection(stream, parsed_addr.clone(), false, None);
-
-            // Re-check running state, connection cap, and concurrent duplicate
-            // connection races BEFORE inserting and spawning reader/writer tasks.
-            let io_parts = {
-                let mut st = state
-                    .lock()
-                    .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
-                if !st.is_running {
-                    drop(prepared);
-                    return Err(CoreError::value_err(
-                        "Connection failed: LAN transport is not running",
-                    ));
-                }
-                if let Some(existing_addr) = st.find_existing_connection_addr(&parsed_addr) {
-                    let existing_inbound = st
-                        .connections
-                        .get(&existing_addr)
-                        .map(|e| e.is_inbound)
-                        .unwrap_or(false);
-                    if !existing_inbound {
-                        drop(prepared);
-                        st.engine_state = "connected".to_string();
-                        return Ok(existing_addr);
-                    }
-                    // Simultaneous inbound arrived while outbound connect was in flight:
-                    // arbitrate deterministically instead of silently overwriting.
-                    let remote_id = st
-                        .connections
-                        .get(&existing_addr)
-                        .and_then(|e| e.peer_id.clone())
-                        .or_else(|| {
-                            st.discovered_peers
-                                .get(&parsed_addr)
-                                .map(|p| p.peer_id.clone())
-                        })
-                        .unwrap_or_else(|| parsed_addr.clone());
-                    let keep_outbound =
-                        arbitrate_simultaneous_connection(&st.local_peer_id, &remote_id)
-                            == "keep_outbound";
-                    if !keep_outbound {
-                        drop(prepared);
-                        st.engine_state = "connected".to_string();
-                        return Ok(existing_addr);
-                    }
-                    if let Some(removed) = st.connections.remove(&existing_addr) {
-                        let _ = removed.cancel_tx.send(true);
-                        st.push_event("peer_disconnected", existing_addr, "{}", None);
-                    }
-                }
-                if st.connections.len() >= max_connections {
-                    drop(prepared);
-                    return Err(CoreError::value_err("Maximum LAN connection limit reached"));
-                }
-
-                let PreparedPeerConnection { mut entry, io } = prepared;
-                if let Some(disc) = st.discovered_peers.get(&parsed_addr) {
-                    entry.peer_id = Some(disc.peer_id.clone());
-                }
-                st.connections.insert(parsed_addr.clone(), entry);
-                st.telemetry.tcp_connections_initiated += 1;
-                st.engine_state = "connected".to_string();
-                let detail = serde_json::json!({
-                    "address": parsed_addr,
-                    "inbound": false,
-                })
-                .to_string();
-                st.push_event("connection_established", parsed_addr.clone(), detail, None);
-                io
-            };
-
-            let _rt_guard = rt.enter();
-            spawn_prepared_peer_tasks(
-                Arc::clone(&state),
-                io_parts,
-                parsed_addr.clone(),
-                false,
-                read_timeout_secs,
-                shutdown_rx,
-            );
-
-            Ok(parsed_addr)
-        });
-
-        res.map_err(Into::into)
+        py.detach(|| self.connect_peer_sync(address, timeout_ms))
+            .map_err(Into::into)
     }
 
     /// Disconnect an active TCP peer connection cleanly.
     pub fn disconnect_peer(&self, py: Python<'_>, address: &str) -> bool {
-        let addr = address.trim().to_string();
-        py.detach(|| {
-            if let Ok(mut st) = self.state.lock() {
-                let resolved = st.find_existing_connection_addr(&addr).unwrap_or(addr);
-                if let Some(entry) = st.connections.remove(&resolved) {
-                    let _ = entry.cancel_tx.send(true);
-                    if st.connections.is_empty() && st.is_running {
-                        st.engine_state = if st.udp_listening {
-                            "scanning".to_string()
-                        } else {
-                            "ready".to_string()
-                        };
-                    }
-                    st.push_event("peer_disconnected", resolved, "{}", None);
-                    return true;
-                }
-            }
-            false
-        })
+        py.detach(|| self.disconnect_peer_sync(address))
     }
 
     /// Send an already-encoded BitChat packet payload over an active TCP connection.
     pub fn send_payload(&self, py: Python<'_>, address: &str, payload: &[u8]) -> PyResult<()> {
-        if payload.len() > MAX_FRAME_SIZE {
-            return Err(CoreError::framing(format!(
-                "Payload length {} exceeds maximum frame size {}",
-                payload.len(),
-                MAX_FRAME_SIZE
-            ))
-            .into());
-        }
-        let addr = address.trim().to_string();
-        let bytes = payload.to_vec();
-        let res = py.detach(|| {
-            let tx = {
-                let st = self
-                    .state
-                    .lock()
-                    .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
-                let resolved = st.find_existing_connection_addr(&addr).ok_or_else(|| {
-                    CoreError::value_err(format!("Cannot send: peer {} is not connected", addr))
-                })?;
-                st.connections
-                    .get(&resolved)
-                    .map(|e| e.writer_tx.clone())
-                    .ok_or_else(|| {
-                        CoreError::value_err(format!("Cannot send: peer {} is not connected", addr))
-                    })?
-            };
-            let rt = lan_runtime()?;
-            rt.block_on(async move {
-                tokio::time::timeout(Duration::from_secs(5), tx.send(bytes))
-                    .await
-                    .map_err(|_| CoreError::framing("TCP send queue timed out"))?
-                    .map_err(|_| CoreError::framing("TCP connection closed"))
-            })
-        });
-        res.map_err(Into::into)
+        py.detach(|| self.send_payload_sync(address, payload))
+            .map_err(Into::into)
     }
 
     /// Broadcast an encoded BitChat packet payload to all active connected peers,
@@ -2068,63 +2369,8 @@ impl NativeLanTransportManager {
         payload: &[u8],
         exclude_address: Option<&str>,
     ) -> PyResult<usize> {
-        if payload.len() > MAX_FRAME_SIZE {
-            return Err(CoreError::framing(format!(
-                "Payload length {} exceeds maximum frame size {}",
-                payload.len(),
-                MAX_FRAME_SIZE
-            ))
-            .into());
-        }
-        let exclude = exclude_address.map(|s| s.trim().to_string());
-        let bytes = payload.to_vec();
-        let res = py.detach(|| {
-            let senders: Vec<mpsc::Sender<Vec<u8>>> = {
-                let st = self
-                    .state
-                    .lock()
-                    .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
-                let exclude_resolved = exclude
-                    .as_deref()
-                    .and_then(|ex| st.find_existing_connection_addr(ex));
-                let mut seen_peers: HashSet<String> = HashSet::new();
-                let mut out = Vec::new();
-                for (addr, entry) in &st.connections {
-                    if let Some(ref ex) = exclude {
-                        if addr == ex || &entry.address == ex {
-                            continue;
-                        }
-                    }
-                    if let Some(ref ex_res) = exclude_resolved {
-                        if addr == ex_res {
-                            continue;
-                        }
-                    }
-                    let dedup_key = entry
-                        .peer_id
-                        .as_ref()
-                        .map(|p| format!("peer:{}", p))
-                        .unwrap_or_else(|| format!("addr:{}", addr));
-                    if seen_peers.insert(dedup_key) {
-                        out.push(entry.writer_tx.clone());
-                    }
-                }
-                out
-            };
-
-            let rt = lan_runtime()?;
-            let count = rt.block_on(async move {
-                let mut ok = 0usize;
-                for tx in senders {
-                    if tx.try_send(bytes.clone()).is_ok() {
-                        ok += 1;
-                    }
-                }
-                ok
-            });
-            Ok::<usize, CoreError>(count)
-        });
-        res.map_err(Into::into)
+        py.detach(|| self.broadcast_payload_sync(payload, exclude_address))
+            .map_err(Into::into)
     }
 
     /// Drain up to `max_events` queued native LAN events without blocking.
@@ -2136,21 +2382,7 @@ impl NativeLanTransportManager {
         py: Python<'_>,
         max_events: usize,
     ) -> PyResult<Vec<PyLanEventTuple>> {
-        let raw_events = py.detach(|| {
-            let mut out = Vec::new();
-            if let Ok(mut st) = self.state.lock() {
-                let cap = max_events.clamp(1, MAX_LAN_EVENTS);
-                while out.len() < cap {
-                    if let Some(ev) = st.events.pop_front() {
-                        out.push(ev);
-                    } else {
-                        break;
-                    }
-                }
-            }
-            out
-        });
-
+        let raw_events = py.detach(|| self.drain_events_rust(max_events));
         let mut py_events = Vec::with_capacity(raw_events.len());
         for ev in raw_events {
             let payload_obj = ev.payload.map(|b| PyBytes::new(py, &b).unbind());
@@ -2160,90 +2392,70 @@ impl NativeLanTransportManager {
     }
 
     /// Prune stale discovered peers older than `max_age` seconds.
-    #[pyo3(signature = (max_age=DEFAULT_PEER_TTL_SECS))]
-    pub fn prune_stale_peers(&self, max_age: f64) -> Vec<String> {
-        if let Ok(mut st) = self.state.lock() {
-            let now = now_unix_seconds();
-            return st.prune_stale_peers_locked(max_age, now);
-        }
-        Vec::new()
+    #[pyo3(name = "prune_stale_peers", signature = (max_age=DEFAULT_PEER_TTL_SECS))]
+    pub fn py_prune_stale_peers(&self, max_age: f64) -> Vec<String> {
+        self.prune_stale_peers(max_age)
     }
 
     /// Clear discovered peer cache.
-    pub fn clear_discovered_peers(&self) {
-        if let Ok(mut st) = self.state.lock() {
-            st.discovered_peers.clear();
-        }
+    #[pyo3(name = "clear_discovered_peers")]
+    pub fn py_clear_discovered_peers(&self) {
+        self.clear_discovered_peers();
     }
 
     /// Refresh OS interface enumeration immediately.
     pub fn refresh_interfaces(&self, py: Python<'_>) {
-        py.detach(|| {
-            let fresh_ifaces = enumerate_lan_interfaces_native();
-            if let Ok(mut st) = self.state.lock() {
-                st.apply_interfaces(fresh_ifaces, true);
-            }
-        });
+        py.detach(|| self.refresh_interfaces_sync());
     }
 
     /// Process a raw UDP discovery datagram directly (for unit/security testing).
-    pub fn inject_discovery_datagram(&self, data: &[u8], sender_ip: &str) {
-        if let Ok(mut st) = self.state.lock() {
-            st.process_incoming_discovery(data, sender_ip);
-        }
+    #[pyo3(name = "inject_discovery_datagram")]
+    pub fn py_inject_discovery_datagram(&self, data: &[u8], sender_ip: &str) {
+        self.inject_discovery_datagram(data, sender_ip);
     }
 
-    pub fn is_running(&self) -> bool {
-        self.state.lock().map(|s| s.is_running).unwrap_or(false)
+    #[pyo3(name = "is_running")]
+    pub fn py_is_running(&self) -> bool {
+        self.is_running()
     }
 
-    pub fn is_tcp_listening(&self) -> bool {
-        self.state.lock().map(|s| s.tcp_listening).unwrap_or(false)
+    #[pyo3(name = "is_tcp_listening")]
+    pub fn py_is_tcp_listening(&self) -> bool {
+        self.is_tcp_listening()
     }
 
-    pub fn is_udp_listening(&self) -> bool {
-        self.state.lock().map(|s| s.udp_listening).unwrap_or(false)
+    #[pyo3(name = "is_udp_listening")]
+    pub fn py_is_udp_listening(&self) -> bool {
+        self.is_udp_listening()
     }
 
-    pub fn is_udp_broadcasting(&self) -> bool {
-        self.state
-            .lock()
-            .map(|s| s.udp_broadcasting)
-            .unwrap_or(false)
+    #[pyo3(name = "is_udp_broadcasting")]
+    pub fn py_is_udp_broadcasting(&self) -> bool {
+        self.is_udp_broadcasting()
     }
 
-    pub fn bound_tcp_port(&self) -> u16 {
-        self.state.lock().map(|s| s.bound_tcp_port).unwrap_or(0)
+    #[pyo3(name = "bound_tcp_port")]
+    pub fn py_bound_tcp_port(&self) -> u16 {
+        self.bound_tcp_port()
     }
 
-    pub fn bound_discovery_port(&self) -> u16 {
-        self.state
-            .lock()
-            .map(|s| s.bound_discovery_port)
-            .unwrap_or(0)
+    #[pyo3(name = "bound_discovery_port")]
+    pub fn py_bound_discovery_port(&self) -> u16 {
+        self.bound_discovery_port()
     }
 
-    pub fn connected_peers(&self) -> Vec<String> {
-        self.state
-            .lock()
-            .map(|s| s.connections.keys().cloned().collect())
-            .unwrap_or_default()
+    #[pyo3(name = "connected_peers")]
+    pub fn py_connected_peers(&self) -> Vec<String> {
+        self.connected_peers()
     }
 
-    pub fn is_inbound_connection(&self, address: &str) -> bool {
-        self.state
-            .lock()
-            .ok()
-            .and_then(|s| s.connections.get(address).map(|e| e.is_inbound))
-            .unwrap_or(false)
+    #[pyo3(name = "is_inbound_connection")]
+    pub fn py_is_inbound_connection(&self, address: &str) -> bool {
+        self.is_inbound_connection(address)
     }
 
     pub fn discovered_peers(&self, py: Python<'_>) -> PyResult<Py<PyList>> {
-        let peers: Vec<NativeLanPeer> = self
-            .state
-            .lock()
-            .map(|s| s.discovered_peers.values().cloned().collect())
-            .unwrap_or_default();
+        let peers = self.discovered_peers_list();
         let list = PyList::empty(py);
         for p in peers {
             let d = PyDict::new(py);
@@ -2358,6 +2570,7 @@ impl NativeLanTransportManager {
 
 /// Asynchronously send a length-framed BitChat packet to a TCP endpoint using
 /// the shared Tokio runtime.
+#[cfg(feature = "python")]
 #[pyfunction]
 #[pyo3(signature = (host, port, payload, timeout_ms=5000))]
 pub fn tokio_send_framed_packet(
@@ -2396,6 +2609,7 @@ pub fn tokio_send_framed_packet(
 
 /// Asynchronously broadcast a UDP discovery payload to multiple target addresses
 /// using the shared Tokio runtime.
+#[cfg(feature = "python")]
 #[pyfunction]
 pub fn tokio_udp_broadcast_beacon(
     py: Python<'_>,

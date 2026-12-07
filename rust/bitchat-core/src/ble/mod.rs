@@ -17,11 +17,14 @@ pub mod windows_winrt;
 
 pub use advertisement::{
     bitchat_ble_uuids_raw, compute_ble_write_chunk_size, decode_ble_manufacturer_payload,
-    encode_ble_manufacturer_payload, extract_ble_service_data_peer_id,
-    validate_ble_gatt_characteristic_raw,
+    encode_ble_manufacturer_payload_bytes, extract_ble_service_data_peer_id,
 };
+#[cfg(feature = "python")]
+pub use advertisement::{encode_ble_manufacturer_payload, validate_ble_gatt_characteristic_raw};
 pub use connection::NativeBleConnectionEngine;
-pub use manager::{probe_native_ble_adapter_raw, NativeBleTransportManager};
+#[cfg(feature = "python")]
+pub use manager::probe_native_ble_adapter_raw;
+pub use manager::{probe_native_adapter_sync, BleTelemetrySnapshot, NativeBleTransportManager};
 
 #[cfg(test)]
 mod tests {
@@ -40,7 +43,7 @@ mod tests {
         let peer_id = [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08];
 
         // Legacy 18-byte payload
-        let legacy = encode_ble_manufacturer_payload(&uuid, None).unwrap();
+        let legacy = encode_ble_manufacturer_payload_bytes(&uuid, None).unwrap();
         assert_eq!(legacy.len(), 18);
         assert_eq!(
             decode_ble_manufacturer_payload(&legacy, &uuid),
@@ -48,7 +51,7 @@ mod tests {
         );
 
         // Extended 26-byte payload with peer_id
-        let ext = encode_ble_manufacturer_payload(&uuid, Some(&peer_id)).unwrap();
+        let ext = encode_ble_manufacturer_payload_bytes(&uuid, Some(&peer_id)).unwrap();
         assert_eq!(ext.len(), 26);
         assert_eq!(
             decode_ble_manufacturer_payload(&ext, &uuid),
@@ -56,14 +59,14 @@ mod tests {
         );
 
         // All-zero peer ID ignored
-        let zero_ext = encode_ble_manufacturer_payload(&uuid, Some(&[0u8; 8])).unwrap();
+        let zero_ext = encode_ble_manufacturer_payload_bytes(&uuid, Some(&[0u8; 8])).unwrap();
         assert_eq!(
             decode_ble_manufacturer_payload(&zero_ext, &uuid),
             (true, None)
         );
 
         // Broadcast peer ID ignored
-        let bcast_ext = encode_ble_manufacturer_payload(&uuid, Some(&[0xFFu8; 8])).unwrap();
+        let bcast_ext = encode_ble_manufacturer_payload_bytes(&uuid, Some(&[0xFFu8; 8])).unwrap();
         assert_eq!(
             decode_ble_manufacturer_payload(&bcast_ext, &uuid),
             (true, None)
@@ -95,7 +98,7 @@ mod tests {
     #[test]
     fn test_advertisement_filtering_and_gatt_characteristic_validation() {
         let uuid_bytes = bitchat_service_uuid_bytes();
-        let mfg = encode_ble_manufacturer_payload(
+        let mfg = encode_ble_manufacturer_payload_bytes(
             &uuid_bytes,
             Some(&[0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]),
         )

@@ -10,12 +10,15 @@ use std::collections::VecDeque;
 use std::sync::OnceLock;
 use std::sync::{Arc, Mutex};
 
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::{PyBytes, PyDict};
 #[cfg(target_os = "linux")]
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc;
 
+#[cfg(feature = "python")]
 type PyBleEventTuple = (String, String, String, Option<Py<PyBytes>>);
 type PyDiscoveredPeerTuple = (
     String,
@@ -27,13 +30,46 @@ type PyDiscoveredPeerTuple = (
     String,
 );
 
+/// Pure-Rust BLE telemetry snapshot for direct Rust consumers (CLI, TUI, tests).
+#[derive(Debug, Clone)]
+pub struct BleTelemetrySnapshot {
+    pub backend_name: String,
+    pub rust_ble_active: bool,
+    pub native_runtime_supported: bool,
+    pub native_adapter_probed: bool,
+    pub scanning_active: bool,
+    pub peripheral_active: bool,
+    pub peripheral_failed: bool,
+    pub overall_ble_status: String,
+    pub adapter_present: bool,
+    pub adapter_name: String,
+    pub adapter_state: String,
+    pub central_supported: bool,
+    pub peripheral_supported: bool,
+    pub central_status: String,
+    pub peripheral_status: String,
+    pub peripheral_error: Option<String>,
+    pub failed_stage: Option<String>,
+    pub error_code: Option<i32>,
+    pub hresult: Option<String>,
+    pub discovered_peers_count: usize,
+    pub connected_central_count: usize,
+    pub connected_server_clients_count: usize,
+    pub active_mtu: usize,
+    pub packets_sent: u64,
+    pub packets_received: u64,
+    pub last_error: Option<String>,
+    pub diagnostic_detail: String,
+}
+
 use crate::ble::advertisement::compute_ble_write_chunk_size;
 use crate::ble::connection::BlePeerRegistry;
 use crate::ble::types::{
     now_unix_seconds, BleAdapterSnapshot, BleDiagnosticEntry, BleDiscoveredPeer, BleRuntimeEvent,
-    BleWriteMode, PeripheralDiagnostics, BITCHAT_CHARACTERISTIC_UUID_STR, BITCHAT_SERVICE_UUID_STR,
-    DEFAULT_BLE_MTU, MAX_BLE_EVENTS, MAX_DIAGNOSTIC_TRACE,
+    BleWriteMode, PeripheralDiagnostics, DEFAULT_BLE_MTU, MAX_BLE_EVENTS, MAX_DIAGNOSTIC_TRACE,
 };
+#[cfg(feature = "python")]
+use crate::ble::types::{BITCHAT_CHARACTERISTIC_UUID_STR, BITCHAT_SERVICE_UUID_STR};
 use crate::errors::CoreError;
 
 #[cfg(target_os = "linux")]
@@ -89,6 +125,7 @@ pub fn probe_native_adapter_sync() -> BleAdapterSnapshot {
     }
 }
 
+#[cfg(feature = "python")]
 fn adapter_snapshot_to_pydict(py: Python<'_>, snap: &BleAdapterSnapshot) -> PyResult<Py<PyDict>> {
     let d = PyDict::new(py);
     d.set_item("platform_backend", &snap.platform_backend)?;
@@ -118,6 +155,7 @@ fn adapter_snapshot_to_pydict(py: Python<'_>, snap: &BleAdapterSnapshot) -> PyRe
 }
 
 /// Standalone GIL-free native BLE adapter probe returning a Python dictionary.
+#[cfg(feature = "python")]
 #[pyfunction]
 pub fn probe_native_ble_adapter_raw(py: Python<'_>) -> PyResult<Py<PyDict>> {
     let snap = py.detach(probe_native_adapter_sync);
@@ -468,8 +506,8 @@ struct SharedState {
     diagnostics: VecDeque<BleDiagnosticEntry>,
 }
 
-/// Authoritative Native Rust BLE Transport Manager exposed to Python.
-#[pyclass(module = "bitchat._bitchat_core")]
+/// Authoritative Native Rust BLE Transport Manager.
+#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativeBleTransportManager {
     state: Arc<Mutex<SharedState>>,
     event_rx: Arc<Mutex<mpsc::Receiver<BleRuntimeEvent>>>,
@@ -493,6 +531,460 @@ impl NativeBleTransportManager {
             status: status.to_string(),
             detail: detail.to_string(),
         });
+    }
+
+    pub fn new(local_peer_id: &str, local_nickname: &str) -> Self {
+        let (tx, rx) = mpsc::channel(MAX_BLE_EVENTS);
+        let mut backend = PlatformBackendImpl::new(tx);
+        backend.set_identity(local_peer_id);
+        let mut diagnostics = VecDeque::with_capacity(32);
+        diagnostics.push_back(BleDiagnosticEntry {
+            timestamp: now_unix_seconds(),
+            stage: "init".to_string(),
+            peer: if local_peer_id.is_empty() {
+                "local".to_string()
+            } else {
+                local_peer_id.chars().take(8).collect()
+            },
+            status: "ok".to_string(),
+            detail: format!(
+                "NativeBleTransportManager initialized ({}; nick_len={})",
+                backend.backend_label(),
+                local_nickname.len()
+            ),
+        });
+        Self {
+            state: Arc::new(Mutex::new(SharedState {
+                backend,
+                registry: BlePeerRegistry::default(),
+                local_peer_id: local_peer_id.trim().to_ascii_lowercase(),
+                local_nickname: local_nickname.to_string(),
+                last_adapter: None,
+                probe_completed: false,
+                native_runtime_initialized: false,
+                last_refresh_ts: 0.0,
+                last_error: None,
+                central_scan_error: None,
+                packets_sent: 0,
+                packets_received: 0,
+                active_mtu: DEFAULT_BLE_MTU,
+                diagnostics,
+            })),
+            event_rx: Arc::new(Mutex::new(rx)),
+        }
+    }
+
+    pub fn backend_name(&self) -> String {
+        self.state
+            .lock()
+            .map(|s| s.backend.backend_label().to_string())
+            .unwrap_or_else(|_| "Unknown".to_string())
+    }
+
+    pub fn supports_native_runtime(&self) -> bool {
+        self.state
+            .lock()
+            .map(|s| s.backend.supports_native_runtime())
+            .unwrap_or(false)
+    }
+
+    pub fn set_identity(&self, peer_id_hex: &str, nickname: &str) {
+        if let Ok(mut s) = self.state.lock() {
+            s.local_peer_id = peer_id_hex.trim().to_ascii_lowercase();
+            s.local_nickname = nickname.to_string();
+            s.backend.set_identity(peer_id_hex);
+        }
+    }
+
+    pub fn probe_adapter_sync(&self) -> BleAdapterSnapshot {
+        let snap = probe_native_adapter_sync();
+        if let Ok(mut s) = self.state.lock() {
+            s.last_adapter = Some(snap.clone());
+            s.probe_completed = true;
+            s.last_refresh_ts = now_unix_seconds();
+            if let Some(err) = &snap.error_message {
+                s.last_error = Some(err.clone());
+            }
+            Self::push_diagnostic(
+                &mut s,
+                "adapter_probe",
+                "local",
+                if snap.adapter_present && snap.radio_state == "On" {
+                    "ok"
+                } else {
+                    "degraded"
+                },
+                &snap.diagnostic_detail,
+            );
+        }
+        snap
+    }
+
+    pub fn start_scan_sync(&self) -> Result<(), CoreError> {
+        let mut s = self
+            .state
+            .lock()
+            .map_err(|_| CoreError::ble("BLE state lock poisoned"))?;
+        let r = s.backend.start_scan();
+        match &r {
+            Ok(()) => {
+                s.native_runtime_initialized = true;
+                s.central_scan_error = None;
+                Self::push_diagnostic(
+                    &mut s,
+                    "central_scan_start",
+                    "local",
+                    "ok",
+                    "Native Rust BLE advertisement scanner started",
+                );
+            }
+            Err(e) => {
+                s.central_scan_error = Some(e.clone());
+                s.last_error = Some(e.clone());
+                Self::push_diagnostic(&mut s, "central_scan_start", "local", "error", e);
+            }
+        }
+        r.map_err(CoreError::ble)
+    }
+
+    pub fn stop_scan_sync(&self) {
+        if let Ok(mut s) = self.state.lock() {
+            s.backend.stop_scan();
+            Self::push_diagnostic(
+                &mut s,
+                "central_scan_stop",
+                "local",
+                "ok",
+                "Native Rust BLE advertisement scanner stopped",
+            );
+        }
+    }
+
+    pub fn is_scanning(&self) -> bool {
+        self.state
+            .lock()
+            .map(|s| s.backend.is_scanning())
+            .unwrap_or(false)
+    }
+
+    pub fn start_peripheral_sync(&self) -> Result<(bool, bool, String, String), CoreError> {
+        let mut s = self
+            .state
+            .lock()
+            .map_err(|_| CoreError::ble("BLE state lock poisoned"))?;
+        let r = s.backend.start_peripheral();
+        match &r {
+            Ok((gatt_ok, adv_ok, gatt_msg, adv_msg)) => {
+                s.native_runtime_initialized = true;
+                Self::push_diagnostic(
+                    &mut s,
+                    "peripheral_start",
+                    "local",
+                    if *gatt_ok { "ok" } else { "degraded" },
+                    &format!(
+                        "GATT={} ({}); CompanionAdv={} ({})",
+                        gatt_ok, gatt_msg, adv_ok, adv_msg
+                    ),
+                );
+            }
+            Err(e) => {
+                s.native_runtime_initialized = true;
+                s.last_error = Some(e.clone());
+                Self::push_diagnostic(&mut s, "peripheral_start", "local", "error", e);
+            }
+        }
+        r.map_err(CoreError::ble)
+    }
+
+    pub fn stop_peripheral_sync(&self) {
+        if let Ok(mut s) = self.state.lock() {
+            s.backend.stop_peripheral();
+            Self::push_diagnostic(
+                &mut s,
+                "peripheral_stop",
+                "local",
+                "ok",
+                "Native Rust BLE peripheral GATT server stopped",
+            );
+        }
+    }
+
+    pub fn connect_peer_sync(&self, address: &str) -> Result<(usize, String), CoreError> {
+        let mut s = self
+            .state
+            .lock()
+            .map_err(|_| CoreError::ble("BLE state lock poisoned"))?;
+        let r = s.backend.connect_peer(address);
+        match &r {
+            Ok((mtu, mode)) => {
+                s.active_mtu = *mtu;
+                s.registry
+                    .connected_central
+                    .insert(address.to_ascii_uppercase(), (*mtu, *mode));
+                Self::push_diagnostic(
+                    &mut s,
+                    "gatt_connected",
+                    address,
+                    "ok",
+                    &format!("Connected; MTU={}, write_mode={}", mtu, mode.as_str()),
+                );
+            }
+            Err(e) => {
+                s.last_error = Some(e.clone());
+                Self::push_diagnostic(&mut s, "gatt_connect", address, "error", e);
+            }
+        }
+        r.map(|(mtu, mode)| (mtu, mode.as_str().to_string()))
+            .map_err(CoreError::ble)
+    }
+
+    pub fn disconnect_peer_sync(&self, address: &str) {
+        if let Ok(mut s) = self.state.lock() {
+            s.backend.disconnect_peer(address);
+            s.registry
+                .connected_central
+                .remove(&address.to_ascii_uppercase());
+            Self::push_diagnostic(
+                &mut s,
+                "gatt_disconnected",
+                address,
+                "ok",
+                "Disconnected central GATT link",
+            );
+        }
+    }
+
+    pub fn write_peer_sync(&self, address: &str, data: &[u8]) -> Result<(), CoreError> {
+        let mut s = self
+            .state
+            .lock()
+            .map_err(|_| CoreError::ble("BLE state lock poisoned"))?;
+        let mtu = s
+            .registry
+            .connected_central
+            .get(&address.to_ascii_uppercase())
+            .map(|(m, _)| *m)
+            .unwrap_or(s.active_mtu);
+        let chunk_size = compute_ble_write_chunk_size(mtu);
+        for chunk in data.chunks(chunk_size) {
+            s.backend
+                .write_peer(address, chunk)
+                .map_err(CoreError::ble)?;
+        }
+        s.packets_sent = s.packets_sent.saturating_add(1);
+        Ok(())
+    }
+
+    pub fn notify_clients_sync(&self, data: &[u8]) -> Result<usize, CoreError> {
+        let mut s = self
+            .state
+            .lock()
+            .map_err(|_| CoreError::ble("BLE state lock poisoned"))?;
+        let count = s.backend.notify_clients(data).map_err(CoreError::ble)?;
+        s.packets_sent = s.packets_sent.saturating_add(1);
+        Ok(count)
+    }
+
+    pub fn drain_events_rust(&self) -> Vec<BleRuntimeEvent> {
+        let mut out = Vec::new();
+        let Ok(mut rx) = self.event_rx.lock() else {
+            return out;
+        };
+        while let Ok(ev) = rx.try_recv() {
+            match &ev {
+                BleRuntimeEvent::PeerDiscovered {
+                    address,
+                    name,
+                    peer_id,
+                    rssi,
+                    service_uuids,
+                    matched_by,
+                } => {
+                    if let Ok(mut s) = self.state.lock() {
+                        s.registry.upsert_discovered(BleDiscoveredPeer {
+                            address: address.clone(),
+                            name: name.clone(),
+                            peer_id: peer_id.clone(),
+                            rssi: *rssi,
+                            service_uuids: service_uuids.clone(),
+                            last_seen: now_unix_seconds(),
+                            matched_by: matched_by.clone(),
+                        });
+                    }
+                }
+                BleRuntimeEvent::PeerDisconnected { address, .. } => {
+                    if let Ok(mut s) = self.state.lock() {
+                        s.registry.connected_central.remove(address);
+                    }
+                }
+                BleRuntimeEvent::NotificationReceived { .. } => {
+                    if let Ok(mut s) = self.state.lock() {
+                        s.packets_received = s.packets_received.saturating_add(1);
+                    }
+                }
+                BleRuntimeEvent::ServerWriteReceived { client_id, .. } => {
+                    if let Ok(mut s) = self.state.lock() {
+                        s.packets_received = s.packets_received.saturating_add(1);
+                        s.registry.server_clients.insert(client_id.clone());
+                    }
+                }
+                BleRuntimeEvent::ServerClientSubscribed { client_id } => {
+                    if let Ok(mut s) = self.state.lock() {
+                        s.registry.server_clients.insert(client_id.clone());
+                    }
+                }
+                BleRuntimeEvent::ServerClientUnsubscribed { client_id } => {
+                    if let Ok(mut s) = self.state.lock() {
+                        s.registry.server_clients.remove(client_id);
+                    }
+                }
+                BleRuntimeEvent::Error { stage, message } => {
+                    if let Ok(mut s) = self.state.lock() {
+                        s.last_error = Some(message.clone());
+                        Self::push_diagnostic(&mut s, stage, "local", "error", message);
+                    }
+                }
+                _ => {}
+            }
+            out.push(ev);
+        }
+        out
+    }
+
+    pub fn telemetry_snapshot(&self) -> BleTelemetrySnapshot {
+        let Ok(s) = self.state.lock() else {
+            return BleTelemetrySnapshot {
+                backend_name: "Unknown".to_string(),
+                rust_ble_active: false,
+                native_runtime_supported: false,
+                native_adapter_probed: false,
+                scanning_active: false,
+                peripheral_active: false,
+                peripheral_failed: false,
+                overall_ble_status: "Unavailable".to_string(),
+                adapter_present: false,
+                adapter_name: "Unavailable".to_string(),
+                adapter_state: "Not initialized".to_string(),
+                central_supported: false,
+                peripheral_supported: false,
+                central_status: "Not initialized".to_string(),
+                peripheral_status: "Not initialized".to_string(),
+                peripheral_error: None,
+                failed_stage: None,
+                error_code: None,
+                hresult: None,
+                discovered_peers_count: 0,
+                connected_central_count: 0,
+                connected_server_clients_count: 0,
+                active_mtu: DEFAULT_BLE_MTU,
+                packets_sent: 0,
+                packets_received: 0,
+                last_error: None,
+                diagnostic_detail: String::new(),
+            };
+        };
+        let pdiag = s.backend.peripheral_diagnostics();
+        let scanning = s.backend.is_scanning();
+        let runtime_supported = s.backend.supports_native_runtime();
+        let adapter = s.last_adapter.clone().unwrap_or_else(|| {
+            BleAdapterSnapshot::unavailable(s.backend.backend_label(), "Adapter not yet probed")
+        });
+        let (central_status, peripheral_status, overall_status) = compute_role_status_labels(
+            s.probe_completed,
+            &adapter,
+            scanning,
+            s.central_scan_error.as_deref(),
+            &pdiag,
+        );
+        let native_runtime_active = runtime_supported
+            && (scanning
+                || pdiag.gatt_advertising_active
+                || !s.registry.connected_central.is_empty()
+                || !s.registry.server_clients.is_empty());
+        let rust_ble_active = runtime_supported
+            && (s.probe_completed || s.native_runtime_initialized || native_runtime_active);
+
+        BleTelemetrySnapshot {
+            backend_name: s.backend.backend_label().to_string(),
+            rust_ble_active,
+            native_runtime_supported: runtime_supported,
+            native_adapter_probed: s.probe_completed,
+            scanning_active: scanning,
+            peripheral_active: pdiag.gatt_advertising_active,
+            peripheral_failed: pdiag.init_state == "Failed",
+            overall_ble_status: overall_status,
+            adapter_present: adapter.adapter_present,
+            adapter_name: adapter.adapter_name.clone(),
+            adapter_state: if s.probe_completed {
+                adapter.radio_state.clone()
+            } else {
+                "Not initialized".to_string()
+            },
+            central_supported: adapter.central_supported,
+            peripheral_supported: adapter.peripheral_supported,
+            central_status,
+            peripheral_status,
+            peripheral_error: pdiag.last_gatt_error.clone(),
+            failed_stage: pdiag.last_gatt_stage.clone(),
+            error_code: pdiag.last_gatt_error_code,
+            hresult: pdiag.last_gatt_hresult.clone(),
+            discovered_peers_count: s.registry.discovered.len(),
+            connected_central_count: s.registry.connected_central.len(),
+            connected_server_clients_count: s.registry.server_clients.len(),
+            active_mtu: s.active_mtu,
+            packets_sent: s.packets_sent,
+            packets_received: s.packets_received,
+            last_error: s.last_error.clone(),
+            diagnostic_detail: adapter.diagnostic_detail.clone(),
+        }
+    }
+
+    pub fn discovered_peers_list(&self) -> Vec<PyDiscoveredPeerTuple> {
+        self.state
+            .lock()
+            .map(|s| {
+                s.registry
+                    .discovered
+                    .values()
+                    .map(|p| {
+                        (
+                            p.address.clone(),
+                            p.name.clone(),
+                            p.peer_id.clone(),
+                            p.rssi,
+                            p.service_uuids.clone(),
+                            p.last_seen,
+                            p.matched_by.clone(),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    pub fn connected_central_peers_list(&self) -> Vec<String> {
+        self.state
+            .lock()
+            .map(|s| {
+                let mut v: Vec<String> = s.registry.connected_central.keys().cloned().collect();
+                v.sort();
+                v
+            })
+            .unwrap_or_default()
+    }
+
+    pub fn shutdown_sync(&self) {
+        if let Ok(mut s) = self.state.lock() {
+            s.backend.shutdown();
+            s.registry.clear();
+            Self::push_diagnostic(
+                &mut s,
+                "shutdown",
+                "local",
+                "ok",
+                "Native Rust BLE transport shut down cleanly",
+            );
+        }
     }
 }
 
@@ -576,287 +1068,80 @@ pub fn compute_role_status_labels(
     (central_status, peripheral_status, overall_status)
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeBleTransportManager {
     #[new]
     #[pyo3(signature = (local_peer_id="", local_nickname=""))]
-    pub fn new(local_peer_id: &str, local_nickname: &str) -> Self {
-        let (tx, rx) = mpsc::channel(MAX_BLE_EVENTS);
-        let mut backend = PlatformBackendImpl::new(tx);
-        backend.set_identity(local_peer_id);
-        let mut diagnostics = VecDeque::with_capacity(32);
-        diagnostics.push_back(BleDiagnosticEntry {
-            timestamp: now_unix_seconds(),
-            stage: "init".to_string(),
-            peer: if local_peer_id.is_empty() {
-                "local".to_string()
-            } else {
-                local_peer_id.chars().take(8).collect()
-            },
-            status: "ok".to_string(),
-            detail: format!(
-                "NativeBleTransportManager initialized ({}; nick_len={})",
-                backend.backend_label(),
-                local_nickname.len()
-            ),
-        });
-        Self {
-            state: Arc::new(Mutex::new(SharedState {
-                backend,
-                registry: BlePeerRegistry::default(),
-                local_peer_id: local_peer_id.trim().to_ascii_lowercase(),
-                local_nickname: local_nickname.to_string(),
-                last_adapter: None,
-                probe_completed: false,
-                native_runtime_initialized: false,
-                last_refresh_ts: 0.0,
-                last_error: None,
-                central_scan_error: None,
-                packets_sent: 0,
-                packets_received: 0,
-                active_mtu: DEFAULT_BLE_MTU,
-                diagnostics,
-            })),
-            event_rx: Arc::new(Mutex::new(rx)),
-        }
+    pub fn py_new(local_peer_id: &str, local_nickname: &str) -> Self {
+        Self::new(local_peer_id, local_nickname)
     }
 
-    pub fn backend_name(&self) -> String {
-        self.state
-            .lock()
-            .map(|s| s.backend.backend_label().to_string())
-            .unwrap_or_else(|_| "Unknown".to_string())
+    #[pyo3(name = "backend_name")]
+    pub fn py_backend_name(&self) -> String {
+        self.backend_name()
     }
 
-    pub fn supports_native_runtime(&self) -> bool {
-        self.state
-            .lock()
-            .map(|s| s.backend.supports_native_runtime())
-            .unwrap_or(false)
+    #[pyo3(name = "supports_native_runtime")]
+    pub fn py_supports_native_runtime(&self) -> bool {
+        self.supports_native_runtime()
     }
 
-    pub fn set_identity(&self, peer_id_hex: &str, nickname: &str) {
-        if let Ok(mut s) = self.state.lock() {
-            s.local_peer_id = peer_id_hex.trim().to_ascii_lowercase();
-            s.local_nickname = nickname.to_string();
-            s.backend.set_identity(peer_id_hex);
-        }
+    #[pyo3(name = "set_identity")]
+    pub fn py_set_identity(&self, peer_id_hex: &str, nickname: &str) {
+        self.set_identity(peer_id_hex, nickname);
     }
 
     /// Probe hardware Bluetooth adapter/radio without holding Python's GIL.
     pub fn probe_adapter(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
-        let snap = py.detach(probe_native_adapter_sync);
-        if let Ok(mut s) = self.state.lock() {
-            s.last_adapter = Some(snap.clone());
-            s.probe_completed = true;
-            s.last_refresh_ts = now_unix_seconds();
-            if let Some(err) = &snap.error_message {
-                s.last_error = Some(err.clone());
-            }
-            Self::push_diagnostic(
-                &mut s,
-                "adapter_probe",
-                "local",
-                if snap.adapter_present && snap.radio_state == "On" {
-                    "ok"
-                } else {
-                    "degraded"
-                },
-                &snap.diagnostic_detail,
-            );
-        }
+        let snap = py.detach(|| self.probe_adapter_sync());
         adapter_snapshot_to_pydict(py, &snap)
     }
 
     pub fn start_scan(&self, py: Python<'_>) -> PyResult<()> {
-        let state = Arc::clone(&self.state);
-        let res = py.detach(move || {
-            let mut s = state
-                .lock()
-                .map_err(|_| "BLE state lock poisoned".to_string())?;
-            let r = s.backend.start_scan();
-            match &r {
-                Ok(()) => {
-                    s.native_runtime_initialized = true;
-                    s.central_scan_error = None;
-                    Self::push_diagnostic(
-                        &mut s,
-                        "central_scan_start",
-                        "local",
-                        "ok",
-                        "Native Rust BLE advertisement scanner started",
-                    );
-                }
-                Err(e) => {
-                    s.central_scan_error = Some(e.clone());
-                    s.last_error = Some(e.clone());
-                    Self::push_diagnostic(&mut s, "central_scan_start", "local", "error", e);
-                }
-            }
-            r
-        });
-        res.map_err(|e| CoreError::ble(e).into())
+        py.detach(|| self.start_scan_sync()).map_err(Into::into)
     }
 
     pub fn stop_scan(&self, py: Python<'_>) {
-        let state = Arc::clone(&self.state);
-        py.detach(move || {
-            if let Ok(mut s) = state.lock() {
-                s.backend.stop_scan();
-                Self::push_diagnostic(
-                    &mut s,
-                    "central_scan_stop",
-                    "local",
-                    "ok",
-                    "Native Rust BLE advertisement scanner stopped",
-                );
-            }
-        });
+        py.detach(|| self.stop_scan_sync());
     }
 
-    pub fn is_scanning(&self) -> bool {
-        self.state
-            .lock()
-            .map(|s| s.backend.is_scanning())
-            .unwrap_or(false)
+    #[pyo3(name = "is_scanning")]
+    pub fn py_is_scanning(&self) -> bool {
+        self.is_scanning()
     }
 
     pub fn start_peripheral(&self, py: Python<'_>) -> PyResult<(bool, bool, String, String)> {
-        let state = Arc::clone(&self.state);
-        let res = py.detach(move || {
-            let mut s = state
-                .lock()
-                .map_err(|_| "BLE state lock poisoned".to_string())?;
-            let r = s.backend.start_peripheral();
-            match &r {
-                Ok((gatt_ok, adv_ok, gatt_msg, adv_msg)) => {
-                    s.native_runtime_initialized = true;
-                    Self::push_diagnostic(
-                        &mut s,
-                        "peripheral_start",
-                        "local",
-                        if *gatt_ok { "ok" } else { "degraded" },
-                        &format!(
-                            "GATT={} ({}); CompanionAdv={} ({})",
-                            gatt_ok, gatt_msg, adv_ok, adv_msg
-                        ),
-                    );
-                }
-                Err(e) => {
-                    s.native_runtime_initialized = true;
-                    s.last_error = Some(e.clone());
-                    Self::push_diagnostic(&mut s, "peripheral_start", "local", "error", e);
-                }
-            }
-            r
-        });
-        res.map_err(|e| CoreError::ble(e).into())
+        py.detach(|| self.start_peripheral_sync())
+            .map_err(Into::into)
     }
 
     pub fn stop_peripheral(&self, py: Python<'_>) {
-        let state = Arc::clone(&self.state);
-        py.detach(move || {
-            if let Ok(mut s) = state.lock() {
-                s.backend.stop_peripheral();
-                Self::push_diagnostic(
-                    &mut s,
-                    "peripheral_stop",
-                    "local",
-                    "ok",
-                    "Native Rust BLE peripheral GATT server stopped",
-                );
-            }
-        });
+        py.detach(|| self.stop_peripheral_sync());
     }
 
     pub fn connect_peer(&self, py: Python<'_>, address: &str) -> PyResult<(usize, String)> {
-        let state = Arc::clone(&self.state);
         let addr_owned = address.to_string();
-        let res = py.detach(move || {
-            let mut s = state
-                .lock()
-                .map_err(|_| "BLE state lock poisoned".to_string())?;
-            let r = s.backend.connect_peer(&addr_owned);
-            match &r {
-                Ok((mtu, mode)) => {
-                    s.active_mtu = *mtu;
-                    s.registry
-                        .connected_central
-                        .insert(addr_owned.to_ascii_uppercase(), (*mtu, *mode));
-                    Self::push_diagnostic(
-                        &mut s,
-                        "gatt_connected",
-                        &addr_owned,
-                        "ok",
-                        &format!("Connected; MTU={}, write_mode={}", mtu, mode.as_str()),
-                    );
-                }
-                Err(e) => {
-                    s.last_error = Some(e.clone());
-                    Self::push_diagnostic(&mut s, "gatt_connect", &addr_owned, "error", e);
-                }
-            }
-            r.map(|(mtu, mode)| (mtu, mode.as_str().to_string()))
-        });
-        res.map_err(|e| CoreError::ble(e).into())
+        py.detach(move || self.connect_peer_sync(&addr_owned))
+            .map_err(Into::into)
     }
 
     pub fn disconnect_peer(&self, py: Python<'_>, address: &str) {
-        let state = Arc::clone(&self.state);
         let addr_owned = address.to_string();
-        py.detach(move || {
-            if let Ok(mut s) = state.lock() {
-                s.backend.disconnect_peer(&addr_owned);
-                s.registry
-                    .connected_central
-                    .remove(&addr_owned.to_ascii_uppercase());
-                Self::push_diagnostic(
-                    &mut s,
-                    "gatt_disconnected",
-                    &addr_owned,
-                    "ok",
-                    "Disconnected central GATT link",
-                );
-            }
-        });
+        py.detach(move || self.disconnect_peer_sync(&addr_owned));
     }
 
     pub fn write_peer(&self, py: Python<'_>, address: &str, data: &[u8]) -> PyResult<()> {
-        let state = Arc::clone(&self.state);
         let addr_owned = address.to_string();
         let payload = data.to_vec();
-        let res = py.detach(move || {
-            let mut s = state
-                .lock()
-                .map_err(|_| "BLE state lock poisoned".to_string())?;
-            let mtu = s
-                .registry
-                .connected_central
-                .get(&addr_owned.to_ascii_uppercase())
-                .map(|(m, _)| *m)
-                .unwrap_or(s.active_mtu);
-            let chunk_size = compute_ble_write_chunk_size(mtu);
-            for chunk in payload.chunks(chunk_size) {
-                s.backend.write_peer(&addr_owned, chunk)?;
-            }
-            s.packets_sent = s.packets_sent.saturating_add(1);
-            Ok::<(), String>(())
-        });
-        res.map_err(|e| CoreError::ble(e).into())
+        py.detach(move || self.write_peer_sync(&addr_owned, &payload))
+            .map_err(Into::into)
     }
 
     pub fn notify_clients(&self, py: Python<'_>, data: &[u8]) -> PyResult<usize> {
-        let state = Arc::clone(&self.state);
         let payload = data.to_vec();
-        let res = py.detach(move || {
-            let mut s = state
-                .lock()
-                .map_err(|_| "BLE state lock poisoned".to_string())?;
-            let count = s.backend.notify_clients(&payload)?;
-            s.packets_sent = s.packets_sent.saturating_add(1);
-            Ok::<usize, String>(count)
-        });
-        res.map_err(|e| CoreError::ble(e).into())
+        py.detach(move || self.notify_clients_sync(&payload))
+            .map_err(Into::into)
     }
 
     /// Drain pending native BLE runtime events without blocking.
@@ -864,30 +1149,16 @@ impl NativeBleTransportManager {
     /// Each returned tuple is `(event_type, address_or_client, metadata_str, optional_bytes)`.
     pub fn drain_events<'py>(&self, py: Python<'py>) -> PyResult<Vec<PyBleEventTuple>> {
         let mut out = Vec::new();
-        let Ok(mut rx) = self.event_rx.lock() else {
-            return Ok(out);
-        };
-        while let Ok(ev) = rx.try_recv() {
+        for ev in self.drain_events_rust() {
             match ev {
                 BleRuntimeEvent::PeerDiscovered {
                     address,
                     name,
                     peer_id,
                     rssi,
-                    service_uuids,
                     matched_by,
+                    ..
                 } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.registry.upsert_discovered(BleDiscoveredPeer {
-                            address: address.clone(),
-                            name: name.clone(),
-                            peer_id: peer_id.clone(),
-                            rssi,
-                            service_uuids,
-                            last_seen: now_unix_seconds(),
-                            matched_by: matched_by.clone(),
-                        });
-                    }
                     let meta = format!(
                         "{}|{}|{}|{}",
                         name,
@@ -910,23 +1181,13 @@ impl NativeBleTransportManager {
                     ));
                 }
                 BleRuntimeEvent::PeerDisconnected { address, reason } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.registry.connected_central.remove(&address);
-                    }
                     out.push(("peer_disconnected".to_string(), address, reason, None));
                 }
                 BleRuntimeEvent::NotificationReceived { address, payload } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.packets_received = s.packets_received.saturating_add(1);
-                    }
                     let b = PyBytes::new(py, &payload).unbind();
                     out.push(("notification".to_string(), address, String::new(), Some(b)));
                 }
                 BleRuntimeEvent::ServerWriteReceived { client_id, payload } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.packets_received = s.packets_received.saturating_add(1);
-                        s.registry.server_clients.insert(client_id.clone());
-                    }
                     let b = PyBytes::new(py, &payload).unbind();
                     out.push((
                         "server_write".to_string(),
@@ -936,9 +1197,6 @@ impl NativeBleTransportManager {
                     ));
                 }
                 BleRuntimeEvent::ServerClientSubscribed { client_id } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.registry.server_clients.insert(client_id.clone());
-                    }
                     out.push((
                         "server_subscribed".to_string(),
                         client_id,
@@ -947,9 +1205,6 @@ impl NativeBleTransportManager {
                     ));
                 }
                 BleRuntimeEvent::ServerClientUnsubscribed { client_id } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.registry.server_clients.remove(&client_id);
-                    }
                     out.push((
                         "server_unsubscribed".to_string(),
                         client_id,
@@ -970,10 +1225,6 @@ impl NativeBleTransportManager {
                     ));
                 }
                 BleRuntimeEvent::Error { stage, message } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.last_error = Some(message.clone());
-                        Self::push_diagnostic(&mut s, &stage, "local", "error", &message);
-                    }
                     out.push(("error".to_string(), stage, message, None));
                 }
             }
@@ -1008,26 +1259,7 @@ impl NativeBleTransportManager {
     }
 
     pub fn discovered_peers(&self) -> Vec<PyDiscoveredPeerTuple> {
-        self.state
-            .lock()
-            .map(|s| {
-                s.registry
-                    .discovered
-                    .values()
-                    .map(|p| {
-                        (
-                            p.address.clone(),
-                            p.name.clone(),
-                            p.peer_id.clone(),
-                            p.rssi,
-                            p.service_uuids.clone(),
-                            p.last_seen,
-                            p.matched_by.clone(),
-                        )
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.discovered_peers_list()
     }
 
     pub fn prune_stale_discovered(&self, max_age_seconds: f64) -> usize {
@@ -1045,14 +1277,7 @@ impl NativeBleTransportManager {
     }
 
     pub fn connected_central_peers(&self) -> Vec<String> {
-        self.state
-            .lock()
-            .map(|s| {
-                let mut v: Vec<String> = s.registry.connected_central.keys().cloned().collect();
-                v.sort();
-                v
-            })
-            .unwrap_or_default()
+        self.connected_central_peers_list()
     }
 
     pub fn server_clients(&self) -> Vec<String> {
@@ -1187,19 +1412,6 @@ impl NativeBleTransportManager {
     }
 
     pub fn shutdown(&self, py: Python<'_>) {
-        let state = Arc::clone(&self.state);
-        py.detach(move || {
-            if let Ok(mut s) = state.lock() {
-                s.backend.shutdown();
-                s.registry.clear();
-                Self::push_diagnostic(
-                    &mut s,
-                    "shutdown",
-                    "local",
-                    "ok",
-                    "Native Rust BLE transport shut down cleanly",
-                );
-            }
-        });
+        py.detach(|| self.shutdown_sync());
     }
 }

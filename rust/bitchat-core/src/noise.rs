@@ -10,6 +10,7 @@ use std::collections::HashSet;
 
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce as ChaChaNonce};
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
 use rand_core::{OsRng, RngCore};
 use sha2::{Digest, Sha256};
@@ -46,6 +47,7 @@ pub const CHACHA_NONCE_SIZE: usize = 12;
 pub const DH_KEY_SIZE: usize = 32;
 pub const TAG_SIZE: usize = 16;
 
+#[cfg(feature = "python")]
 #[pyfunction]
 pub fn determine_handshake_role_raw(
     my_peer_id_hex: &str,
@@ -68,7 +70,10 @@ pub fn determine_handshake_role_raw(
 // NativeNoiseCipherState
 // ---------------------------------------------------------------------------
 
-#[pyclass(module = "bitchat._bitchat_core", from_py_object)]
+#[cfg_attr(
+    feature = "python",
+    pyclass(module = "bitchat._bitchat_core", from_py_object)
+)]
 #[derive(Clone)]
 pub struct NativeNoiseCipherState {
     key: Option<[u8; 32]>,
@@ -238,8 +243,36 @@ impl NativeNoiseCipherState {
 
         Ok(plaintext)
     }
+
+    pub fn has_key_internal(&self) -> bool {
+        self.key.is_some()
+    }
+
+    pub fn initialize_key_internal(&mut self, key: &[u8]) -> Result<(), CoreError> {
+        if key.len() != 32 {
+            return Err(CoreError::invalid_key(format!(
+                "ChaCha20-Poly1305 key must be 32 bytes, got {}",
+                key.len()
+            )));
+        }
+        if let Some(ref mut old) = self.key {
+            old.zeroize();
+        }
+        let mut arr = [0u8; 32];
+        arr.copy_from_slice(key);
+        self.key = Some(arr);
+        self.nonce = 0;
+        self.replay_window.clear();
+        self.highest_received_nonce = 0;
+        Ok(())
+    }
+
+    pub fn set_nonce(&mut self, val: u64) {
+        self.nonce = val;
+    }
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeNoiseCipherState {
     #[new]
@@ -313,8 +346,9 @@ impl NativeNoiseCipherState {
     }
 
     #[setter]
-    pub fn set_nonce(&mut self, val: u64) {
-        self.nonce = val;
+    #[pyo3(name = "nonce")]
+    pub fn py_set_nonce(&mut self, val: u64) {
+        self.set_nonce(val);
     }
 
     #[getter]
@@ -355,7 +389,10 @@ impl NativeNoiseCipherState {
 // NativeNoiseSymmetricState
 // ---------------------------------------------------------------------------
 
-#[pyclass(module = "bitchat._bitchat_core", from_py_object)]
+#[cfg_attr(
+    feature = "python",
+    pyclass(module = "bitchat._bitchat_core", from_py_object)
+)]
 #[derive(Clone)]
 pub struct NativeNoiseSymmetricState {
     hash: [u8; 32],
@@ -394,7 +431,7 @@ impl NativeNoiseSymmetricState {
         let mut outputs = noise_hkdf_slices(&self.chaining_key, ikm, 2)?;
         self.chaining_key.copy_from_slice(&outputs[0]);
         self.cipher_state
-            .initialize_key(&outputs[1])
+            .initialize_key_internal(&outputs[1])
             .map_err(|_| CoreError::noise("Failed to initialize cipher key"))?;
         for out in &mut outputs {
             out.zeroize();
@@ -415,7 +452,7 @@ impl NativeNoiseSymmetricState {
         self.chaining_key.copy_from_slice(&outputs[0]);
         self.mix_hash_internal(&outputs[1]);
         self.cipher_state
-            .initialize_key(&outputs[2])
+            .initialize_key_internal(&outputs[2])
             .map_err(|_| CoreError::noise("Failed to initialize cipher key"))?;
         for out in &mut outputs {
             out.zeroize();
@@ -423,8 +460,16 @@ impl NativeNoiseSymmetricState {
         Ok(())
     }
 
+    pub fn has_cipher_key_internal(&self) -> bool {
+        self.cipher_state.has_key_internal()
+    }
+
+    pub fn get_handshake_hash_internal(&self) -> Vec<u8> {
+        self.hash.to_vec()
+    }
+
     pub fn encrypt_and_hash_internal(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CoreError> {
-        if self.cipher_state.has_key() {
+        if self.cipher_state.has_key_internal() {
             let ct = self.cipher_state.encrypt_internal(plaintext, &self.hash)?;
             self.mix_hash_internal(&ct);
             Ok(ct)
@@ -435,7 +480,7 @@ impl NativeNoiseSymmetricState {
     }
 
     pub fn decrypt_and_hash_internal(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CoreError> {
-        if self.cipher_state.has_key() {
+        if self.cipher_state.has_key_internal() {
             if ciphertext.is_empty() {
                 self.mix_hash_internal(b"");
                 return Ok(Vec::new());
@@ -467,6 +512,7 @@ impl NativeNoiseSymmetricState {
     }
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeNoiseSymmetricState {
     #[new]
@@ -560,7 +606,7 @@ const XX_PATTERN_1: &[HandshakeToken] = &[
 const XX_PATTERN_2: &[HandshakeToken] = &[HandshakeToken::S, HandshakeToken::SE];
 const XX_PATTERNS: &[&[HandshakeToken]] = &[XX_PATTERN_0, XX_PATTERN_1, XX_PATTERN_2];
 
-#[pyclass(module = "bitchat._bitchat_core")]
+#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativeNoiseHandshakeState {
     role: HandshakeRole,
     local_static_private: [u8; 32],
@@ -771,7 +817,7 @@ impl NativeNoiseHandshakeState {
                     self.symmetric_state.mix_hash_internal(&eph_bytes);
                 }
                 HandshakeToken::S => {
-                    let key_len = if self.symmetric_state.has_cipher_key() {
+                    let key_len = if self.symmetric_state.has_cipher_key_internal() {
                         DH_KEY_SIZE + TAG_SIZE
                     } else {
                         DH_KEY_SIZE
@@ -863,8 +909,20 @@ impl NativeNoiseHandshakeState {
             HandshakeRole::Responder => Ok((c2, c1)),
         }
     }
+    pub fn get_handshake_hash_internal(&self) -> Vec<u8> {
+        self.symmetric_state.get_handshake_hash_internal()
+    }
+
+    pub fn get_handshake_hash(&self) -> Vec<u8> {
+        self.get_handshake_hash_internal()
+    }
+
+    pub fn get_remote_static_public_key(&self) -> Option<Vec<u8>> {
+        self.remote_static_public.map(|k| k.to_vec())
+    }
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeNoiseHandshakeState {
     #[new]
@@ -894,8 +952,9 @@ impl NativeNoiseHandshakeState {
         Ok(self.get_transport_ciphers_internal()?)
     }
 
-    pub fn get_remote_static_public_key(&self) -> Option<Vec<u8>> {
-        self.remote_static_public.map(|k| k.to_vec())
+    #[pyo3(name = "get_remote_static_public_key")]
+    pub fn py_get_remote_static_public_key(&self) -> Option<Vec<u8>> {
+        self.get_remote_static_public_key()
     }
 
     pub fn get_local_ephemeral_public_key(&self) -> Option<Vec<u8>> {
@@ -906,8 +965,9 @@ impl NativeNoiseHandshakeState {
         self.remote_ephemeral_public.map(|k| k.to_vec())
     }
 
-    pub fn get_handshake_hash(&self) -> Vec<u8> {
-        self.symmetric_state.get_handshake_hash()
+    #[pyo3(name = "get_handshake_hash")]
+    pub fn py_get_handshake_hash(&self) -> Vec<u8> {
+        self.get_handshake_hash()
     }
 
     pub fn set_ephemeral_private_for_testing(&mut self, key: &[u8]) -> PyResult<()> {
@@ -962,6 +1022,7 @@ pub fn parse_noise_identity_announce_bytes(
     Ok((validated, sha256_hex(&validated)))
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 pub fn parse_noise_identity_announce_raw(payload: &[u8]) -> PyResult<(Vec<u8>, String)> {
     let (pk, fp) = parse_noise_identity_announce_bytes(payload)?;
@@ -972,7 +1033,7 @@ pub fn parse_noise_identity_announce_raw(payload: &[u8]) -> PyResult<(Vec<u8>, S
 // NativeNoiseSession
 // ---------------------------------------------------------------------------
 
-#[pyclass(module = "bitchat._bitchat_core")]
+#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativeNoiseSession {
     local_x25519_private: [u8; 32],
     local_x25519_public: [u8; 32],
@@ -1109,7 +1170,9 @@ impl NativeNoiseSession {
     }
 
     pub fn record_phase_internal(&mut self, target_phase: &str, reason: &str, now: f64) {
-        let _ = self.state_machine.transition_to(target_phase, reason, now);
+        let _ = self
+            .state_machine
+            .transition_to_internal(target_phase, reason, now);
     }
 
     pub fn reset_for_rehandshake_internal(&mut self, new_role: Option<HandshakeRole>, now: f64) {
@@ -1389,8 +1452,23 @@ impl NativeNoiseSession {
         self.state = "closed".to_string();
         self.record_phase_internal("Closed", "Session closed", now);
     }
+
+    pub fn mark_user_verified_internal(&mut self) -> Result<(), CoreError> {
+        if self.remote_fingerprint.is_none() {
+            return Err(CoreError::noise_state(
+                "Cannot mark peer verified before authenticating a remote static key",
+            ));
+        }
+        self.trust_level = "verified".to_string();
+        Ok(())
+    }
+
+    pub fn local_peer_id_hex_internal(&self) -> &str {
+        &self.local_peer_id_hex
+    }
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeNoiseSession {
     #[new]
@@ -1802,7 +1880,10 @@ impl ObservableSessionPhase {
     }
 }
 
-#[pyclass(module = "bitchat._bitchat_core", from_py_object)]
+#[cfg_attr(
+    feature = "python",
+    pyclass(module = "bitchat._bitchat_core", from_py_object)
+)]
 #[derive(Clone)]
 pub struct NativeHandshakeStateMachine {
     peer_id: String,
@@ -1815,10 +1896,7 @@ pub struct NativeHandshakeStateMachine {
     history: Vec<(String, f64, String)>,
 }
 
-#[pymethods]
 impl NativeHandshakeStateMachine {
-    #[new]
-    #[pyo3(signature = (peer_id, transport="lan", now=0.0, max_retries=3))]
     pub fn new(peer_id: &str, transport: &str, now: f64, max_retries: u32) -> Self {
         let phase = ObservableSessionPhase::Discovered;
         Self {
@@ -1837,6 +1915,70 @@ impl NativeHandshakeStateMachine {
         }
     }
 
+    pub fn phase(&self) -> &str {
+        self.phase.as_str()
+    }
+
+    pub fn peer_id_internal(&self) -> &str {
+        &self.peer_id
+    }
+
+    pub fn transport_internal(&self) -> &str {
+        &self.transport
+    }
+
+    pub fn max_retries_internal(&self) -> u32 {
+        self.max_retries
+    }
+
+    pub fn diagnostic_reason(&self) -> &str {
+        &self.diagnostic_reason
+    }
+
+    pub fn transition_to_internal(
+        &mut self,
+        target_phase: &str,
+        reason: &str,
+        now: f64,
+    ) -> Result<String, CoreError> {
+        let next = ObservableSessionPhase::from_str_phase(target_phase)?;
+        if next == ObservableSessionPhase::Failed {
+            self.retry_count = self.retry_count.saturating_add(1);
+        } else if next == ObservableSessionPhase::Established {
+            self.retry_count = 0;
+        }
+        self.phase = next;
+        self.entered_at = now;
+        self.diagnostic_reason = if reason.is_empty() {
+            next.entry_condition().to_string()
+        } else {
+            reason.to_string()
+        };
+        if self.history.len() >= 32 {
+            self.history.remove(0);
+        }
+        self.history.push((
+            next.as_str().to_string(),
+            now,
+            self.diagnostic_reason.clone(),
+        ));
+        Ok(self.phase.as_str().to_string())
+    }
+
+    pub fn history(&self) -> Vec<(String, f64, String)> {
+        self.history.clone()
+    }
+}
+
+#[cfg(feature = "python")]
+#[pymethods]
+impl NativeHandshakeStateMachine {
+    #[new]
+    #[pyo3(signature = (peer_id, transport="lan", now=0.0, max_retries=3))]
+    pub fn py_new(peer_id: &str, transport: &str, now: f64, max_retries: u32) -> Self {
+        Self::new(peer_id, transport, now, max_retries)
+    }
+
     #[getter]
     pub fn peer_id(&self) -> &str {
         &self.peer_id
@@ -1848,8 +1990,9 @@ impl NativeHandshakeStateMachine {
     }
 
     #[getter]
-    pub fn phase(&self) -> &str {
-        self.phase.as_str()
+    #[pyo3(name = "phase")]
+    pub fn py_phase(&self) -> &str {
+        self.phase()
     }
 
     #[getter]
@@ -1868,8 +2011,9 @@ impl NativeHandshakeStateMachine {
     }
 
     #[getter]
-    pub fn diagnostic_reason(&self) -> &str {
-        &self.diagnostic_reason
+    #[pyo3(name = "diagnostic_reason")]
+    pub fn py_diagnostic_reason(&self) -> &str {
+        self.diagnostic_reason()
     }
 
     pub fn timeout_seconds(&self) -> f64 {
@@ -1915,32 +2059,12 @@ impl NativeHandshakeStateMachine {
         reason: &str,
         now: f64,
     ) -> PyResult<String> {
-        let next = ObservableSessionPhase::from_str_phase(target_phase)?;
-        if next == ObservableSessionPhase::Failed {
-            self.retry_count = self.retry_count.saturating_add(1);
-        } else if next == ObservableSessionPhase::Established {
-            self.retry_count = 0;
-        }
-        self.phase = next;
-        self.entered_at = now;
-        self.diagnostic_reason = if reason.is_empty() {
-            next.entry_condition().to_string()
-        } else {
-            reason.to_string()
-        };
-        if self.history.len() >= 32 {
-            self.history.remove(0);
-        }
-        self.history.push((
-            next.as_str().to_string(),
-            now,
-            self.diagnostic_reason.clone(),
-        ));
-        Ok(self.phase.as_str().to_string())
+        Ok(self.transition_to_internal(target_phase, reason, now)?)
     }
 
-    pub fn history(&self) -> Vec<(String, f64, String)> {
-        self.history.clone()
+    #[pyo3(name = "history")]
+    pub fn py_history(&self) -> Vec<(String, f64, String)> {
+        self.history()
     }
 }
 
@@ -1985,8 +2109,8 @@ mod tests {
         assert!(initiator.is_complete_internal());
         assert!(responder.is_complete_internal());
         assert_eq!(
-            initiator.get_handshake_hash(),
-            responder.get_handshake_hash()
+            initiator.get_handshake_hash_internal(),
+            responder.get_handshake_hash_internal()
         );
 
         let (mut i_send, mut i_recv) = initiator.get_transport_ciphers_internal().unwrap();

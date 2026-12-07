@@ -11,10 +11,13 @@
 
 use std::collections::{HashMap, VecDeque};
 
+#[cfg(feature = "python")]
 use pyo3::exceptions::PyValueError;
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
 use sha2::{Digest, Sha256};
 
+use crate::errors::CoreError;
 use crate::protocol::hex_encode_lower;
 
 pub const BROADCAST_RECIPIENT: [u8; 8] = [0xFF; 8];
@@ -40,6 +43,7 @@ pub fn compute_packet_id_bytes(
     hex_encode_lower(&digest[..16])
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 #[pyo3(signature = (sender_id, timestamp, message_type, recipient_id, payload))]
 pub fn compute_packet_id_raw(
@@ -56,7 +60,7 @@ pub fn compute_packet_id_raw(
 // NativePacketDeduplicator
 // ---------------------------------------------------------------------------
 
-#[pyclass(module = "bitchat._bitchat_core")]
+#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativePacketDeduplicator {
     max_entries: usize,
     entry_ttl_seconds: f64,
@@ -95,20 +99,15 @@ impl NativePacketDeduplicator {
             self.entries.remove(&oldest_key);
         }
     }
-}
 
-#[pymethods]
-impl NativePacketDeduplicator {
-    #[new]
-    #[pyo3(signature = (max_entries=2000, entry_ttl_seconds=300.0))]
-    pub fn new(max_entries: isize, entry_ttl_seconds: f64) -> PyResult<Self> {
+    pub fn new(max_entries: isize, entry_ttl_seconds: f64) -> Result<Self, CoreError> {
         if max_entries <= 0 {
-            return Err(PyValueError::new_err(
+            return Err(CoreError::value_err(
                 "max_entries must be greater than zero",
             ));
         }
         if entry_ttl_seconds <= 0.0 {
-            return Err(PyValueError::new_err(
+            return Err(CoreError::value_err(
                 "entry_ttl_seconds must be greater than zero",
             ));
         }
@@ -122,12 +121,10 @@ impl NativePacketDeduplicator {
         })
     }
 
-    #[getter]
     pub fn max_entries(&self) -> usize {
         self.max_entries
     }
 
-    #[getter]
     pub fn entry_ttl_seconds(&self) -> f64 {
         self.entry_ttl_seconds
     }
@@ -164,7 +161,6 @@ impl NativePacketDeduplicator {
         false
     }
 
-    #[pyo3(signature = (sender_id, timestamp, message_type, recipient_id, payload, now))]
     pub fn check_and_record_raw(
         &mut self,
         sender_id: &[u8],
@@ -213,20 +209,89 @@ impl NativePacketDeduplicator {
     }
 }
 
+#[cfg(feature = "python")]
+#[pymethods]
+impl NativePacketDeduplicator {
+    #[new]
+    #[pyo3(signature = (max_entries=2000, entry_ttl_seconds=300.0))]
+    pub fn py_new(max_entries: isize, entry_ttl_seconds: f64) -> PyResult<Self> {
+        Self::new(max_entries, entry_ttl_seconds).map_err(|e| PyValueError::new_err(e.message))
+    }
+
+    #[getter]
+    #[pyo3(name = "max_entries")]
+    pub fn py_max_entries(&self) -> usize {
+        self.max_entries()
+    }
+
+    #[getter]
+    #[pyo3(name = "entry_ttl_seconds")]
+    pub fn py_entry_ttl_seconds(&self) -> f64 {
+        self.entry_ttl_seconds()
+    }
+
+    #[pyo3(name = "is_id_duplicate")]
+    pub fn py_is_id_duplicate(&mut self, packet_id: &str, now: f64) -> bool {
+        self.is_id_duplicate(packet_id, now)
+    }
+
+    #[pyo3(name = "record_id")]
+    pub fn py_record_id(&mut self, packet_id: String, now: f64) {
+        self.record_id(packet_id, now);
+    }
+
+    #[pyo3(name = "check_and_record_id")]
+    pub fn py_check_and_record_id(&mut self, packet_id: String, now: f64) -> bool {
+        self.check_and_record_id(packet_id, now)
+    }
+
+    #[pyo3(name = "check_and_record_raw", signature = (sender_id, timestamp, message_type, recipient_id, payload, now))]
+    pub fn py_check_and_record_raw(
+        &mut self,
+        sender_id: &[u8],
+        timestamp: u64,
+        message_type: u8,
+        recipient_id: Option<&[u8]>,
+        payload: &[u8],
+        now: f64,
+    ) -> bool {
+        self.check_and_record_raw(
+            sender_id,
+            timestamp,
+            message_type,
+            recipient_id,
+            payload,
+            now,
+        )
+    }
+
+    #[pyo3(name = "prune_expired")]
+    pub fn py_prune_expired(&mut self, now: f64) -> usize {
+        self.prune_expired(now)
+    }
+
+    #[pyo3(name = "clear")]
+    pub fn py_clear(&mut self) {
+        self.clear();
+    }
+
+    #[pyo3(name = "size")]
+    pub fn py_size(&self) -> usize {
+        self.size()
+    }
+}
+
 // ---------------------------------------------------------------------------
 // NativePeerRateLimiter
 // ---------------------------------------------------------------------------
 
-#[pyclass(module = "bitchat._bitchat_core")]
+#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativePeerRateLimiter {
     rate_limit_per_peer: usize,
     buckets: HashMap<String, VecDeque<f64>>,
 }
 
-#[pymethods]
 impl NativePeerRateLimiter {
-    #[new]
-    #[pyo3(signature = (rate_limit_per_peer=50))]
     pub fn new(rate_limit_per_peer: usize) -> Self {
         Self {
             rate_limit_per_peer,
@@ -234,12 +299,10 @@ impl NativePeerRateLimiter {
         }
     }
 
-    #[getter]
     pub fn rate_limit_per_peer(&self) -> usize {
         self.rate_limit_per_peer
     }
 
-    #[setter]
     pub fn set_rate_limit_per_peer(&mut self, value: usize) {
         self.rate_limit_per_peer = value;
     }
@@ -309,6 +372,73 @@ impl NativePeerRateLimiter {
     }
 }
 
+#[cfg(feature = "python")]
+#[pymethods]
+impl NativePeerRateLimiter {
+    #[new]
+    #[pyo3(signature = (rate_limit_per_peer=50))]
+    pub fn py_new(rate_limit_per_peer: usize) -> Self {
+        Self::new(rate_limit_per_peer)
+    }
+
+    #[getter]
+    #[pyo3(name = "rate_limit_per_peer")]
+    pub fn py_rate_limit_per_peer(&self) -> usize {
+        self.rate_limit_per_peer()
+    }
+
+    #[setter]
+    #[pyo3(name = "rate_limit_per_peer")]
+    pub fn py_set_rate_limit_per_peer(&mut self, value: usize) {
+        self.set_rate_limit_per_peer(value);
+    }
+
+    #[pyo3(name = "prune")]
+    pub fn py_prune(&mut self, max_age: f64, now: f64) -> usize {
+        self.prune(max_age, now)
+    }
+
+    #[pyo3(name = "is_rate_limited")]
+    pub fn py_is_rate_limited(&mut self, sender_hex: &str, now: f64) -> bool {
+        self.is_rate_limited(sender_hex, now)
+    }
+
+    #[pyo3(name = "peer_count")]
+    pub fn py_peer_count(&self) -> usize {
+        self.peer_count()
+    }
+
+    #[pyo3(name = "peer_keys")]
+    pub fn py_peer_keys(&self) -> Vec<String> {
+        self.peer_keys()
+    }
+
+    #[pyo3(name = "contains_peer")]
+    pub fn py_contains_peer(&self, peer: &str) -> bool {
+        self.contains_peer(peer)
+    }
+
+    #[pyo3(name = "get_peer_timestamps")]
+    pub fn py_get_peer_timestamps(&self, peer: &str) -> Option<Vec<f64>> {
+        self.get_peer_timestamps(peer)
+    }
+
+    #[pyo3(name = "set_peer_timestamps")]
+    pub fn py_set_peer_timestamps(&mut self, peer: String, timestamps: Vec<f64>) {
+        self.set_peer_timestamps(peer, timestamps);
+    }
+
+    #[pyo3(name = "remove_peer")]
+    pub fn py_remove_peer(&mut self, peer: &str) -> bool {
+        self.remove_peer(peer)
+    }
+
+    #[pyo3(name = "clear")]
+    pub fn py_clear(&mut self) {
+        self.clear();
+    }
+}
+
 // ---------------------------------------------------------------------------
 // NativeMeshRouter (Stage 3)
 // ---------------------------------------------------------------------------
@@ -320,7 +450,7 @@ pub struct NativeRouteEntry {
     pub updated_at: f64,
 }
 
-#[pyclass(module = "bitchat._bitchat_core")]
+#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativeMeshRouter {
     local_peer_id: Vec<u8>,
     max_relay_ttl: i64,
@@ -335,20 +465,7 @@ impl NativeMeshRouter {
     fn normalize_key(key: &str) -> String {
         key.trim().to_ascii_lowercase()
     }
-}
 
-#[pymethods]
-impl NativeMeshRouter {
-    #[new]
-    #[pyo3(signature = (
-        local_peer_id,
-        max_relay_ttl=10,
-        rate_limit_per_peer=50,
-        max_routes=1000,
-        route_ttl_seconds=300.0,
-        dedup_max_entries=2000,
-        dedup_ttl_seconds=300.0
-    ))]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         local_peer_id: &[u8],
@@ -358,7 +475,7 @@ impl NativeMeshRouter {
         route_ttl_seconds: f64,
         dedup_max_entries: isize,
         dedup_ttl_seconds: f64,
-    ) -> PyResult<Self> {
+    ) -> Result<Self, CoreError> {
         let deduplicator = NativePacketDeduplicator::new(dedup_max_entries, dedup_ttl_seconds)?;
         Ok(Self {
             local_peer_id: local_peer_id.to_vec(),
@@ -371,93 +488,6 @@ impl NativeMeshRouter {
         })
     }
 
-    #[getter]
-    pub fn local_peer_id(&self) -> Vec<u8> {
-        self.local_peer_id.clone()
-    }
-
-    #[setter]
-    pub fn set_local_peer_id(&mut self, peer_id: &[u8]) {
-        self.local_peer_id = peer_id.to_vec();
-    }
-
-    #[getter]
-    pub fn max_relay_ttl(&self) -> i64 {
-        self.max_relay_ttl
-    }
-
-    #[setter]
-    pub fn set_max_relay_ttl(&mut self, val: i64) {
-        self.max_relay_ttl = val;
-    }
-
-    #[getter]
-    pub fn max_routes(&self) -> usize {
-        self.max_routes
-    }
-
-    #[setter]
-    pub fn set_max_routes(&mut self, val: usize) {
-        self.max_routes = val;
-    }
-
-    #[getter]
-    pub fn route_ttl_seconds(&self) -> f64 {
-        self.route_ttl_seconds
-    }
-
-    #[setter]
-    pub fn set_route_ttl_seconds(&mut self, val: f64) {
-        self.route_ttl_seconds = val;
-    }
-
-    #[getter]
-    pub fn rate_limit_per_peer(&self) -> usize {
-        self.rate_limiter.rate_limit_per_peer()
-    }
-
-    #[setter]
-    pub fn set_rate_limit_per_peer(&mut self, val: usize) {
-        self.rate_limiter.set_rate_limit_per_peer(val);
-    }
-
-    pub fn is_rate_limited(&mut self, sender_hex: &str, now: f64) -> bool {
-        self.rate_limiter.is_rate_limited(sender_hex, now)
-    }
-
-    pub fn prune_rate_limiter(&mut self, max_age: f64, now: f64) -> usize {
-        self.rate_limiter.prune(max_age, now)
-    }
-
-    pub fn rate_limiter_peer_count(&self) -> usize {
-        self.rate_limiter.peer_count()
-    }
-
-    pub fn rate_limiter_keys(&self) -> Vec<String> {
-        self.rate_limiter.peer_keys()
-    }
-
-    pub fn rate_limiter_contains(&self, peer: &str) -> bool {
-        self.rate_limiter.contains_peer(peer)
-    }
-
-    pub fn rate_limiter_get_timestamps(&self, peer: &str) -> Option<Vec<f64>> {
-        self.rate_limiter.get_peer_timestamps(peer)
-    }
-
-    pub fn rate_limiter_set_timestamps(&mut self, peer: String, timestamps: Vec<f64>) {
-        self.rate_limiter.set_peer_timestamps(peer, timestamps);
-    }
-
-    pub fn rate_limiter_remove_peer(&mut self, peer: &str) -> bool {
-        self.rate_limiter.remove_peer(peer)
-    }
-
-    pub fn clear_rate_limiter(&mut self) {
-        self.rate_limiter.clear();
-    }
-
-    #[pyo3(signature = (sender_id, timestamp, message_type, recipient_id, payload, now))]
     pub fn dedup_record_raw(
         &mut self,
         sender_id: &[u8],
@@ -472,7 +502,6 @@ impl NativeMeshRouter {
         self.deduplicator.record_id(packet_id, now);
     }
 
-    #[pyo3(signature = (sender_id, timestamp, message_type, recipient_id, payload, now))]
     pub fn dedup_is_duplicate_raw(
         &mut self,
         sender_id: &[u8],
@@ -491,15 +520,10 @@ impl NativeMeshRouter {
         self.deduplicator.prune_expired(now)
     }
 
-    pub fn dedup_size(&self) -> usize {
-        self.deduplicator.size()
+    pub fn prune_rate_limiter(&mut self, max_age: f64, now: f64) -> usize {
+        self.rate_limiter.prune(max_age, now)
     }
 
-    pub fn dedup_clear(&mut self) {
-        self.deduplicator.clear();
-    }
-
-    #[pyo3(signature = (destination, next_hop, hop_count=1, now=0.0))]
     pub fn add_route(&mut self, destination: &str, next_hop: &str, hop_count: i64, now: f64) {
         let dest_key = Self::normalize_key(destination);
         let next_hop_str = Self::normalize_key(next_hop);
@@ -553,12 +577,6 @@ impl NativeMeshRouter {
         Some(entry.next_hop.clone())
     }
 
-    pub fn remove_route(&mut self, destination: &str) {
-        let dest_key = Self::normalize_key(destination);
-        self.routes.remove(&dest_key);
-    }
-
-    #[pyo3(signature = (max_age=None, now=0.0))]
     pub fn prune_routes(&mut self, max_age: Option<f64>, now: f64) -> usize {
         let ttl = max_age.unwrap_or(self.route_ttl_seconds);
         let before = self.routes.len();
@@ -573,25 +591,6 @@ impl NativeMeshRouter {
             .collect()
     }
 
-    pub fn clear_routes(&mut self) {
-        self.routes.clear();
-    }
-
-    /// Evaluate an incoming packet in a single native Rust pass.
-    ///
-    /// Returns `(should_process_locally, relay_ttl, target_peer_id_hex, exclude_ingress, drop_reason)`.
-    #[pyo3(signature = (
-        sender_id,
-        recipient_id,
-        message_type,
-        ttl,
-        timestamp,
-        payload,
-        ingress_source,
-        now,
-        is_duplicate_override=None,
-        is_rate_limited_override=None
-    ))]
     #[allow(clippy::too_many_arguments, clippy::type_complexity)]
     pub fn evaluate_incoming_raw(
         &mut self,
@@ -720,16 +719,269 @@ impl NativeMeshRouter {
     }
 }
 
+#[cfg(feature = "python")]
+#[pymethods]
+impl NativeMeshRouter {
+    #[new]
+    #[pyo3(signature = (
+        local_peer_id,
+        max_relay_ttl=10,
+        rate_limit_per_peer=50,
+        max_routes=1000,
+        route_ttl_seconds=300.0,
+        dedup_max_entries=2000,
+        dedup_ttl_seconds=300.0
+    ))]
+    #[allow(clippy::too_many_arguments)]
+    pub fn py_new(
+        local_peer_id: &[u8],
+        max_relay_ttl: i64,
+        rate_limit_per_peer: usize,
+        max_routes: usize,
+        route_ttl_seconds: f64,
+        dedup_max_entries: isize,
+        dedup_ttl_seconds: f64,
+    ) -> PyResult<Self> {
+        Self::new(
+            local_peer_id,
+            max_relay_ttl,
+            rate_limit_per_peer,
+            max_routes,
+            route_ttl_seconds,
+            dedup_max_entries,
+            dedup_ttl_seconds,
+        )
+        .map_err(|e| PyValueError::new_err(e.message))
+    }
+
+    #[getter]
+    pub fn local_peer_id(&self) -> Vec<u8> {
+        self.local_peer_id.clone()
+    }
+
+    #[setter]
+    pub fn set_local_peer_id(&mut self, peer_id: &[u8]) {
+        self.local_peer_id = peer_id.to_vec();
+    }
+
+    #[getter]
+    pub fn max_relay_ttl(&self) -> i64 {
+        self.max_relay_ttl
+    }
+
+    #[setter]
+    pub fn set_max_relay_ttl(&mut self, val: i64) {
+        self.max_relay_ttl = val;
+    }
+
+    #[getter]
+    pub fn max_routes(&self) -> usize {
+        self.max_routes
+    }
+
+    #[setter]
+    pub fn set_max_routes(&mut self, val: usize) {
+        self.max_routes = val;
+    }
+
+    #[getter]
+    pub fn route_ttl_seconds(&self) -> f64 {
+        self.route_ttl_seconds
+    }
+
+    #[setter]
+    pub fn set_route_ttl_seconds(&mut self, val: f64) {
+        self.route_ttl_seconds = val;
+    }
+
+    #[getter]
+    pub fn rate_limit_per_peer(&self) -> usize {
+        self.rate_limiter.rate_limit_per_peer()
+    }
+
+    #[setter]
+    pub fn set_rate_limit_per_peer(&mut self, val: usize) {
+        self.rate_limiter.set_rate_limit_per_peer(val);
+    }
+
+    pub fn is_rate_limited(&mut self, sender_hex: &str, now: f64) -> bool {
+        self.rate_limiter.is_rate_limited(sender_hex, now)
+    }
+
+    #[pyo3(name = "prune_rate_limiter")]
+    pub fn py_prune_rate_limiter(&mut self, max_age: f64, now: f64) -> usize {
+        self.prune_rate_limiter(max_age, now)
+    }
+
+    pub fn rate_limiter_peer_count(&self) -> usize {
+        self.rate_limiter.peer_count()
+    }
+
+    pub fn rate_limiter_keys(&self) -> Vec<String> {
+        self.rate_limiter.peer_keys()
+    }
+
+    pub fn rate_limiter_contains(&self, peer: &str) -> bool {
+        self.rate_limiter.contains_peer(peer)
+    }
+
+    pub fn rate_limiter_get_timestamps(&self, peer: &str) -> Option<Vec<f64>> {
+        self.rate_limiter.get_peer_timestamps(peer)
+    }
+
+    pub fn rate_limiter_set_timestamps(&mut self, peer: String, timestamps: Vec<f64>) {
+        self.rate_limiter.set_peer_timestamps(peer, timestamps);
+    }
+
+    pub fn rate_limiter_remove_peer(&mut self, peer: &str) -> bool {
+        self.rate_limiter.remove_peer(peer)
+    }
+
+    pub fn clear_rate_limiter(&mut self) {
+        self.rate_limiter.clear();
+    }
+
+    #[pyo3(name = "dedup_record_raw", signature = (sender_id, timestamp, message_type, recipient_id, payload, now))]
+    pub fn py_dedup_record_raw(
+        &mut self,
+        sender_id: &[u8],
+        timestamp: u64,
+        message_type: u8,
+        recipient_id: Option<&[u8]>,
+        payload: &[u8],
+        now: f64,
+    ) {
+        self.dedup_record_raw(
+            sender_id,
+            timestamp,
+            message_type,
+            recipient_id,
+            payload,
+            now,
+        );
+    }
+
+    #[pyo3(name = "dedup_is_duplicate_raw", signature = (sender_id, timestamp, message_type, recipient_id, payload, now))]
+    pub fn py_dedup_is_duplicate_raw(
+        &mut self,
+        sender_id: &[u8],
+        timestamp: u64,
+        message_type: u8,
+        recipient_id: Option<&[u8]>,
+        payload: &[u8],
+        now: f64,
+    ) -> bool {
+        self.dedup_is_duplicate_raw(
+            sender_id,
+            timestamp,
+            message_type,
+            recipient_id,
+            payload,
+            now,
+        )
+    }
+
+    #[pyo3(name = "dedup_prune_expired")]
+    pub fn py_dedup_prune_expired(&mut self, now: f64) -> usize {
+        self.dedup_prune_expired(now)
+    }
+
+    pub fn dedup_size(&self) -> usize {
+        self.deduplicator.size()
+    }
+
+    pub fn dedup_clear(&mut self) {
+        self.deduplicator.clear();
+    }
+
+    #[pyo3(name = "add_route", signature = (destination, next_hop, hop_count=1, now=0.0))]
+    pub fn py_add_route(&mut self, destination: &str, next_hop: &str, hop_count: i64, now: f64) {
+        self.add_route(destination, next_hop, hop_count, now);
+    }
+
+    #[pyo3(name = "get_next_hop")]
+    pub fn py_get_next_hop(&mut self, destination: &str, now: f64) -> Option<String> {
+        self.get_next_hop(destination, now)
+    }
+
+    pub fn remove_route(&mut self, destination: &str) {
+        let dest_key = Self::normalize_key(destination);
+        self.routes.remove(&dest_key);
+    }
+
+    #[pyo3(name = "prune_routes", signature = (max_age=None, now=0.0))]
+    pub fn py_prune_routes(&mut self, max_age: Option<f64>, now: f64) -> usize {
+        self.prune_routes(max_age, now)
+    }
+
+    #[pyo3(name = "get_routes")]
+    pub fn py_get_routes(&self) -> Vec<(String, String, i64, f64)> {
+        self.get_routes()
+    }
+
+    pub fn clear_routes(&mut self) {
+        self.routes.clear();
+    }
+
+    #[pyo3(name = "evaluate_incoming_raw", signature = (
+        sender_id,
+        recipient_id,
+        message_type,
+        ttl,
+        timestamp,
+        payload,
+        ingress_source,
+        now,
+        is_duplicate_override=None,
+        is_rate_limited_override=None
+    ))]
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    pub fn py_evaluate_incoming_raw(
+        &mut self,
+        sender_id: &[u8],
+        recipient_id: Option<&[u8]>,
+        message_type: u8,
+        ttl: i64,
+        timestamp: u64,
+        payload: &[u8],
+        ingress_source: Option<&str>,
+        now: f64,
+        is_duplicate_override: Option<bool>,
+        is_rate_limited_override: Option<bool>,
+    ) -> (
+        bool,
+        Option<i64>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    ) {
+        self.evaluate_incoming_raw(
+            sender_id,
+            recipient_id,
+            message_type,
+            ttl,
+            timestamp,
+            payload,
+            ingress_source,
+            now,
+            is_duplicate_override,
+            is_rate_limited_override,
+        )
+    }
+}
+
 // ---------------------------------------------------------------------------
-// NativeStoreAndForwardQueue (Stage 3)
+// NativeStoreAndForwardQueue (Stage 3 — Python Py<PyAny> wrapper)
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "python")]
 struct NativeQueuedEntry {
     item: Py<PyAny>,
     enqueued_at: f64,
     byte_size: usize,
 }
 
+#[cfg(feature = "python")]
 #[pyclass(module = "bitchat._bitchat_core")]
 pub struct NativeStoreAndForwardQueue {
     max_total_packets: usize,
@@ -741,6 +993,7 @@ pub struct NativeStoreAndForwardQueue {
     current_total_bytes: usize,
 }
 
+#[cfg(feature = "python")]
 impl NativeStoreAndForwardQueue {
     fn normalize_peer_id(peer: &str) -> String {
         peer.trim().to_ascii_lowercase()
@@ -774,6 +1027,7 @@ impl NativeStoreAndForwardQueue {
     }
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeStoreAndForwardQueue {
     #[new]
@@ -986,17 +1240,14 @@ struct PendingAckEntry {
     max_retries: u32,
 }
 
-#[pyclass(module = "bitchat._bitchat_core")]
+#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativeAckTracker {
     max_entries: usize,
     pending: HashMap<String, PendingAckEntry>,
     order: VecDeque<String>,
 }
 
-#[pymethods]
 impl NativeAckTracker {
-    #[new]
-    #[pyo3(signature = (max_entries=512))]
     pub fn new(max_entries: usize) -> Self {
         Self {
             max_entries: max_entries.max(1),
@@ -1005,7 +1256,6 @@ impl NativeAckTracker {
         }
     }
 
-    #[pyo3(signature = (msg_id, peer_id, now, timeout_seconds=10.0, max_retries=3))]
     pub fn track_message(
         &mut self,
         msg_id: &str,
@@ -1044,8 +1294,6 @@ impl NativeAckTracker {
         self.pending.contains_key(msg_id)
     }
 
-    /// Collect messages that need retry at `now` and advance their retry counters.
-    /// Returns `Vec<(msg_id, peer_id, retry_number)>`.
     pub fn collect_due_retries(&mut self, now: f64) -> Vec<(String, String, u32)> {
         let mut due = Vec::new();
         for (msg_id, entry) in self.pending.iter_mut() {
@@ -1060,8 +1308,6 @@ impl NativeAckTracker {
         due
     }
 
-    /// Collect and remove messages that have exhausted retries and timed out.
-    /// Returns `Vec<(msg_id, peer_id)>`.
     pub fn collect_expired(&mut self, now: f64) -> Vec<(String, String)> {
         let mut expired = Vec::new();
         self.pending.retain(|msg_id, entry| {
@@ -1084,6 +1330,58 @@ impl NativeAckTracker {
     pub fn clear(&mut self) {
         self.pending.clear();
         self.order.clear();
+    }
+}
+
+#[cfg(feature = "python")]
+#[pymethods]
+impl NativeAckTracker {
+    #[new]
+    #[pyo3(signature = (max_entries=512))]
+    pub fn py_new(max_entries: usize) -> Self {
+        Self::new(max_entries)
+    }
+
+    #[pyo3(name = "track_message", signature = (msg_id, peer_id, now, timeout_seconds=10.0, max_retries=3))]
+    pub fn py_track_message(
+        &mut self,
+        msg_id: &str,
+        peer_id: &str,
+        now: f64,
+        timeout_seconds: f64,
+        max_retries: u32,
+    ) {
+        self.track_message(msg_id, peer_id, now, timeout_seconds, max_retries);
+    }
+
+    #[pyo3(name = "acknowledge")]
+    pub fn py_acknowledge(&mut self, msg_id: &str) -> Option<String> {
+        self.acknowledge(msg_id)
+    }
+
+    #[pyo3(name = "is_pending")]
+    pub fn py_is_pending(&self, msg_id: &str) -> bool {
+        self.is_pending(msg_id)
+    }
+
+    #[pyo3(name = "collect_due_retries")]
+    pub fn py_collect_due_retries(&mut self, now: f64) -> Vec<(String, String, u32)> {
+        self.collect_due_retries(now)
+    }
+
+    #[pyo3(name = "collect_expired")]
+    pub fn py_collect_expired(&mut self, now: f64) -> Vec<(String, String)> {
+        self.collect_expired(now)
+    }
+
+    #[pyo3(name = "pending_count")]
+    pub fn py_pending_count(&self) -> usize {
+        self.pending_count()
+    }
+
+    #[pyo3(name = "clear")]
+    pub fn py_clear(&mut self) {
+        self.clear();
     }
 }
 

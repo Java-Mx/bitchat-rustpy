@@ -3,12 +3,17 @@
 use std::collections::{HashMap, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::PyBytes;
+#[cfg(feature = "python")]
 use rand::RngCore;
 
 use crate::errors::CoreError;
-use crate::protocol::{PROTOCOL_VERSION, SENDER_ID_SIZE};
+#[cfg(feature = "python")]
+use crate::protocol::PROTOCOL_VERSION;
+use crate::protocol::SENDER_ID_SIZE;
 
 pub const FRAGMENTATION_THRESHOLD: usize = 500;
 pub const FRAGMENT_CHUNK_SIZE: usize = 150;
@@ -30,6 +35,7 @@ fn now_secs_f64() -> f64 {
         .unwrap_or(0.0)
 }
 
+#[cfg(feature = "python")]
 #[inline]
 fn now_millis_u64() -> u64 {
     SystemTime::now()
@@ -121,12 +127,14 @@ pub fn unpack_fragment_payload(
     ))
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 #[pyo3(signature = (encoded_packet, threshold=FRAGMENTATION_THRESHOLD))]
 pub fn should_fragment_bytes(encoded_packet: &[u8], threshold: usize) -> bool {
     encoded_packet.len() > threshold
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 #[pyo3(signature = (data, chunk_size=FRAGMENT_CHUNK_SIZE as i64))]
 pub fn split_chunks<'py>(
@@ -148,6 +156,7 @@ pub fn split_chunks<'py>(
     Ok(out)
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 pub fn create_fragment_payload<'py>(
     py: Python<'py>,
@@ -161,6 +170,7 @@ pub fn create_fragment_payload<'py>(
     Ok(PyBytes::new(py, &raw))
 }
 
+#[cfg(feature = "python")]
 #[allow(clippy::type_complexity)]
 #[pyfunction]
 pub fn parse_fragment_payload<'py>(
@@ -177,6 +187,7 @@ pub fn parse_fragment_payload<'py>(
     ))
 }
 
+#[cfg(feature = "python")]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 #[pyfunction]
 #[pyo3(signature = (encoded_packet, sender_id, original_message_type, ttl=7, timestamp=None, chunk_size=FRAGMENT_CHUNK_SIZE as i64, fragment_id=None))]
@@ -289,7 +300,7 @@ struct AssemblyBuffer {
 
 type AssemblyKey = ([u8; 8], [u8; 8]);
 
-#[pyclass]
+#[cfg_attr(feature = "python", pyclass)]
 pub struct NativeFragmentReassembler {
     max_active_assemblies: usize,
     max_fragments_per_assembly: usize,
@@ -481,12 +492,7 @@ impl NativeFragmentReassembler {
 
         Ok(None)
     }
-}
 
-#[pymethods]
-impl NativeFragmentReassembler {
-    #[new]
-    #[pyo3(signature = (max_active_assemblies=MAX_ACTIVE_ASSEMBLIES, max_fragments_per_assembly=MAX_FRAGMENTS_PER_ASSEMBLY, max_reassembled_bytes=MAX_REASSEMBLED_BYTES))]
     pub fn new(
         max_active_assemblies: usize,
         max_fragments_per_assembly: usize,
@@ -501,9 +507,101 @@ impl NativeFragmentReassembler {
         }
     }
 
-    #[getter]
     pub fn active_assembly_count(&self) -> usize {
         self.assemblies.len()
+    }
+
+    pub fn get_assembly_stats(
+        &self,
+        sender_id: &[u8],
+        fragment_id: &[u8],
+    ) -> Option<(usize, usize, f64, u16, u8)> {
+        if sender_id.len() != 8 || fragment_id.len() != 8 {
+            return None;
+        }
+        let mut s = [0u8; 8];
+        let mut f = [0u8; 8];
+        s.copy_from_slice(sender_id);
+        f.copy_from_slice(fragment_id);
+        self.assemblies.get(&(s, f)).map(|st| {
+            (
+                st.chunks.len(),
+                st.total_bytes,
+                st.created_at,
+                st.total,
+                st.original_message_type,
+            )
+        })
+    }
+
+    pub fn set_created_at(
+        &mut self,
+        sender_id: &[u8],
+        fragment_id: &[u8],
+        created_at: f64,
+    ) -> bool {
+        if sender_id.len() != 8 || fragment_id.len() != 8 {
+            return false;
+        }
+        let mut s = [0u8; 8];
+        let mut f = [0u8; 8];
+        s.copy_from_slice(sender_id);
+        f.copy_from_slice(fragment_id);
+        if let Some(st) = self.assemblies.get_mut(&(s, f)) {
+            st.created_at = created_at;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn prune_stale(&mut self, max_age_seconds: f64, now: Option<f64>) -> usize {
+        let current = now.unwrap_or_else(now_secs_f64);
+        let stale: Vec<AssemblyKey> = self
+            .assemblies
+            .iter()
+            .filter_map(|(k, v)| {
+                if (current - v.created_at) > max_age_seconds {
+                    Some(*k)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let count = stale.len();
+        for k in stale {
+            self.remove_assembly(&k);
+        }
+        count
+    }
+
+    pub fn clear(&mut self) {
+        self.assemblies.clear();
+        self.lru_order.clear();
+    }
+}
+
+#[cfg(feature = "python")]
+#[pymethods]
+impl NativeFragmentReassembler {
+    #[new]
+    #[pyo3(signature = (max_active_assemblies=MAX_ACTIVE_ASSEMBLIES, max_fragments_per_assembly=MAX_FRAGMENTS_PER_ASSEMBLY, max_reassembled_bytes=MAX_REASSEMBLED_BYTES))]
+    pub fn py_new(
+        max_active_assemblies: usize,
+        max_fragments_per_assembly: usize,
+        max_reassembled_bytes: usize,
+    ) -> Self {
+        Self::new(
+            max_active_assemblies,
+            max_fragments_per_assembly,
+            max_reassembled_bytes,
+        )
+    }
+
+    #[getter]
+    #[pyo3(name = "active_assembly_count")]
+    pub fn py_active_assembly_count(&self) -> usize {
+        self.active_assembly_count()
     }
 
     pub fn add_fragment_raw<'py>(
@@ -513,50 +611,7 @@ impl NativeFragmentReassembler {
         sender_id: &[u8],
         payload: &[u8],
     ) -> PyResult<Option<Bound<'py, PyBytes>>> {
-        if !matches!(
-            message_type,
-            MSG_FRAGMENT_START | MSG_FRAGMENT_CONTINUE | MSG_FRAGMENT_END
-        ) {
-            return Err(CoreError::invalid_fragment(format!(
-                "Packet message type {message_type:#04x} is not a fragment type"
-            ))
-            .into());
-        }
-        let (frag_id, index, total, orig_type, chunk_data) = unpack_fragment_payload(payload)?;
-        if (total as usize) > self.max_fragments_per_assembly {
-            return Err(CoreError::fragment_limit(format!(
-                "Fragment total {total} exceeds limit of {}",
-                self.max_fragments_per_assembly
-            ))
-            .into());
-        }
-        if index == 0 && message_type != MSG_FRAGMENT_START {
-            return Err(CoreError::invalid_fragment(format!(
-                "Fragment index 0 must use FragmentStart, got {message_type:#04x}"
-            ))
-            .into());
-        }
-        if index > 0 && index == total - 1 && message_type != MSG_FRAGMENT_END {
-            return Err(CoreError::invalid_fragment(format!(
-                "Final fragment index {index} must use FragmentEnd, got {message_type:#04x}"
-            ))
-            .into());
-        }
-        if index > 0 && index < total - 1 && message_type != MSG_FRAGMENT_CONTINUE {
-            return Err(CoreError::invalid_fragment(format!(
-                "Middle fragment index {index} must use FragmentContinue, got {message_type:#04x}"
-            ))
-            .into());
-        }
-
-        let res = self.insert_chunk_internal(
-            sender_id,
-            frag_id,
-            index as i64,
-            total as i64,
-            orig_type,
-            chunk_data,
-        )?;
+        let res = self.add_fragment_internal(message_type, sender_id, payload)?;
         Ok(res.map(|b| PyBytes::new(py, &b)))
     }
 
@@ -609,73 +664,32 @@ impl NativeFragmentReassembler {
         Ok(res.map(|b| PyBytes::new(py, &b)))
     }
 
-    pub fn get_assembly_stats(
+    #[pyo3(name = "get_assembly_stats")]
+    pub fn py_get_assembly_stats(
         &self,
         sender_id: &[u8],
         fragment_id: &[u8],
     ) -> Option<(usize, usize, f64, u16, u8)> {
-        if sender_id.len() != 8 || fragment_id.len() != 8 {
-            return None;
-        }
-        let mut s = [0u8; 8];
-        let mut f = [0u8; 8];
-        s.copy_from_slice(sender_id);
-        f.copy_from_slice(fragment_id);
-        self.assemblies.get(&(s, f)).map(|st| {
-            (
-                st.chunks.len(),
-                st.total_bytes,
-                st.created_at,
-                st.total,
-                st.original_message_type,
-            )
-        })
+        self.get_assembly_stats(sender_id, fragment_id)
     }
 
-    pub fn set_created_at(
+    #[pyo3(name = "set_created_at")]
+    pub fn py_set_created_at(
         &mut self,
         sender_id: &[u8],
         fragment_id: &[u8],
         created_at: f64,
     ) -> bool {
-        if sender_id.len() != 8 || fragment_id.len() != 8 {
-            return false;
-        }
-        let mut s = [0u8; 8];
-        let mut f = [0u8; 8];
-        s.copy_from_slice(sender_id);
-        f.copy_from_slice(fragment_id);
-        if let Some(st) = self.assemblies.get_mut(&(s, f)) {
-            st.created_at = created_at;
-            true
-        } else {
-            false
-        }
+        self.set_created_at(sender_id, fragment_id, created_at)
     }
 
-    #[pyo3(signature = (max_age_seconds=60.0, now=None))]
-    pub fn prune_stale(&mut self, max_age_seconds: f64, now: Option<f64>) -> usize {
-        let current = now.unwrap_or_else(now_secs_f64);
-        let stale: Vec<AssemblyKey> = self
-            .assemblies
-            .iter()
-            .filter_map(|(k, v)| {
-                if (current - v.created_at) > max_age_seconds {
-                    Some(*k)
-                } else {
-                    None
-                }
-            })
-            .collect();
-        let count = stale.len();
-        for k in stale {
-            self.remove_assembly(&k);
-        }
-        count
+    #[pyo3(name = "prune_stale", signature = (max_age_seconds=60.0, now=None))]
+    pub fn py_prune_stale(&mut self, max_age_seconds: f64, now: Option<f64>) -> usize {
+        self.prune_stale(max_age_seconds, now)
     }
 
-    pub fn clear(&mut self) {
-        self.assemblies.clear();
-        self.lru_order.clear();
+    #[pyo3(name = "clear")]
+    pub fn py_clear(&mut self) {
+        self.clear();
     }
 }

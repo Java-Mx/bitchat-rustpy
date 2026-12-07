@@ -10,17 +10,55 @@
 
 pub mod lifecycle;
 
+use std::path::PathBuf;
+
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::PyDict;
 
 use crate::commands::NativeCommandEngine;
 use crate::connect::{NativeConnectManager, TransportKind};
+use crate::errors::CoreError;
 use crate::peers::NativePeerRegistry;
 use crate::settings::NativeSettingsManager;
 use crate::telemetry::NativeTelemetryEngine;
 use lifecycle::NativeShutdownCoordinator;
 
+/// Pure-Rust unified application backend owning all six authoritative Rust managers
+/// with zero Python/PyO3 dependency.
+pub struct PureApplicationBackend {
+    pub connect: NativeConnectManager,
+    pub settings: NativeSettingsManager,
+    pub peers: NativePeerRegistry,
+    pub commands: NativeCommandEngine,
+    pub telemetry: NativeTelemetryEngine,
+    pub lifecycle: NativeShutdownCoordinator,
+}
+
+impl PureApplicationBackend {
+    pub fn new(
+        config_path: Option<PathBuf>,
+        initial_transport: TransportKind,
+        slash_only: bool,
+    ) -> Result<Self, CoreError> {
+        let mut settings = NativeSettingsManager::new_inner(config_path);
+        let _ = settings.load_from_disk_inner();
+        let mut lifecycle = NativeShutdownCoordinator::new_inner();
+        lifecycle.mark_running_inner();
+        Ok(Self {
+            connect: NativeConnectManager::new_inner(initial_transport, 10.0, 3),
+            settings,
+            peers: NativePeerRegistry::new_inner(),
+            commands: NativeCommandEngine::new_inner(slash_only),
+            telemetry: NativeTelemetryEngine::new_inner(),
+            lifecycle,
+        })
+    }
+}
+
 /// Unified application backend exposing authoritative Rust managers to Python/Textual.
+#[cfg(feature = "python")]
 #[pyclass]
 pub struct NativeApplicationBackend {
     pub connect: Py<NativeConnectManager>,
@@ -31,6 +69,7 @@ pub struct NativeApplicationBackend {
     pub lifecycle: Py<NativeShutdownCoordinator>,
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeApplicationBackend {
     #[new]

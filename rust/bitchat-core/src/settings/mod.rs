@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::{PyDict, PyList};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -861,8 +863,8 @@ pub fn atomic_write_json_file(path: &Path, cfg: &SettingsSchema) -> Result<(), C
     Ok(())
 }
 
-/// Authoritative Rust Settings Manager exposed to Python via PyO3.
-#[pyclass]
+/// Authoritative Rust Settings Manager.
+#[cfg_attr(feature = "python", pyclass)]
 pub struct NativeSettingsManager {
     config_path: Option<PathBuf>,
     committed: SettingsSchema,
@@ -1054,8 +1056,56 @@ impl NativeSettingsManager {
         self.push_event("saved", "All changes saved.");
         Ok(normalized)
     }
+
+    pub fn committed(&self) -> &SettingsSchema {
+        &self.committed
+    }
+
+    pub fn draft(&self) -> &SettingsSchema {
+        &self.draft
+    }
+
+    pub fn draft_mut(&mut self) -> &mut SettingsSchema {
+        &mut self.draft
+    }
+
+    pub fn refresh_dirty_state(&mut self) -> bool {
+        let dirty = self.is_dirty_inner();
+        self.save_state = if dirty {
+            SaveState::UnsavedChanges
+        } else {
+            SaveState::AllChangesSaved
+        };
+        dirty
+    }
+
+    pub fn save_state_enum(&self) -> SaveState {
+        self.save_state
+    }
+
+    pub fn save_state_label_inner(&self) -> &'static str {
+        self.save_state.display_label()
+    }
+
+    pub fn last_error_inner(&self) -> Option<&str> {
+        self.last_error.as_deref()
+    }
+
+    pub fn config_path(&self) -> Option<&Path> {
+        self.config_path.as_deref()
+    }
+
+    pub fn resolved_theme_tokens(&self, use_draft: bool) -> BTreeMap<String, String> {
+        let src = if use_draft {
+            &self.draft
+        } else {
+            &self.committed
+        };
+        resolve_theme_tokens_map(&src.base_theme, &src.accent)
+    }
 }
 
+#[cfg(feature = "python")]
 fn schema_to_pydict(py: Python<'_>, cfg: &SettingsSchema) -> PyResult<Py<PyAny>> {
     let d = PyDict::new(py);
     d.set_item("schema_version", cfg.schema_version)?;
@@ -1084,12 +1134,14 @@ fn schema_to_pydict(py: Python<'_>, cfg: &SettingsSchema) -> PyResult<Py<PyAny>>
     Ok(d.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 #[pyo3(signature = (value, action=None))]
 pub fn normalize_keybinding_raw(value: &str, action: Option<&str>) -> PyResult<String> {
     Ok(normalize_keybinding_inner(value, action)?)
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 #[pyo3(signature = (base_theme="midnight", accent="blue"))]
 pub fn resolve_theme_tokens_raw(
@@ -1105,6 +1157,7 @@ pub fn resolve_theme_tokens_raw(
     Ok(d.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 pub fn migrate_settings_json_raw(py: Python<'_>, json_str: &str) -> PyResult<Py<PyAny>> {
     let parsed: Value = serde_json::from_str(json_str)
@@ -1116,6 +1169,7 @@ pub fn migrate_settings_json_raw(py: Python<'_>, json_str: &str) -> PyResult<Py<
     Ok(out.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeSettingsManager {
     #[new]

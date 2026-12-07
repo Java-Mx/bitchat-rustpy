@@ -1,6 +1,11 @@
-//! Structured error encoding for deterministic mapping to BitChat RustPy exceptions.
+//! Structured error encoding for deterministic mapping to BitChat RustPy exceptions
+//! and pure-Rust consumers.
 
+use std::fmt;
+
+#[cfg(feature = "python")]
 use pyo3::exceptions::PyValueError;
+#[cfg(feature = "python")]
 use pyo3::PyErr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -227,6 +232,15 @@ impl CoreError {
     }
 }
 
+impl fmt::Display for CoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.kind.tag(), self.message)
+    }
+}
+
+impl std::error::Error for CoreError {}
+
+#[cfg(feature = "python")]
 impl From<CoreError> for PyErr {
     fn from(err: CoreError) -> Self {
         PyValueError::new_err(format!(

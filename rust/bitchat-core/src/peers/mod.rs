@@ -7,7 +7,9 @@
 use std::collections::{HashMap, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::{PyDict, PyList};
 use serde::{Deserialize, Serialize};
 
@@ -164,8 +166,8 @@ fn is_loopback_addr(addr: &str) -> bool {
     false
 }
 
-/// Authoritative Rust Peer Registry exposed to Python via PyO3.
-#[pyclass]
+/// Authoritative Rust Peer Registry.
+#[cfg_attr(feature = "python", pyclass)]
 pub struct NativePeerRegistry {
     local_peer_id: Option<String>,
     local_nickname: Option<String>,
@@ -804,8 +806,42 @@ impl NativePeerRegistry {
         });
         items
     }
+
+    pub fn set_local_identity_inner(
+        &mut self,
+        local_peer_id: Option<String>,
+        local_nickname: Option<String>,
+        local_addresses: Option<Vec<String>>,
+    ) {
+        self.local_peer_id = local_peer_id
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty());
+        self.local_nickname = local_nickname
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        self.local_addresses = local_addresses
+            .unwrap_or_default()
+            .into_iter()
+            .map(|a| a.trim().to_string())
+            .filter(|a| !a.is_empty())
+            .collect();
+    }
+
+    pub fn clear_transport_inner(&mut self, transport: &str) -> Result<usize, CoreError> {
+        let norm = normalize_transport(transport)?;
+        let before = self.records.len();
+        self.records.retain(|_, r| r.transport != norm);
+        Ok(before - self.records.len())
+    }
+
+    pub fn remove_peer_inner(&mut self, address: &str, transport: &str) -> Result<bool, CoreError> {
+        let norm = normalize_transport(transport)?;
+        let key = Self::make_key(&norm, address);
+        Ok(self.records.remove(&key).is_some())
+    }
 }
 
+#[cfg(feature = "python")]
 fn peer_to_pydict(py: Python<'_>, r: &PeerRecord) -> PyResult<Py<PyAny>> {
     let d = PyDict::new(py);
     d.set_item("record_key", &r.record_key)?;
@@ -824,6 +860,7 @@ fn peer_to_pydict(py: Python<'_>, r: &PeerRecord) -> PyResult<Py<PyAny>> {
     Ok(d.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativePeerRegistry {
     #[new]
@@ -992,7 +1029,7 @@ mod tests {
     #[test]
     fn test_discovery_unauthenticated_and_duplicate_dedup() {
         let mut reg = NativePeerRegistry::new_inner();
-        reg.set_local_identity(
+        reg.set_local_identity_inner(
             Some("1111111111111111".into()),
             Some("LocalUser".into()),
             Some(vec!["192.168.1.5".into()]),

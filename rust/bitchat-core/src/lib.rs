@@ -1,3 +1,4 @@
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
 
 pub mod application;
@@ -17,11 +18,18 @@ pub mod protocol;
 pub mod settings;
 pub mod telemetry;
 
-#[pyfunction]
-fn native_core_version() -> &'static str {
+/// Authoritative native Rust core crate version (usable without Python).
+pub const fn core_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+#[cfg(feature = "python")]
+#[pyfunction]
+fn native_core_version() -> &'static str {
+    core_version()
+}
+
+#[cfg(feature = "python")]
 #[pymodule]
 fn _bitchat_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(native_core_version, m)?)?;
@@ -154,6 +162,7 @@ fn _bitchat_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     Ok(())
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 fn decode_ble_adv(payload: &[u8], expected_uuid_bytes: &[u8]) -> (bool, Option<String>) {
     ble::decode_ble_manufacturer_payload(payload, expected_uuid_bytes)

@@ -10,6 +10,13 @@ description = "High-performance Rust native core for BitChat protocol, cryptogra
 name = "_bitchat_core"
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# Default enables the PyO3 extension module for Maturin/Python builds.
+# Pure-Rust consumers (such as `bitchat-frontend`) depend on `bitchat-core`
+# with `default-features = false` and link zero CPython / PyO3 code.
+default = ["python"]
+python = ["dep:pyo3"]
+
 [dependencies]
 aes-gcm = "0.10"
 chacha20poly1305 = "0.10"
@@ -17,7 +24,7 @@ ed25519-dalek = { version = "3.0", features = ["zeroize"] }
 hkdf = "0.12"
 hmac = "0.12"
 pbkdf2 = { version = "0.12", features = ["hmac"] }
-pyo3 = { version = "0.29", features = ["abi3-py312"] }
+pyo3 = { version = "0.29", features = ["abi3-py312"], optional = true }
 rand = "0.8"
 rand_core = { version = "0.6", features = ["getrandom"] }
 serde = { version = "1", features = ["derive"] }

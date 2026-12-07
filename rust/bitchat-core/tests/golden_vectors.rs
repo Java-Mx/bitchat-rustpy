@@ -9,11 +9,12 @@ use std::fs;
 use std::path::Path;
 
 use _bitchat_core::ble::advertisement::{
-    bitchat_service_uuid_bytes, decode_ble_manufacturer_payload, encode_ble_manufacturer_payload,
+    bitchat_service_uuid_bytes, decode_ble_manufacturer_payload,
+    encode_ble_manufacturer_payload_bytes,
 };
 use _bitchat_core::ble::types::{BITCHAT_CHARACTERISTIC_UUID_STR, BITCHAT_SERVICE_UUID_STR};
 use _bitchat_core::crypto::{
-    ed25519_public_key_from_private, ed25519_sign, ed25519_verify, sha256_hex,
+    ed25519_public_from_private_slice, ed25519_sign_slice, ed25519_verify_slice, sha256_hex,
     x25519_public_from_private_slice,
 };
 use _bitchat_core::engine::decode_chat_payload_raw;
@@ -73,16 +74,16 @@ fn test_golden_packet_ed25519_framing_and_ble_vectors() {
     let sig = from_hex(p["signature_hex"].as_str().unwrap());
     let payload = p["payload_utf8"].as_str().unwrap().as_bytes();
     assert_eq!(
-        ed25519_public_key_from_private(&ed_seed)
+        ed25519_public_from_private_slice(&ed_seed)
             .unwrap()
             .as_slice(),
         ed_pub.as_slice()
     );
     assert_eq!(
-        ed25519_sign(&ed_seed, payload).unwrap().as_slice(),
+        ed25519_sign_slice(&ed_seed, payload).unwrap().as_slice(),
         sig.as_slice()
     );
-    ed25519_verify(&ed_pub, &sig, payload).unwrap();
+    ed25519_verify_slice(&ed_pub, &sig, payload).unwrap();
 
     // Packet serialization (unpadded + padded 256B)
     let sender = from_hex(p["sender_id_hex"].as_str().unwrap());
@@ -195,11 +196,11 @@ fn test_golden_packet_ed25519_framing_and_ble_vectors() {
     let mfg_peer = from_hex(b["manufacturer_payload_with_peer_hex"].as_str().unwrap());
     let mfg_legacy = from_hex(b["manufacturer_payload_legacy_hex"].as_str().unwrap());
     assert_eq!(
-        encode_ble_manufacturer_payload(&svc_bytes, Some(&sender)).unwrap(),
+        encode_ble_manufacturer_payload_bytes(&svc_bytes, Some(&sender)).unwrap(),
         mfg_peer
     );
     assert_eq!(
-        encode_ble_manufacturer_payload(&svc_bytes, None).unwrap(),
+        encode_ble_manufacturer_payload_bytes(&svc_bytes, None).unwrap(),
         mfg_legacy
     );
     assert_eq!(

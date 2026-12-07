@@ -1,6 +1,8 @@
 //! High-performance 8-byte magic + length-prefixed TCP stream framing with O(1) cursor compaction.
 
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::PyBytes;
 
 use crate::errors::CoreError;
@@ -24,6 +26,7 @@ pub fn encode_frame_vec(payload: &[u8], max_frame_size: usize) -> Result<Vec<u8>
     Ok(out)
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 #[pyo3(signature = (payload, max_frame_size=MAX_FRAME_SIZE))]
 pub fn encode_frame_bytes<'py>(
@@ -35,7 +38,7 @@ pub fn encode_frame_bytes<'py>(
     Ok(PyBytes::new(py, &out))
 }
 
-#[pyclass]
+#[cfg_attr(feature = "python", pyclass)]
 pub struct NativeStreamFramer {
     max_frame_size: usize,
     buffer: Vec<u8>,
@@ -43,6 +46,31 @@ pub struct NativeStreamFramer {
 }
 
 impl NativeStreamFramer {
+    pub fn new(max_frame_size: usize) -> Self {
+        Self {
+            max_frame_size,
+            buffer: Vec::with_capacity(8192),
+            read_pos: 0,
+        }
+    }
+
+    pub fn max_frame_size(&self) -> usize {
+        self.max_frame_size
+    }
+
+    pub fn set_max_frame_size(&mut self, value: usize) {
+        self.max_frame_size = value;
+    }
+
+    pub fn buffered_bytes(&self) -> usize {
+        self.buffer.len().saturating_sub(self.read_pos)
+    }
+
+    pub fn clear(&mut self) {
+        self.buffer.clear();
+        self.read_pos = 0;
+    }
+
     fn compact_if_needed(&mut self) {
         if self.read_pos > 0 {
             if self.read_pos == self.buffer.len() {
@@ -54,45 +82,8 @@ impl NativeStreamFramer {
             }
         }
     }
-}
 
-#[pymethods]
-impl NativeStreamFramer {
-    #[new]
-    #[pyo3(signature = (max_frame_size=MAX_FRAME_SIZE))]
-    pub fn new(max_frame_size: usize) -> Self {
-        Self {
-            max_frame_size,
-            buffer: Vec::with_capacity(8192),
-            read_pos: 0,
-        }
-    }
-
-    #[getter]
-    pub fn max_frame_size(&self) -> usize {
-        self.max_frame_size
-    }
-
-    #[setter]
-    pub fn set_max_frame_size(&mut self, value: usize) {
-        self.max_frame_size = value;
-    }
-
-    #[getter]
-    pub fn buffered_bytes(&self) -> usize {
-        self.buffer.len().saturating_sub(self.read_pos)
-    }
-
-    pub fn clear(&mut self) {
-        self.buffer.clear();
-        self.read_pos = 0;
-    }
-
-    pub fn feed<'py>(
-        &mut self,
-        py: Python<'py>,
-        chunk: &[u8],
-    ) -> PyResult<Vec<Bound<'py, PyBytes>>> {
+    pub fn feed_vec(&mut self, chunk: &[u8]) -> Result<Vec<Vec<u8>>, CoreError> {
         if !chunk.is_empty() {
             self.buffer.extend_from_slice(chunk);
         }
@@ -106,8 +97,7 @@ impl NativeStreamFramer {
                 self.compact_if_needed();
                 return Err(CoreError::framing(format!(
                     "Invalid frame magic: {magic_hex} (expected 42430100)"
-                ))
-                .into());
+                )));
             }
 
             let payload_length = u32::from_be_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]) as usize;
@@ -116,8 +106,7 @@ impl NativeStreamFramer {
                 self.compact_if_needed();
                 return Err(CoreError::framing(format!(
                     "Frame length {payload_length} exceeds limit of {max_sz}"
-                ))
-                .into());
+                )));
             }
 
             let total_frame_len = HEADER_SIZE + payload_length;
@@ -127,12 +116,54 @@ impl NativeStreamFramer {
 
             let start = self.read_pos + HEADER_SIZE;
             let end = self.read_pos + total_frame_len;
-            frames.push(PyBytes::new(py, &self.buffer[start..end]));
+            frames.push(self.buffer[start..end].to_vec());
             self.read_pos = end;
         }
 
         self.compact_if_needed();
         Ok(frames)
+    }
+}
+
+#[cfg(feature = "python")]
+#[pymethods]
+impl NativeStreamFramer {
+    #[new]
+    #[pyo3(signature = (max_frame_size=MAX_FRAME_SIZE))]
+    pub fn py_new(max_frame_size: usize) -> Self {
+        Self::new(max_frame_size)
+    }
+
+    #[getter]
+    #[pyo3(name = "max_frame_size")]
+    pub fn py_max_frame_size(&self) -> usize {
+        self.max_frame_size()
+    }
+
+    #[setter]
+    #[pyo3(name = "max_frame_size")]
+    pub fn py_set_max_frame_size(&mut self, value: usize) {
+        self.set_max_frame_size(value);
+    }
+
+    #[getter]
+    #[pyo3(name = "buffered_bytes")]
+    pub fn py_buffered_bytes(&self) -> usize {
+        self.buffered_bytes()
+    }
+
+    #[pyo3(name = "clear")]
+    pub fn py_clear(&mut self) {
+        self.clear();
+    }
+
+    pub fn feed<'py>(
+        &mut self,
+        py: Python<'py>,
+        chunk: &[u8],
+    ) -> PyResult<Vec<Bound<'py, PyBytes>>> {
+        let raw_frames = self.feed_vec(chunk)?;
+        Ok(raw_frames.iter().map(|f| PyBytes::new(py, f)).collect())
     }
 }
 

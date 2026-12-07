@@ -4,23 +4,29 @@ pub mod interfaces;
 pub mod manager;
 pub mod protocol;
 
+#[cfg(feature = "python")]
+pub use interfaces::enumerate_lan_interfaces_raw;
 pub use interfaces::{
     compute_broadcast_targets, compute_subnet_broadcast, compute_subnet_broadcast_ip,
-    enumerate_lan_interfaces_native, enumerate_lan_interfaces_raw, is_virtual_or_vpn_interface,
-    is_virtual_or_vpn_label, score_lan_interface_detailed, score_lan_interface_with_virtual_hint,
-    select_best_lan_ip, NativeLanInterface,
+    enumerate_lan_interfaces_native, is_virtual_or_vpn_interface, is_virtual_or_vpn_label,
+    score_lan_interface_detailed, score_lan_interface_with_virtual_hint, select_best_lan_ip,
+    NativeLanInterface,
 };
 pub use manager::{
-    lan_runtime, tokio_read_single_frame, tokio_send_framed_packet, tokio_udp_broadcast_beacon,
+    lan_runtime, tokio_read_single_frame, LanRuntimeEvent, LanTelemetrySnapshot, NativeLanPeer,
     NativeLanTransportManager, DEFAULT_BROADCAST_INTERVAL_SECS, DEFAULT_MAX_CONNECTIONS,
     DEFAULT_PEER_TTL_SECS, MAX_DISCOVERED_PEERS, MAX_LAN_EVENTS,
 };
+#[cfg(feature = "python")]
+pub use manager::{tokio_send_framed_packet, tokio_udp_broadcast_beacon};
+#[cfg(feature = "python")]
+pub use protocol::encode_discovery_packet_raw;
 pub use protocol::{
     arbitrate_simultaneous_connection, decode_discovery_beacon_checked,
     decode_discovery_packet_full_raw, decode_discovery_packet_raw, encode_discovery_beacon,
-    encode_discovery_packet_raw, DecodedDiscoveryBeacon, DiscoveryPayload, DiscoveryRejectReason,
-    NativeIpRateLimiter, DEFAULT_DISCOVERY_PORT, DEFAULT_TCP_PORT, DISCOVERY_MAGIC,
-    DISCOVERY_PROTOCOL_VERSION, MAX_DISCOVERY_PACKET_SIZE, MAX_DISCOVERY_RATE_PER_IP,
+    DecodedDiscoveryBeacon, DiscoveryPayload, DiscoveryRejectReason, NativeIpRateLimiter,
+    DEFAULT_DISCOVERY_PORT, DEFAULT_TCP_PORT, DISCOVERY_MAGIC, DISCOVERY_PROTOCOL_VERSION,
+    MAX_DISCOVERY_PACKET_SIZE, MAX_DISCOVERY_RATE_PER_IP,
 };
 
 #[cfg(test)]

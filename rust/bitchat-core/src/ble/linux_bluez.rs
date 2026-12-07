@@ -24,7 +24,7 @@ use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 use zbus::{interface, Connection, Proxy};
 
 use crate::ble::advertisement::{
-    bitchat_service_uuid_bytes, encode_ble_manufacturer_payload, match_bitchat_advertisement,
+    bitchat_service_uuid_bytes, encode_ble_manufacturer_payload_bytes, match_bitchat_advertisement,
     uuids_match, validate_gatt_characteristic,
 };
 use crate::ble::types::{
@@ -327,9 +327,10 @@ impl BluezAdvertisementIface {
         } else {
             None
         };
-        if let Ok(payload) =
-            encode_ble_manufacturer_payload(&bitchat_service_uuid_bytes(), peer_bytes.as_deref())
-        {
+        if let Ok(payload) = encode_ble_manufacturer_payload_bytes(
+            &bitchat_service_uuid_bytes(),
+            peer_bytes.as_deref(),
+        ) {
             if let Ok(val) = OwnedValue::try_from(Value::from(payload)) {
                 out.insert(BITCHAT_MANUFACTURER_ID, val);
             }

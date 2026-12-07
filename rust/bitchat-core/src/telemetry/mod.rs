@@ -13,7 +13,9 @@
 use std::collections::{HashMap, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::{PyDict, PyList};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -541,8 +543,8 @@ pub fn evaluate_ble_summary(
     }
 }
 
-/// Authoritative Rust System Telemetry Engine exposed to Python via PyO3.
-#[pyclass]
+/// Authoritative Rust System Telemetry Engine.
+#[cfg_attr(feature = "python", pyclass)]
 pub struct NativeTelemetryEngine {
     started_at: f64,
     diagnostics: HashMap<String, DiagnosticEntry>,
@@ -721,8 +723,96 @@ impl NativeTelemetryEngine {
         });
         serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
     }
+
+    pub fn update_runtime_context_inner(
+        &mut self,
+        selected_transport: &str,
+        app_state: &str,
+        background_task_count: usize,
+    ) {
+        self.selected_transport = selected_transport.trim().to_ascii_lowercase();
+        self.app_state = app_state.trim().to_ascii_lowercase();
+        self.background_task_count = background_task_count;
+    }
+
+    pub fn increment_counter_inner(&mut self, name: &str, delta: u64) -> u64 {
+        let entry = self.counters.entry(name.to_string()).or_insert(0);
+        *entry = entry.saturating_add(delta);
+        *entry
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_ble_status_inner(
+        &mut self,
+        adapter_available: bool,
+        adapter_state: &str,
+        central_active: bool,
+        central_supported: bool,
+        peripheral_active: bool,
+        peripheral_failed: bool,
+        backend_name: &str,
+        failed_stage: Option<&str>,
+        native_error_code: Option<i64>,
+        hresult: Option<&str>,
+        raw_error: Option<&str>,
+    ) -> BleTelemetrySummary {
+        let summary = evaluate_ble_summary(
+            adapter_available,
+            adapter_state,
+            central_active,
+            central_supported,
+            peripheral_active,
+            peripheral_failed,
+            backend_name,
+            failed_stage,
+            native_error_code,
+            hresult,
+            raw_error,
+        );
+        if let Some(err_str) = raw_error {
+            if !err_str.trim().is_empty() {
+                self.record_diagnostic_inner(
+                    "ble",
+                    err_str,
+                    None,
+                    Some(backend_name.to_string()),
+                    failed_stage.map(String::from),
+                    native_error_code,
+                    hresult.map(String::from),
+                    central_active,
+                    None,
+                );
+            }
+        }
+        self.ble_summary = Some(summary.clone());
+        summary
+    }
+
+    pub fn diagnostics_list(&self) -> Vec<DiagnosticEntry> {
+        let mut items: Vec<DiagnosticEntry> = self.diagnostics.values().cloned().collect();
+        items.sort_by(|a, b| b.last_seen_at.total_cmp(&a.last_seen_at));
+        items
+    }
+
+    pub fn ble_summary(&self) -> Option<&BleTelemetrySummary> {
+        self.ble_summary.as_ref()
+    }
+
+    pub fn uptime_seconds(&self) -> f64 {
+        (now_epoch_secs() - self.started_at).max(0.0)
+    }
+
+    pub fn clear_component_diagnostics_inner(&mut self, component: &str) -> usize {
+        let comp = component.trim().to_ascii_lowercase();
+        let before = self.diagnostics.len();
+        self.diagnostics.retain(|_, d| d.component != comp);
+        self.diagnostic_order
+            .retain(|fp| self.diagnostics.contains_key(fp));
+        before - self.diagnostics.len()
+    }
 }
 
+#[cfg(feature = "python")]
 fn diag_to_pydict(py: Python<'_>, d: &DiagnosticEntry) -> PyResult<Py<PyAny>> {
     let out = PyDict::new(py);
     out.set_item("fingerprint", &d.fingerprint)?;
@@ -742,6 +832,7 @@ fn diag_to_pydict(py: Python<'_>, d: &DiagnosticEntry) -> PyResult<Py<PyAny>> {
     Ok(out.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 fn ble_summary_to_pydict(py: Python<'_>, s: &BleTelemetrySummary) -> PyResult<Py<PyAny>> {
     let out = PyDict::new(py);
     out.set_item("overall_state", &s.overall_state)?;
@@ -761,11 +852,13 @@ fn ble_summary_to_pydict(py: Python<'_>, s: &BleTelemetrySummary) -> PyResult<Py
     Ok(out.into_any().unbind())
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 pub fn sanitize_diagnostic_text_raw(input: &str) -> String {
     sanitize_text(input)
 }
 
+#[cfg(feature = "python")]
 #[pymethods]
 impl NativeTelemetryEngine {
     #[new]
