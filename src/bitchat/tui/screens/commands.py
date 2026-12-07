@@ -1,104 +1,44 @@
-"""CommandsScreen displaying available application commands, syntax, and shortcuts."""
+"""CommandsScreen displaying application commands and shortcuts from the Rust Command Engine."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+import contextlib
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from textual.binding import Binding
 from textual.containers import Grid, Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Label, Static
 
+from bitchat._native import HAS_NATIVE_CORE, _core
+from bitchat.tui.theme import get_app_theme_tokens
+
 if TYPE_CHECKING:
     from textual.app import ComposeResult
     from textual.binding import BindingType
 
-# Extended reference list for commands and keyboard shortcuts
-EXTENDED_COMMANDS: list[tuple[str, str, str, str]] = [
-    (
-        "/configure [category]",
-        "System",
-        "Run system diagnostics, or open a settings category",
-        "/configure",
-    ),
-    (
-        "/configure general",
-        "System",
-        "Open General configuration (nickname, identity)",
-        "/configure general",
-    ),
-    (
-        "/configure network",
-        "System",
-        "Open LAN / Wi-Fi network settings",
-        "/configure network",
-    ),
-    (
-        "/configure bluetooth",
-        "System",
-        "Open BLE mesh parameters & roles",
-        "/configure bluetooth",
-    ),
-    (
-        "/configure appearance",
-        "System",
-        "Open theme, density & accent settings",
-        "/configure appearance",
-    ),
-    (
-        "/connect <address>",
-        "Network",
-        "Connect to a peer BLE address or IP",
-        "/connect 11:22:33:44:55:66",
-    ),
-    (
-        "/disconnect [address]",
-        "Network",
-        "Disconnect from a peer or all peers",
-        "/disconnect",
-    ),
-    ("/scan", "Network", "Scan for nearby BitChat BLE or LAN peers", "/scan"),
-    ("/online / /peers", "Network", "List connected and discovered peers", "/online"),
-    (
-        "/dm <peer> <message>",
-        "Chat",
-        "Send encrypted Noise XX direct message",
-        "/dm @Bob Hello!",
-    ),
-    ("/public", "Chat", "Switch active conversation context to #public", "/public"),
-    (
-        "/transport [medium]",
-        "Network",
-        "Switch active transport (bluetooth or lan)",
-        "/transport lan",
-    ),
-    (
-        "/name <nickname>",
-        "Identity",
-        "Set local nickname and announce to mesh",
-        "/name Alice",
-    ),
-    (
-        "/info <peer>",
-        "Security",
-        "Inspect peer cryptographic identity & fingerprint",
-        "/info @Bob",
-    ),
-    ("/clear", "System", "Clear active chat history log", "/clear"),
-    ("/help", "System", "Show this commands and navigation screen", "/help"),
-    ("/exit", "System", "Exit BitChat safely", "/exit"),
-]
 
-KEYBOARD_SHORTCUTS: list[tuple[str, str, str]] = [
-    ("F1 / ?", "Help / Commands", "Open available commands and shortcuts"),
-    ("F2", "Theme & Appearance", "Open density, accent, and visual styling modal"),
-    ("F3", "Settings", "Open application settings and configuration"),
-    ("Ctrl+L", "Clear Chat", "Clear the current chat log history"),
-    ("Ctrl+Q", "Quit", "Cleanly stop transport and exit BitChat"),
-    ("PageUp", "Scroll Chat Up", "Scroll back through message history"),
-    ("PageDown", "Scroll Chat Down", "Scroll forward towards recent messages"),
-    ("Escape", "Back / Dismiss", "Close current modal or return to previous screen"),
-]
+def _load_extended_commands(app: Any | None = None) -> list[tuple[str, str, str, str]]:
+    backend = getattr(app, "backend", None) if app is not None else None
+    if backend is not None and hasattr(backend, "commands"):
+        return list(backend.commands.get_extended_commands())
+    if HAS_NATIVE_CORE and _core is not None and hasattr(_core, "NativeCommandEngine"):
+        return list(_core.NativeCommandEngine(False).get_extended_commands())
+    return []
+
+
+def _load_keyboard_shortcuts(app: Any | None = None) -> list[tuple[str, str, str]]:
+    backend = getattr(app, "backend", None) if app is not None else None
+    if backend is not None and hasattr(backend, "commands"):
+        return list(backend.commands.get_keyboard_shortcuts())
+    if HAS_NATIVE_CORE and _core is not None and hasattr(_core, "NativeCommandEngine"):
+        return list(_core.NativeCommandEngine(False).get_keyboard_shortcuts())
+    return []
+
+
+# Exported for backward-compatible imports, populated from Rust Command Engine
+EXTENDED_COMMANDS: list[tuple[str, str, str, str]] = _load_extended_commands()
+KEYBOARD_SHORTCUTS: list[tuple[str, str, str]] = _load_keyboard_shortcuts()
 
 
 class CommandsScreen(Screen[None]):
@@ -112,21 +52,23 @@ class CommandsScreen(Screen[None]):
     ]
 
     def compose(self) -> ComposeResult:
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
+        muted = tokens["muted_text"]
         with Vertical(id="commands-screen-container"):
             with Horizontal(id="commands-top-header"):
                 yield Label(
-                    "[bold #58a6ff]BitChat — Commands & Shortcuts Reference"
-                    "[/bold #58a6ff]",
+                    f"[bold {accent}]BitChat — Commands & Shortcuts Reference[/bold {accent}]",
                     id="commands-title",
                 )
                 yield Static(
-                    "[dim #8b949e]Complete command syntax, examples, and shortcuts"
-                    "[/dim #8b949e]"
+                    f"[{muted}]Complete command syntax, examples, and shortcuts[/{muted}]",
+                    id="commands-subtitle",
                 )
 
             with Vertical(id="commands-tables-scroll"):
                 yield Label(
-                    "[bold #39c5cf]Slash Commands & Diagnostic Syntax[/bold #39c5cf]",
+                    f"[bold {accent}]Slash Commands & Diagnostic Syntax[/bold {accent}]",
                     classes="table-section-title",
                 )
                 cmd_table = DataTable(id="commands-table")
@@ -135,7 +77,7 @@ class CommandsScreen(Screen[None]):
                 yield cmd_table
 
                 yield Label(
-                    "[bold #bc8cff]Global Keyboard Navigation Shortcuts[/bold #bc8cff]",
+                    f"[bold {accent}]Global Keyboard Navigation Shortcuts[/bold {accent}]",
                     classes="table-section-title",
                 )
                 kb_table = DataTable(id="shortcuts-table")
@@ -163,18 +105,33 @@ class CommandsScreen(Screen[None]):
                 )
 
     def on_mount(self) -> None:
-        """Populate commands and keyboard shortcut tables."""
+        """Populate commands and keyboard shortcut tables from Rust Command Engine."""
         cmd_table = self.query_one("#commands-table", DataTable)
         cmd_table.add_columns("Command Syntax", "Category", "Description", "Example")
 
-        for cmd, cat, desc, example in EXTENDED_COMMANDS:
+        for cmd, cat, desc, example in _load_extended_commands(
+            getattr(self, "app", None)
+        ):
             cmd_table.add_row(cmd, cat, desc, example)
 
         kb_table = self.query_one("#shortcuts-table", DataTable)
         kb_table.add_columns("Key Shortcut", "Action", "Description")
 
-        for key, action, desc in KEYBOARD_SHORTCUTS:
+        for key, action, desc in _load_keyboard_shortcuts(getattr(self, "app", None)):
             kb_table.add_row(key, action, desc)
+
+    def on_screen_resume(self) -> None:
+        """Re-apply theme tokens when returning to screen."""
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
+        muted = tokens["muted_text"]
+        with contextlib.suppress(Exception):
+            self.query_one("#commands-title", Label).update(
+                f"[bold {accent}]BitChat — Commands & Shortcuts Reference[/bold {accent}]"
+            )
+            self.query_one("#commands-subtitle", Static).update(
+                f"[{muted}]Complete command syntax, examples, and shortcuts[/{muted}]"
+            )
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "btn-commands-back":

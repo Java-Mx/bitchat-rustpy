@@ -16,6 +16,7 @@ from bitchat.tui.screens.connection import ConnectionModal
 from bitchat.tui.screens.peers import PeersScreen
 from bitchat.tui.screens.settings import SettingsScreen
 from bitchat.tui.screens.telemetry import TelemetryScreen
+from bitchat.tui.theme import get_app_theme_tokens
 
 if TYPE_CHECKING:
     from textual import events
@@ -67,6 +68,7 @@ class HomeScreen(Screen[None]):
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.selected_index: int = 0
+        self._last_render_key: tuple[int, str, str] | None = None
 
     def compose(self) -> ComposeResult:
         with (
@@ -77,8 +79,7 @@ class HomeScreen(Screen[None]):
             with Vertical(id="home-banner"):
                 yield Static(WORDMARK, id="home-wordmark")
                 yield Label(
-                    f"[dim #8b949e]Encrypted Peer-to-Peer Mesh • "
-                    f"Decentralized • v{__version__}[/dim #8b949e]",
+                    f"Encrypted Peer-to-Peer Mesh • Decentralized • v{__version__}",
                     id="home-subtitle",
                 )
 
@@ -89,7 +90,7 @@ class HomeScreen(Screen[None]):
 
             # Subtle keyboard shortcut hint
             yield Label(
-                "[dim #8b949e]↑ / ↓ Navigate     Enter Select     [Q] Quit[/dim #8b949e]",
+                "↑ / ↓ Navigate     Enter Select     [Q] Quit",
                 id="home-nav-hint",
             )
 
@@ -105,24 +106,59 @@ class HomeScreen(Screen[None]):
                 yield Button("Retry BLE", id="btn-home-retry-ble")
 
     def on_mount(self) -> None:
-        """Render initial menu selection."""
+        """Render initial menu selection and theme-aware branding."""
+        self._render_menu()
+
+    def on_screen_resume(self) -> None:
+        """Refresh wordmark and menu styling whenever returning from another screen."""
+        sync_fn = getattr(self.app, "sync_screen_theme_if_stale", None)
+        if callable(sync_fn):
+            sync_fn(self)
         self._render_menu()
 
     def refresh_status(self) -> None:
         """Subsystem status update hook for app events."""
-        pass
+        self._render_menu()
 
     def _render_menu(self) -> None:
-        """Update terminal text menu rows with moving '>' selection indicator."""
+        """Update terminal text menu rows and wordmark with active theme tokens."""
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        render_key = (
+            self.selected_index,
+            tokens.get("base_theme", "midnight"),
+            tokens.get("accent_id", tokens["accent"]),
+        )
+        if render_key == self._last_render_key:
+            return
+        self._last_render_key = render_key
+        accent = tokens["accent"]
+        primary_text = tokens["primary_text"]
+        muted_text = tokens["muted_text"]
+        logo_color = tokens.get("logo_primary", accent)
+
+        with contextlib.suppress(Exception):
+            self.query_one("#home-wordmark", Static).update(
+                f"[bold {logo_color}]{WORDMARK}[/bold {logo_color}]"
+            )
+            self.query_one("#home-subtitle", Label).update(
+                f"[{muted_text}]Encrypted Peer-to-Peer Mesh • "
+                f"Decentralized • v{__version__}[/{muted_text}]"
+            )
+            self.query_one("#home-nav-hint", Label).update(
+                f"[{muted_text}]↑ / ↓ Navigate     Enter Select     [Q] Quit[/{muted_text}]"
+            )
+
         for i, (key, label) in enumerate(NAV_ITEMS):
             with contextlib.suppress(Exception):
                 item = self.query_one(f"#nav-item-{key}", Static)
                 if i == self.selected_index:
-                    item.update(f"[bold #58a6ff]> {label}[/bold #58a6ff]")
-                    item.add_class("selected")
+                    item.update(f"[bold {accent}]> {label}[/bold {accent}]")
+                    if not item.has_class("selected"):
+                        item.add_class("selected")
                 else:
-                    item.update(f"  [#e6edf3]{label}[/#e6edf3]")
-                    item.remove_class("selected")
+                    item.update(f"  [{primary_text}]{label}[/{primary_text}]")
+                    if item.has_class("selected"):
+                        item.remove_class("selected")
 
     def on_click(self, event: events.Click) -> None:
         """Allow clicking directly on any menu item."""
@@ -260,5 +296,10 @@ class HomeScreen(Screen[None]):
             self.app.pop_screen()
 
     def action_quit_app(self) -> None:
-        """Cleanly exit application."""
-        self.app.exit()
+        """Cleanly exit application via Rust-coordinated shutdown."""
+        spawn = getattr(self.app, "_spawn_task", None)
+        action_quit = getattr(self.app, "action_quit", None)
+        if callable(spawn) and callable(action_quit):
+            spawn(action_quit())
+        else:
+            self.app.exit()

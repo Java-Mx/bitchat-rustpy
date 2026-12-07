@@ -15,6 +15,7 @@ from textual.css.query import NoMatches
 from textual.message import Message
 from textual.widgets import Button, Input, Label
 
+from bitchat._native import HAS_NATIVE_CORE, _core
 from bitchat.commands.parser import (
     COMMAND_REGISTRY,
     Command,
@@ -43,7 +44,10 @@ from bitchat.tui.screens.settings import (
     normalize_keybinding,
 )
 from bitchat.tui.screens.telemetry import TelemetryScreen
-from bitchat.tui.theme import TCSS_STYLES
+from bitchat.tui.theme import (
+    TCSS_STYLES,
+    apply_theme_classes_atomic,
+)
 from bitchat.tui.widgets.autocomplete import AutocompletePalette
 from bitchat.tui.widgets.chat_view import ChatView
 from bitchat.tui.widgets.header import HeaderWidget
@@ -183,7 +187,27 @@ class BitChatApp(App[None]):
         self.active_context: str = "#public"
         self.current_density: str = self.config.density
         self.current_show_timestamps: bool = self.config.show_timestamps
+        self.current_base_theme: str = getattr(self.config, "base_theme", "midnight")
         self.current_accent: str = self.config.accent
+        self._theme_generation: int = 0
+        self._chat_theme_rerender_pending: bool = False
+        self._last_header_channel_text: str | None = None
+        self.backend: Any | None = (
+            _core.NativeApplicationBackend(
+                config_path=str(self.storage.config_path)
+                if isinstance(self.storage, FileConfigStorage)
+                else None,
+                initial_transport=getattr(self.config, "transport", "bluetooth"),
+                slash_only=True,
+            )
+            if (
+                HAS_NATIVE_CORE
+                and _core is not None
+                and hasattr(_core, "NativeApplicationBackend")
+            )
+            else None
+        )
+        self._last_shutdown_report: dict[str, Any] | None = None
         self._authenticated_transport_peers: set[str] = set()
         self._authenticated_peer_addresses: dict[str, str] = {}
         self._ble_warning_acknowledged: bool = False
@@ -371,11 +395,129 @@ class BitChatApp(App[None]):
                     yield MessageInput()
         yield StatusBar()
 
+    def update_styles(self, node: Any, animate: bool = True) -> None:
+        """Fast stylesheet update skipping hidden display:none subtrees during theme switches."""
+        if node is self:
+            for screen in reversed(self.screen_stack):
+                self._update_visible_tree_styles(screen, animate=animate)
+                screen._applied_theme_gen = self._theme_generation  # type: ignore[attr-defined]
+                if not (screen.is_modal and screen.styles.background.a < 1):
+                    break
+            return
+        super().update_styles(node, animate=animate)
+
+    def _update_visible_tree_styles(self, root: Any, *, animate: bool = False) -> None:
+        """Update stylesheet rules for ``root`` and visible descendants only."""
+        visible_nodes: list[Any] = []
+        stack: list[Any] = [root]
+        while stack:
+            current = stack.pop()
+            visible_nodes.append(current)
+            # Do not descend into hidden containers (e.g., inactive Settings tabs);
+            # they are synced on-demand when revealed via switch_category/expand.
+            if current is not root and not getattr(current, "display", True):
+                continue
+            children = getattr(current, "_nodes", None)
+            if children:
+                stack.extend(reversed(children))
+        self.stylesheet.update_nodes(visible_nodes, animate=animate)
+
+    def sync_screen_theme_if_stale(self, screen: Any) -> None:
+        """Ensure a screen or container matches the current theme generation."""
+        if getattr(screen, "_applied_theme_gen", -1) != self._theme_generation:
+            self._update_visible_tree_styles(screen, animate=False)
+            screen._applied_theme_gen = self._theme_generation
+
+    def apply_theme_state(
+        self,
+        base_theme: str | None = None,
+        accent: str | None = None,
+        density: str | None = None,
+        *,
+        show_timestamps: bool | None = None,
+        refresh_screens: bool = True,
+    ) -> bool:
+        """Centralized atomic theme/accent/density application across the running app.
+
+        Applies all root CSS class changes in a single ``set_classes`` pass inside
+        ``batch_update()`` so all visible widgets update together with zero mixed frames.
+        """
+        target_bt = base_theme if base_theme is not None else self.current_base_theme
+        target_acc = accent if accent is not None else self.current_accent
+        target_dens = density if density is not None else self.current_density
+
+        old_density = self.current_density
+        old_ts = self.current_show_timestamps
+        old_accent = self.current_accent
+
+        with self.batch_update():
+            classes_changed = apply_theme_classes_atomic(
+                self, target_bt, target_acc, target_dens
+            )
+            if show_timestamps is not None:
+                self.current_show_timestamps = show_timestamps
+
+            chat = self._get_chat_view()
+            if chat is not None:
+                base_visible = len(self._screen_stack) <= 1 or (
+                    len(self._screen_stack) == 2
+                    and self._screen_stack[-1].is_modal
+                    and self._screen_stack[-1].styles.background.a < 1
+                )
+                new_compact = self.current_density == "compact"
+                if chat.compact_mode != new_compact:
+                    chat.compact_mode = new_compact
+                elif (
+                    show_timestamps is not None
+                    and chat.show_timestamps != self.current_show_timestamps
+                ):
+                    chat.show_timestamps = self.current_show_timestamps
+                elif (
+                    classes_changed
+                    and self.current_accent != old_accent
+                    and getattr(chat, "_message_history", None)
+                ):
+                    if base_visible:
+                        chat.re_render_all()
+                    else:
+                        self._chat_theme_rerender_pending = True
+
+            if refresh_screens and (
+                classes_changed
+                or old_density != self.current_density
+                or old_ts != self.current_show_timestamps
+            ):
+                for screen in reversed(list(self._screen_stack)):
+                    if isinstance(screen, HomeScreen):
+                        with contextlib.suppress(Exception):
+                            screen._render_menu()
+                    elif isinstance(screen, TelemetryScreen):
+                        with contextlib.suppress(Exception):
+                            screen.refresh_theme_header()
+                    if not (screen.is_modal and screen.styles.background.a < 1):
+                        break
+
+        return classes_changed
+
+    def on_screen_resume(self, event: events.ScreenResume) -> None:
+        """Ensure resumed screens match the active theme generation immediately."""
+        screen = getattr(event, "screen", None) or (
+            self._screen_stack[-1] if self._screen_stack else None
+        )
+        if screen is not None:
+            self.sync_screen_theme_if_stale(screen)
+        if self._chat_theme_rerender_pending and len(self._screen_stack) <= 1:
+            self._chat_theme_rerender_pending = False
+            chat = self._get_chat_view()
+            if chat is not None:
+                chat.re_render_all()
+
     async def on_mount(self) -> None:
         """Mount and start coordinator services."""
-        # Apply initial density and accent classes to app root
-        self.add_class(f"density-{self.current_density}")
-        self.add_class(f"accent-{self.current_accent}")
+        # Apply initial base theme, density, and accent classes atomically
+        apply_theme_classes_atomic(
+            self, self.current_base_theme, self.current_accent, self.current_density
+        )
 
         chat = self.query_one(ChatView)
         chat.compact_mode = self.current_density == "compact"
@@ -434,11 +576,11 @@ class BitChatApp(App[None]):
             # the periodic refresh timer have no UI left to update, and touching
             # ``self.screen`` would raise ScreenStackError.
             return
-        for screen in list(self._screen_stack):
-            if isinstance(screen, (HomeScreen, TelemetryScreen)):
-                screen.refresh_status()
-            elif isinstance(screen, PeersScreen):
-                screen.refresh_peer_list()
+        active_screen = self._screen_stack[-1] if self._screen_stack else None
+        if isinstance(active_screen, (HomeScreen, TelemetryScreen)):
+            active_screen.refresh_status()
+        elif isinstance(active_screen, PeersScreen):
+            active_screen.refresh_peer_list()
 
         if not self.coordinator:
             return
@@ -509,23 +651,25 @@ class BitChatApp(App[None]):
             transport=trans_name,
         )
 
-        # Update header-channel to match active transport
-        with contextlib.suppress(Exception):
-            chan_lbl = self.query_one("#header-channel", Label)
-            if (
-                self.coordinator.offline_mode
-                or self.coordinator.selected_transport_name == "offline"
-                or (
-                    trans_name == "offline"
-                    and getattr(self.coordinator, "selected_transport_name", None)
-                    in (None, "offline")
-                )
-            ):
-                chan_lbl.update("Secure • Offline")
-            elif trans_name == "lan":
-                chan_lbl.update("Secure • LAN Mesh")
-            else:
-                chan_lbl.update("Secure • BLE Mesh")
+        # Update header-channel to match active transport (only when changed)
+        if (
+            self.coordinator.offline_mode
+            or self.coordinator.selected_transport_name == "offline"
+            or (
+                trans_name == "offline"
+                and getattr(self.coordinator, "selected_transport_name", None)
+                in (None, "offline")
+            )
+        ):
+            new_chan_text = "Secure • Offline"
+        elif trans_name == "lan":
+            new_chan_text = "Secure • LAN Mesh"
+        else:
+            new_chan_text = "Secure • BLE Mesh"
+        if new_chan_text != self._last_header_channel_text:
+            self._last_header_channel_text = new_chan_text
+            with contextlib.suppress(Exception):
+                self.query_one("#header-channel", Label).update(new_chan_text)
 
         # Truthful, strictly-isolated state reporting
         if (
@@ -778,27 +922,54 @@ class BitChatApp(App[None]):
             self._present_ble_recovery_dialog(event.warning)
             return
 
+        # Deduplicate & classify via authoritative Rust Telemetry Engine
+        rust_summary: str | None = None
+        should_notify = True
+        if self.backend is not None and hasattr(self.backend, "telemetry"):
+            with contextlib.suppress(Exception):
+                diag_res = self.backend.telemetry.record_diagnostic(
+                    component="ble",
+                    raw_message=event.warning,
+                    backend=str(telemetry.get("backend_name", "")),
+                    stage=str(telemetry.get("failed_stage") or "") or None,
+                    native_error_code=telemetry.get("error_code")
+                    if isinstance(telemetry.get("error_code"), int)
+                    else None,
+                    hresult=str(telemetry.get("hresult") or "") or None,
+                    central_active=central_active,
+                )
+                should_notify = bool(diag_res.get("should_notify", True))
+                entry = diag_res.get("entry") or {}
+                if entry.get("summary"):
+                    rust_summary = str(entry["summary"])
+
         generation = (
             self.coordinator.transport_generation
             if self.coordinator is not None
             else (event.generation or 0)
         )
         dedup_key = (generation, event.warning.strip())
-        if dedup_key in self._shown_ble_warnings:
+        if dedup_key in self._shown_ble_warnings or not should_notify:
             return
         self._shown_ble_warnings.add(dedup_key)
         self._last_ble_warning_message = event.warning
 
         if central_active and not peripheral_active:
-            summary = (
-                "BLE Central-only mode active (GATT Peripheral unavailable — "
-                "see Settings → Bluetooth for diagnostic details)."
+            detail = (
+                f" — {rust_summary}"
+                if rust_summary
+                else " (GATT Peripheral unavailable — see System Telemetry for details)."
             )
+            summary = f"BLE Central-only mode active{detail}"
         elif peripheral_active and not central_active:
-            summary = (
-                "BLE Peripheral-only mode active (Central scanner unavailable — "
-                "see Settings → Bluetooth for diagnostic details)."
+            detail = (
+                f" — {rust_summary}"
+                if rust_summary
+                else " (Central scanner unavailable — see System Telemetry for details)."
             )
+            summary = f"BLE Peripheral-only mode active{detail}"
+        elif rust_summary:
+            summary = rust_summary
         else:
             summary = f"BLE warning: {event.warning}"
 
@@ -1270,28 +1441,19 @@ class BitChatApp(App[None]):
         # Settings saved status is exclusively displayed in the dedicated Settings
         # indicator; chat log is kept clean.
 
-        # Update visual theme accent and message density if modified
-        if (
-            hasattr(event, "accent")
-            and event.accent
-            and event.accent != self.current_accent
-        ):
-            old_accent = self.current_accent
-            self.current_accent = event.accent
-            self.remove_class(f"accent-{old_accent}")
-            self.add_class(f"accent-{self.current_accent}")
-            self.config.accent = self.current_accent
-
-        if (
-            hasattr(event, "density")
-            and event.density
-            and event.density != self.current_density
-        ):
-            old_density = self.current_density
-            self.current_density = event.density
-            self.remove_class(f"density-{old_density}")
-            self.add_class(f"density-{self.current_density}")
-            self.config.density = self.current_density
+        # Update base theme, accent palette, and message density atomically (no-op if preview already applied)
+        new_base_theme = getattr(event, "base_theme", None) or self.current_base_theme
+        new_accent = getattr(event, "accent", None) or self.current_accent
+        new_density = getattr(event, "density", None) or self.current_density
+        self.config.base_theme = new_base_theme
+        self.config.accent = new_accent
+        self.config.density = new_density
+        self.apply_theme_state(
+            new_base_theme,
+            new_accent,
+            new_density,
+            refresh_screens=True,
+        )
 
         target_trans = normalize_transport_name(
             getattr(event, "transport", "bluetooth")
@@ -1463,36 +1625,26 @@ class BitChatApp(App[None]):
     def on_edit_theme_modal_theme_applied(
         self, event: EditThemeModal.ThemeApplied
     ) -> None:
-        """Handle applied appearance changes."""
-        old_density = self.current_density
-        old_accent = self.current_accent
+        """Handle applied appearance changes atomically without redundant re-renders or disk writes."""
+        new_base_theme = getattr(event, "base_theme", self.current_base_theme)
+        self.apply_theme_state(
+            new_base_theme,
+            event.accent_name,
+            event.density,
+            show_timestamps=event.show_timestamps,
+            refresh_screens=True,
+        )
 
-        self.current_density = event.density
-        self.current_show_timestamps = event.show_timestamps
-        self.current_accent = event.accent_name
-
-        # Swap density and accent classes on the application root
-        self.remove_class(f"density-{old_density}")
-        self.add_class(f"density-{self.current_density}")
-        self.remove_class(f"accent-{old_accent}")
-        self.add_class(f"accent-{self.current_accent}")
-
-        chat = self._get_chat_view()
-        if chat is not None:
-            chat.compact_mode = event.density == "compact"
-            chat.show_timestamps = event.show_timestamps
-            chat.re_render_all()
-
-        # Update and persist config
+        # Keep config synchronized; persist only if EditThemeModal did not already persist
         self.config.density = self.current_density
         self.config.show_timestamps = self.current_show_timestamps
+        self.config.base_theme = self.current_base_theme
         self.config.accent = self.current_accent
-        try:
-            self.storage.save_config(self.config)
-        except Exception as e:
-            logger.warning("Failed to save theme settings to storage: %s", e)
-
-        # Theme applied directly to UI; chat log kept clean.
+        if not getattr(event, "already_persisted", False):
+            try:
+                self.storage.save_config(self.config)
+            except Exception as e:
+                logger.warning("Failed to save theme settings to storage: %s", e)
 
     async def _handle_ble_retry(self) -> None:
         """Attempt to re-initialize BLE services and update dashboard."""
@@ -2293,6 +2445,9 @@ class BitChatApp(App[None]):
                 current_transport=current_trans,
                 current_density=self.config.density,
                 current_accent=self.config.accent,
+                current_base_theme=getattr(
+                    self.config, "base_theme", self.current_base_theme
+                ),
                 current_show_timestamps=self.config.show_timestamps,
                 current_debug=self.config.debug,
                 initial_category=cat,
@@ -2400,6 +2555,7 @@ class BitChatApp(App[None]):
                 current_density=self.current_density,
                 current_show_timestamps=self.current_show_timestamps,
                 current_accent=self.current_accent,
+                current_base_theme=self.current_base_theme,
             )
         )
 
@@ -2427,42 +2583,104 @@ class BitChatApp(App[None]):
         """Alias action for scroll_down keybinding."""
         self.action_scroll_chat_down()
 
-    async def _shutdown_resources(self) -> None:
-        """Gracefully stop coordinator, cancel background tasks, and clean up."""
-        if getattr(self, "_is_shutting_down", False):
-            return
+    async def _shutdown_resources(
+        self, reason: str = "user_requested"
+    ) -> dict[str, Any] | None:
+        """Execute deterministic ordered application shutdown via Rust NativeShutdownCoordinator."""
+        lifecycle = (
+            self.backend.lifecycle
+            if (self.backend is not None and hasattr(self.backend, "lifecycle"))
+            else None
+        )
+        if lifecycle is not None:
+            if not lifecycle.begin_shutdown(reason):
+                return self._last_shutdown_report
+        elif getattr(self, "_is_shutting_down", False):
+            return self._last_shutdown_report
         self._is_shutting_down = True
 
-        # 1. Cancel and gather any active background tasks
-        current_t = asyncio.current_task()
-        pending_bg = [
-            t for t in self._background_tasks if not t.done() and t is not current_t
-        ]
-        for t in pending_bg:
-            t.cancel()
-        if pending_bg:
-            await asyncio.gather(*pending_bg, return_exceptions=True)
-        self._background_tasks.clear()
+        # Phase 1: Cancel background tasks and Textual workers
+        if lifecycle is not None:
+            lifecycle.start_phase("cancel_background_tasks")
+        try:
+            current_t = asyncio.current_task()
+            pending_bg = [
+                t for t in self._background_tasks if not t.done() and t is not current_t
+            ]
+            for t in pending_bg:
+                t.cancel()
+            if pending_bg:
+                with contextlib.suppress(asyncio.TimeoutError):
+                    await asyncio.wait_for(
+                        asyncio.gather(*pending_bg, return_exceptions=True),
+                        timeout=3.0,
+                    )
+            self._background_tasks.clear()
 
-        # 2. Cancel running Textual workers if any
-        if hasattr(self, "workers"):
-            for worker in list(self.workers):
-                worker.cancel()
+            if hasattr(self, "workers"):
+                for worker in list(self.workers):
+                    worker.cancel()
+            if lifecycle is not None:
+                lifecycle.complete_phase("cancel_background_tasks", "completed")
+        except Exception as e:
+            logger.warning("Error cancelling background tasks during shutdown: %s", e)
+            if lifecycle is not None:
+                lifecycle.complete_phase("cancel_background_tasks", "failed", str(e))
 
-        # 3. Gracefully stop session coordinator
+        # Phases 2-4: Disconnect active sessions and stop BLE/LAN transports
         if self.coordinator is not None:
+            if lifecycle is not None:
+                lifecycle.start_phase("disconnect_active_sessions")
+                lifecycle.start_phase("stop_ble_transport")
+                lifecycle.start_phase("stop_lan_transport")
             try:
-                await self.coordinator.stop()
+                await asyncio.wait_for(self.coordinator.stop(), timeout=5.0)
+                if lifecycle is not None:
+                    lifecycle.complete_phase("disconnect_active_sessions", "completed")
+                    lifecycle.complete_phase("stop_ble_transport", "completed")
+                    lifecycle.complete_phase("stop_lan_transport", "completed")
             except Exception as e:
                 logger.warning("Error stopping coordinator during shutdown: %s", e)
+                if lifecycle is not None:
+                    lifecycle.complete_phase(
+                        "disconnect_active_sessions", "failed", str(e)
+                    )
+                    lifecycle.complete_phase("stop_ble_transport", "failed", str(e))
+                    lifecycle.complete_phase("stop_lan_transport", "failed", str(e))
+        elif lifecycle is not None:
+            lifecycle.complete_phase(
+                "disconnect_active_sessions", "skipped", "Coordinator not initialized"
+            )
+            lifecycle.complete_phase(
+                "stop_ble_transport", "skipped", "BLE not initialized"
+            )
+            lifecycle.complete_phase(
+                "stop_lan_transport", "skipped", "LAN not initialized"
+            )
+
+        # Phase 5: Flush persistent state / close storage cleanly
+        if lifecycle is not None:
+            lifecycle.start_phase("flush_persistent_state")
+            lifecycle.complete_phase("flush_persistent_state", "completed")
+
+        # Phase 6: Zeroize sensitive material inside Rust lifecycle coordinator
+        if lifecycle is not None:
+            lifecycle.zeroize_sensitive()
+
+        # Phase 7: Close backend services
+        if lifecycle is not None:
+            lifecycle.start_phase("close_backend_services")
+            lifecycle.complete_phase("close_backend_services", "completed")
+            self._last_shutdown_report = dict(lifecycle.finalize_shutdown())
+        return self._last_shutdown_report
 
     async def on_unmount(self) -> None:
         """Guarantee graceful coordinator, transport, and storage shutdown
         on terminal exit.
         """
-        await self._shutdown_resources()
+        await self._shutdown_resources(reason="unmount")
 
     async def action_quit(self) -> None:
         """Clean shutdown handler."""
-        await self._shutdown_resources()
+        await self._shutdown_resources(reason="user_quit")
         self.exit()

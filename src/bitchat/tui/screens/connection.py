@@ -11,6 +11,8 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Label, Static
 
+from bitchat.tui.theme import get_app_theme_tokens
+
 if TYPE_CHECKING:
     from textual import events
     from textual.app import ComposeResult
@@ -60,15 +62,18 @@ class ConnectionModal(ModalScreen[str | None]):
         self._is_connecting: bool = False
 
     def compose(self) -> ComposeResult:
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
+        muted = tokens["muted_text"]
+        dim = tokens.get("dim_text", muted)
         with Vertical(id="connection-dialog"):
             with Vertical(id="conn-header"):
                 yield Label(
-                    "[bold #58a6ff]Select Connection Transport[/bold #58a6ff]",
+                    f"[bold {accent}]Select Connection Transport[/bold {accent}]",
                     id="conn-title",
                 )
                 yield Label(
-                    "[dim #8b949e]Establish mesh connection before entering chat"
-                    "[/dim #8b949e]",
+                    f"[{muted}]Establish mesh connection before entering chat[/{muted}]",
                     id="conn-subtitle",
                 )
 
@@ -79,8 +84,8 @@ class ConnectionModal(ModalScreen[str | None]):
 
             with Vertical(id="conn-status-panel"):
                 yield Static(
-                    "[dim #6e7681]↑/↓ or 1-4 to select • Enter to connect • "
-                    "Esc to return[/dim #6e7681]",
+                    f"[{dim}]↑/↓ or 1-4 to select • Enter to connect • "
+                    f"Esc to return[/{dim}]",
                     id="conn-status-text",
                 )
 
@@ -94,21 +99,29 @@ class ConnectionModal(ModalScreen[str | None]):
     def on_mount(self) -> None:
         self._render_options()
 
+    def _get_connect_backend(self) -> Any | None:
+        backend = getattr(self.app, "backend", None)
+        return getattr(backend, "connect", None) if backend is not None else None
+
     def _render_options(self) -> None:
-        """Update options with moving '>' selection indicator."""
+        """Update options with moving '>' selection indicator using active theme tokens."""
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
+        primary = tokens["primary_text"]
+        muted = tokens["muted_text"]
+        dim = tokens.get("dim_text", muted)
         for i, (key, label, desc) in enumerate(CONN_OPTIONS):
             with contextlib.suppress(Exception):
                 item = self.query_one(f"#conn-item-{key}", Static)
                 if i == self.selected_index:
                     item.update(
-                        f"[bold #58a6ff]> {label}[/bold #58a6ff]\n"
-                        f"    [dim #8b949e]{desc}[/dim #8b949e]"
+                        f"[bold {accent}]> {label}[/bold {accent}]\n"
+                        f"    [{muted}]{desc}[/{muted}]"
                     )
                     item.add_class("selected")
                 else:
                     item.update(
-                        f"  [#e6edf3]{label}[/#e6edf3]\n"
-                        f"    [dim #6e7681]{desc}[/dim #6e7681]"
+                        f"  [{primary}]{label}[/{primary}]\n    [{dim}]{desc}[/{dim}]"
                     )
                     item.remove_class("selected")
 
@@ -184,6 +197,11 @@ class ConnectionModal(ModalScreen[str | None]):
             return
 
         self._set_busy("Initializing Bluetooth adapter and WinRT/BlueZ GATT...")
+        connect_mgr = self._get_connect_backend()
+        if connect_mgr is not None:
+            with contextlib.suppress(Exception):
+                connect_mgr.select_transport("bluetooth")
+                connect_mgr.update_transport_state("bluetooth", "connecting")
 
         async def _init_ble() -> None:
             try:
@@ -206,6 +224,20 @@ class ConnectionModal(ModalScreen[str | None]):
                 central_err = telem.get("central_error")
 
                 if success:
+                    role_warning = peripheral_err or central_err
+                    if connect_mgr is not None:
+                        with contextlib.suppress(Exception):
+                            if role_warning:
+                                connect_mgr.update_transport_state(
+                                    "bluetooth",
+                                    "degraded",
+                                    degraded_reason=str(role_warning),
+                                    error=str(role_warning),
+                                )
+                            else:
+                                connect_mgr.update_transport_state(
+                                    "bluetooth", "scanning"
+                                )
                     # Central-only or Peripheral-only degraded startup is usable:
                     # enter chat cleanly and surface any role degradation as a
                     # nonblocking warning instead of a blocking recovery modal.
@@ -220,7 +252,6 @@ class ConnectionModal(ModalScreen[str | None]):
                     if callable(refresh):
                         refresh()
                     self.dismiss("chat")
-                    role_warning = peripheral_err or central_err
                     if role_warning and hasattr(self.app, "post_message"):
                         from bitchat.tui.app import BleWarningReported
 
@@ -232,13 +263,18 @@ class ConnectionModal(ModalScreen[str | None]):
                         )
                 else:
                     self._is_connecting = False
-                    self.dismiss(None)
                     err = (
                         coord.ble_error_message
                         or peripheral_err
                         or msg
                         or "Bluetooth adapter unavailable"
                     )
+                    if connect_mgr is not None:
+                        with contextlib.suppress(Exception):
+                            connect_mgr.update_transport_state(
+                                "bluetooth", "failed", error=str(err)
+                            )
+                    self.dismiss(None)
                     if hasattr(self.app, "post_message"):
                         from bitchat.tui.app import BleErrorReported
 
@@ -251,6 +287,11 @@ class ConnectionModal(ModalScreen[str | None]):
                         )
             except Exception as e:
                 logger.warning("BLE initialization failed: %s", e)
+                if connect_mgr is not None:
+                    with contextlib.suppress(Exception):
+                        connect_mgr.update_transport_state(
+                            "bluetooth", "failed", error=str(e)
+                        )
                 self._is_connecting = False
                 self.dismiss(None)
                 if hasattr(self.app, "post_message"):
@@ -276,6 +317,11 @@ class ConnectionModal(ModalScreen[str | None]):
             return
 
         self._set_busy("Initializing LAN discovery and network listener...")
+        connect_mgr = self._get_connect_backend()
+        if connect_mgr is not None:
+            with contextlib.suppress(Exception):
+                connect_mgr.select_transport("lan")
+                connect_mgr.update_transport_state("lan", "connecting")
 
         async def _init_lan() -> None:
             try:
@@ -290,6 +336,9 @@ class ConnectionModal(ModalScreen[str | None]):
                     msg = "Already active"
 
                 if success:
+                    if connect_mgr is not None:
+                        with contextlib.suppress(Exception):
+                            connect_mgr.update_transport_state("lan", "scanning")
                     app_config = getattr(self.app, "config", None)
                     storage = getattr(self.app, "storage", None)
                     if app_config is not None:
@@ -303,14 +352,24 @@ class ConnectionModal(ModalScreen[str | None]):
                     self.dismiss("chat")
                 else:
                     self._is_connecting = False
-                    self.dismiss(None)
                     err = coord.lan_error_message or msg or "Local network unavailable"
+                    if connect_mgr is not None:
+                        with contextlib.suppress(Exception):
+                            connect_mgr.update_transport_state(
+                                "lan", "failed", error=str(err)
+                            )
+                    self.dismiss(None)
                     if hasattr(self.app, "post_message"):
                         from bitchat.tui.app import LanErrorReported
 
                         self.app.post_message(LanErrorReported(err))
             except Exception as e:
                 logger.warning("LAN initialization failed: %s", e)
+                if connect_mgr is not None:
+                    with contextlib.suppress(Exception):
+                        connect_mgr.update_transport_state(
+                            "lan", "failed", error=str(e)
+                        )
                 self._is_connecting = False
                 self.dismiss(None)
                 if hasattr(self.app, "post_message"):
@@ -330,6 +389,11 @@ class ConnectionModal(ModalScreen[str | None]):
         self.selected_index = 2
         self._render_options()
         self._set_busy("Entering Offline Mode...")
+        connect_mgr = self._get_connect_backend()
+        if connect_mgr is not None:
+            with contextlib.suppress(Exception):
+                connect_mgr.select_transport("offline")
+                connect_mgr.update_transport_state("offline", "disconnected")
 
         async def _init_offline() -> None:
             try:

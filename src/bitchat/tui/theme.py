@@ -1,12 +1,22 @@
-"""Visual theme, design tokens, and deterministic identity colors for BitChat TUI."""
+"""Centralized theme tokens, Platinum Black base theme, and identity colors for BitChat TUI.
+
+Authoritative theme resolution is owned by the Rust backend
+(`bitchat._bitchat_core.resolve_theme_tokens_raw`). Python screens consume the
+resolved token map rather than hardcoding raw color hex values.
+"""
 
 from __future__ import annotations
 
+import contextlib
+import functools
 import zlib
 from pathlib import Path
+from typing import Any
+
+from bitchat._native import HAS_NATIVE_CORE, _core
 
 # ==============================================================================
-# 1. Black Family (Backgrounds, deepest surfaces, negative space, inactive areas)
+# 1. Default Midnight Family Constants (kept for legacy compatibility imports)
 # ==============================================================================
 COLOR_BG = "#080a0f"
 COLOR_SURFACE = "#0f121c"
@@ -19,9 +29,6 @@ COLOR_TEXT_PRIMARY = "#e6edf3"
 COLOR_TEXT_MUTED = "#8b949e"
 COLOR_TEXT_DIM = "#57606a"
 
-# ==============================================================================
-# 2. Blue Family (Primary interactive accent, active items, borders, focus)
-# ==============================================================================
 COLOR_BLUE_ACCENT = "#58a6ff"
 COLOR_BLUE_INTERACTIVE = "#388bfd"
 COLOR_BLUE_ACTIVE = "#388bfd"
@@ -29,16 +36,13 @@ COLOR_BLUE_SURFACE = "#152238"
 COLOR_BORDER_FOCUS = "#388bfd"
 COLOR_BORDER_FOCUS_SUBTLE = "#28334e"
 
-# ==============================================================================
-# 3. Purple Family (Secondary accent, system metadata, command palette, Noise)
-# ==============================================================================
 COLOR_PURPLE_ACCENT = "#bc8cff"
 COLOR_PURPLE_SUBTLE = "#a371f7"
 COLOR_PURPLE_DIM = "#8957e5"
 COLOR_PURPLE_SURFACE = "#271b3d"
 
 # ==============================================================================
-# 4. Identity / People Colors (Deterministic, restrained set of 8 distinct colors)
+# 2. Identity / People Colors (Deterministic, restrained set of 8 distinct colors)
 # ==============================================================================
 PEER_IDENTITY_COLORS: tuple[str, ...] = (
     "#39c5cf",  # Cyan
@@ -53,157 +57,303 @@ PEER_IDENTITY_COLORS: tuple[str, ...] = (
 COLOR_SELF_IDENTITY = "#79c0ff"
 
 # ==============================================================================
-# 5. Semantic Status Colors (Single restrained family for exceptional states)
+# 3. Semantic Status Colors (Consistent across all base themes & accents)
 # ==============================================================================
-COLOR_STATUS_SUCCESS = "#3fb950"  # Connected, secure, verified
-COLOR_STATUS_WARNING = "#d29922"  # Connecting, scanning, warning
-COLOR_STATUS_ERROR = "#f85149"  # Disconnected, handshake error, failure
+COLOR_STATUS_SUCCESS = "#3fb950"  # Healthy, connected, verified
+COLOR_STATUS_WARNING = "#d29922"  # Degraded, scanning, warning
+COLOR_STATUS_ERROR = "#f85149"  # Failed, error, mismatch
+COLOR_STATUS_NEUTRAL = "#8b949e"  # Inactive, informational
 
-# ==============================================================================
-# 6. Centralized Design Token System across All 4 Advertised Themes
-# ==============================================================================
-THEME_TOKENS: dict[str, dict[str, str]] = {
-    "blue": {
-        "name": "Midnight Blue",
-        "app_bg": "#080a0f",
-        "primary_surface": "#0f121c",
-        "secondary_surface": "#161b26",
-        "primary_text": "#e6edf3",
-        "secondary_text": "#c9d1d9",
-        "muted_text": "#8b949e",
-        "accent": "#58a6ff",
-        "button_bg": "#161b22",
-        "button_fg": "#e6edf3",
-        "button_hover": "#21262d",
-        "input_bg": "#121624",
-        "input_fg": "#e6edf3",
-        "border": "#22283a",
-        "selection": "#1e2438",
-        "success": "#3fb950",
-        "warning": "#d29922",
-        "error": "#f85149",
-    },
-    "cyan": {
-        "name": "Cyber Cyan",
-        "app_bg": "#060d10",
-        "primary_surface": "#0a161c",
-        "secondary_surface": "#0f2028",
-        "primary_text": "#e0f7fa",
-        "secondary_text": "#b2ebf2",
-        "muted_text": "#70979e",
-        "accent": "#39c5cf",
-        "button_bg": "#0e222a",
-        "button_fg": "#e0f7fa",
-        "button_hover": "#14303c",
-        "input_bg": "#0c1b22",
-        "input_fg": "#e0f7fa",
-        "border": "#1d3840",
-        "selection": "#10262e",
-        "success": "#3fb950",
-        "warning": "#d29922",
-        "error": "#f85149",
-    },
-    "emerald": {
-        "name": "Terminal Emerald",
-        "app_bg": "#060f09",
-        "primary_surface": "#0a180f",
-        "secondary_surface": "#0f2416",
-        "primary_text": "#e8f5e9",
-        "secondary_text": "#c8e6c9",
-        "muted_text": "#6e9674",
-        "accent": "#56d364",
-        "button_bg": "#0e2414",
-        "button_fg": "#e8f5e9",
-        "button_hover": "#15331c",
-        "input_bg": "#0c1d10",
-        "input_fg": "#e8f5e9",
-        "border": "#1d3a24",
-        "selection": "#13261a",
-        "success": "#56d364",
-        "warning": "#d29922",
-        "error": "#f85149",
-    },
-    "purple": {
-        "name": "Amethyst Purple",
-        "app_bg": "#0c0812",
-        "primary_surface": "#140d1f",
-        "secondary_surface": "#1c122c",
-        "primary_text": "#f3e8fd",
-        "secondary_text": "#e1bee7",
-        "muted_text": "#8e7a9e",
-        "accent": "#bc8cff",
-        "button_bg": "#1e1330",
-        "button_fg": "#f3e8fd",
-        "button_hover": "#2a1b42",
-        "input_bg": "#160e24",
-        "input_fg": "#f3e8fd",
-        "border": "#392557",
-        "selection": "#271b3d",
-        "success": "#3fb950",
-        "warning": "#d29922",
-        "error": "#f85149",
-    },
+BASE_THEMES: dict[str, str] = {
+    "midnight": "Midnight Dark",
+    "platinum_black": "Platinum Black",
 }
 
-# Aliases for theme keys
+ACCENT_CHOICES: tuple[str, ...] = ("blue", "cyan", "emerald", "purple", "platinum")
+
+
+def _fallback_resolve_tokens(base_theme: str, accent: str) -> dict[str, str]:
+    """Fallback token map used only if the native extension is not yet rebuilt."""
+    is_pb = base_theme.strip().lower().replace("-", "_") in (
+        "platinum_black",
+        "platinumblack",
+        "black",
+        "oled",
+    )
+    norm_acc = accent.strip().lower()
+    if norm_acc in ("midnight-blue", "midnight_blue"):
+        norm_acc = "blue"
+    elif norm_acc in ("cyber-cyan", "cyber_cyan"):
+        norm_acc = "cyan"
+    elif norm_acc in ("terminal-emerald", "terminal_emerald", "green"):
+        norm_acc = "emerald"
+    elif norm_acc in ("amethyst-purple", "amethyst_purple"):
+        norm_acc = "purple"
+    elif norm_acc in ("silver", "neutral", "platinum-neutral"):
+        norm_acc = "platinum"
+    elif norm_acc not in ACCENT_CHOICES:
+        norm_acc = "blue"
+
+    acc_map = {
+        "blue": (
+            "Midnight Blue",
+            "#58a6ff",
+            "#388bfd",
+            "#28334e",
+            "#0e1929" if is_pb else "#1e2438",
+            "#15253d" if is_pb else "#202838",
+        ),
+        "cyan": (
+            "Cyber Cyan",
+            "#39c5cf",
+            "#2ba8b3",
+            "#1d3840",
+            "#0b1c20" if is_pb else "#10262e",
+            "#11282e" if is_pb else "#14303c",
+        ),
+        "emerald": (
+            "Terminal Emerald",
+            "#56d364",
+            "#3fb950",
+            "#1d3a24",
+            "#0c1d11" if is_pb else "#13261a",
+            "#122b19" if is_pb else "#15331c",
+        ),
+        "purple": (
+            "Amethyst Purple",
+            "#bc8cff",
+            "#a371f7",
+            "#392557",
+            "#181026" if is_pb else "#271b3d",
+            "#221636" if is_pb else "#2a1b42",
+        ),
+        "platinum": (
+            "Platinum",
+            "#e2e8f0",
+            "#cbd5e1",
+            "#3a3f4b",
+            "#1c1e24" if is_pb else "#222733",
+            "#262932" if is_pb else "#2a303f",
+        ),
+    }
+    name, acc_hex, acc_int, acc_sub, sel_bg, focus_bg = acc_map[norm_acc]
+    if is_pb:
+        base = {
+            "base_theme": "platinum_black",
+            "base_theme_name": "Platinum Black",
+            "app_bg": "#000000",
+            "primary_surface": "#090a0c",
+            "secondary_surface": "#111216",
+            "elevated_surface": "#17191f",
+            "header_bg": "#050507",
+            "sidebar_bg": "#060709",
+            "primary_text": "#e8eaed",
+            "secondary_text": "#c5cad3",
+            "muted_text": "#8b909a",
+            "dim_text": "#565b66",
+            "border": "#242730",
+            "divider": "#191b22",
+            "button_bg": "#14161b",
+            "button_fg": "#e8eaed",
+            "button_hover": "#1f222a",
+            "input_bg": "#0c0d10",
+            "input_fg": "#e8eaed",
+            "scrollbar": "#2b2f3a",
+        }
+    else:
+        base = {
+            "base_theme": "midnight",
+            "base_theme_name": "Midnight Dark",
+            "app_bg": "#080a0f",
+            "primary_surface": "#0f121c",
+            "secondary_surface": "#161b26",
+            "elevated_surface": "#1b2130",
+            "header_bg": "#0a0d14",
+            "sidebar_bg": "#0d1117",
+            "primary_text": "#e6edf3",
+            "secondary_text": "#c9d1d9",
+            "muted_text": "#8b949e",
+            "dim_text": "#57606a",
+            "border": "#22283a",
+            "divider": "#1b2030",
+            "button_bg": "#161b22",
+            "button_fg": "#e6edf3",
+            "button_hover": "#21262d",
+            "input_bg": "#121624",
+            "input_fg": "#e6edf3",
+            "scrollbar": "#30363d",
+        }
+    base.update(
+        {
+            "accent_id": norm_acc,
+            "name": name,
+            "accent": acc_hex,
+            "accent_interactive": acc_int,
+            "border_focus": acc_hex,
+            "border_subtle": acc_sub,
+            "selection": sel_bg,
+            "focus_surface": focus_bg,
+            "logo_primary": acc_hex,
+            "logo_subtitle": base["muted_text"],
+            "success": COLOR_STATUS_SUCCESS,
+            "warning": COLOR_STATUS_WARNING,
+            "error": COLOR_STATUS_ERROR,
+            "neutral": COLOR_STATUS_NEUTRAL,
+        }
+    )
+    return base
+
+
+@functools.lru_cache(maxsize=32)
+def _cached_theme_tokens(bt: str, acc: str) -> dict[str, str]:
+    if (
+        HAS_NATIVE_CORE
+        and _core is not None
+        and hasattr(_core, "resolve_theme_tokens_raw")
+    ):
+        return dict(_core.resolve_theme_tokens_raw(bt, acc))
+    return _fallback_resolve_tokens(bt, acc)
+
+
+def get_theme_tokens(
+    accent: str | None = None, base_theme: str | None = None
+) -> dict[str, str]:
+    """Retrieve the complete authoritative token map from Rust for (base_theme, accent)."""
+    bt = (base_theme or "midnight").strip().lower()
+    acc = (accent or "blue").strip().lower()
+    return dict(_cached_theme_tokens(bt, acc))
+
+
+def normalize_base_theme(base_theme: str | None) -> str:
+    """Normalize a base theme identifier to 'midnight' or 'platinum_black'."""
+    norm = (base_theme or "midnight").strip().lower().replace("-", "_")
+    if norm in ("platinum_black", "platinumblack", "black", "oled"):
+        return "platinum_black"
+    return "midnight"
+
+
+def normalize_accent(accent: str | None) -> str:
+    """Normalize an accent identifier to a supported canonical key."""
+    norm = (accent or "blue").strip().lower()
+    aliases = {
+        "midnight-blue": "blue",
+        "midnight_blue": "blue",
+        "cyber-cyan": "cyan",
+        "cyber_cyan": "cyan",
+        "terminal-emerald": "emerald",
+        "terminal_emerald": "emerald",
+        "green": "emerald",
+        "amethyst-purple": "purple",
+        "amethyst_purple": "purple",
+        "silver": "platinum",
+        "neutral": "platinum",
+        "platinum-neutral": "platinum",
+    }
+    norm = aliases.get(norm, norm)
+    return norm if norm in ACCENT_CHOICES else "blue"
+
+
+def apply_theme_classes_atomic(
+    app: Any,
+    base_theme: str,
+    accent: str,
+    density: str,
+) -> bool:
+    """Atomically apply theme/accent/density classes to ``app`` in a single stylesheet pass.
+
+    Returns True if any root class actually changed, False on a zero-cost no-op.
+    """
+    bt = normalize_base_theme(base_theme)
+    acc = normalize_accent(accent)
+    dens = "compact" if str(density).strip().lower() == "compact" else "comfortable"
+
+    bt_cls = base_theme_css_class(bt)
+    acc_cls = f"accent-{acc}"
+    dens_cls = f"density-{dens}"
+    desired = {bt_cls, acc_cls, dens_cls}
+
+    current_classes = set(getattr(app, "classes", ()))
+    non_theme = {
+        c
+        for c in current_classes
+        if not c.startswith(("theme-", "accent-", "density-"))
+    }
+    target_classes = non_theme | desired
+
+    changed = target_classes != current_classes
+    if hasattr(app, "current_base_theme"):
+        app.current_base_theme = bt
+    if hasattr(app, "current_accent"):
+        app.current_accent = acc
+    if hasattr(app, "current_density"):
+        app.current_density = dens
+
+    if not changed:
+        return False
+
+    batch_ctx = (
+        app.batch_update()
+        if callable(getattr(app, "batch_update", None))
+        else contextlib.nullcontext()
+    )
+    with batch_ctx:
+        app.set_classes(target_classes)
+        if hasattr(app, "_theme_generation"):
+            app._theme_generation += 1
+    return True
+
+
+def get_app_theme_tokens(app: Any | None) -> dict[str, str]:
+    """Resolve the active theme tokens for a running Textual application instance."""
+    if app is None:
+        return get_theme_tokens("blue", "midnight")
+    accent = getattr(app, "current_accent", None)
+    base_theme = getattr(app, "current_base_theme", None)
+    cfg = getattr(app, "config", None)
+    if accent is None and cfg is not None:
+        accent = getattr(cfg, "accent", "blue")
+    if base_theme is None and cfg is not None:
+        base_theme = getattr(cfg, "base_theme", "midnight")
+    return get_theme_tokens(
+        accent=accent or "blue", base_theme=base_theme or "midnight"
+    )
+
+
+def base_theme_css_class(base_theme: str | None) -> str:
+    """Return the Textual CSS root class for the given base theme."""
+    norm = (base_theme or "midnight").strip().lower().replace("-", "_")
+    if norm in ("platinum_black", "platinumblack", "black", "oled"):
+        return "theme-platinum-black"
+    return "theme-midnight"
+
+
+# Backward-compatible token maps populated from the authoritative resolver
+THEME_TOKENS: dict[str, dict[str, str]] = {
+    acc: get_theme_tokens(acc, "midnight") for acc in ACCENT_CHOICES
+}
 THEME_TOKENS["midnight-blue"] = THEME_TOKENS["blue"]
 THEME_TOKENS["cyber-cyan"] = THEME_TOKENS["cyan"]
 THEME_TOKENS["terminal-emerald"] = THEME_TOKENS["emerald"]
 THEME_TOKENS["amethyst-purple"] = THEME_TOKENS["purple"]
-
-
-def get_theme_tokens(accent: str | None = None) -> dict[str, str]:
-    """Retrieve the complete token map for a named theme accent."""
-    key = (accent or "blue").lower().strip()
-    return THEME_TOKENS.get(key, THEME_TOKENS["blue"])
-
+THEME_TOKENS["platinum-black"] = get_theme_tokens("platinum", "platinum_black")
+THEME_TOKENS["platinum_black"] = THEME_TOKENS["platinum-black"]
 
 ACCENT_THEMES: dict[str, dict[str, str]] = {
-    "blue": {
-        "name": "Midnight Blue",
-        "primary": "#58a6ff",
-        "interactive": "#388bfd",
-        "active": "#388bfd",
-        "surface": "#152238",
-        "border_focus": "#388bfd",
-        "border_subtle": "#28334e",
-    },
-    "cyan": {
-        "name": "Cyber Cyan",
-        "primary": "#39c5cf",
-        "interactive": "#388bfd",
-        "active": "#39c5cf",
-        "surface": "#10262e",
-        "border_focus": "#39c5cf",
-        "border_subtle": "#1d3840",
-    },
-    "emerald": {
-        "name": "Terminal Emerald",
-        "primary": "#56d364",
-        "interactive": "#3fb950",
-        "active": "#238636",
-        "surface": "#13261a",
-        "border_focus": "#56d364",
-        "border_subtle": "#1d3a24",
-    },
-    "purple": {
-        "name": "Amethyst Purple",
-        "primary": "#bc8cff",
-        "interactive": "#a371f7",
-        "active": "#8957e5",
-        "surface": "#271b3d",
-        "border_focus": "#bc8cff",
-        "border_subtle": "#392557",
-    },
+    acc: {
+        "name": THEME_TOKENS[acc]["name"],
+        "primary": THEME_TOKENS[acc]["accent"],
+        "interactive": THEME_TOKENS[acc]["accent_interactive"],
+        "active": THEME_TOKENS[acc]["accent"],
+        "surface": THEME_TOKENS[acc]["selection"],
+        "border_focus": THEME_TOKENS[acc]["border_focus"],
+        "border_subtle": THEME_TOKENS[acc]["border_subtle"],
+    }
+    for acc in ACCENT_CHOICES
 }
 
 
 def get_peer_color(identifier: str) -> str:
-    """Return a deterministic, stable identity color for a peer.
-
-    Uses CRC32 over the UTF-8 bytes of the peer identifier (nickname or peer ID)
-    to select an identity color from the fixed PEER_IDENTITY_COLORS palette.
-    """
+    """Return a deterministic, stable identity color for a peer."""
     if not identifier:
         return COLOR_TEXT_MUTED
     if identifier.lower() in ("you", "self", "local"):

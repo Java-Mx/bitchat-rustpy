@@ -13,6 +13,11 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Label, RadioButton, RadioSet, Static
 
 from bitchat.tui.screens.settings import SaveStatusIndicator, UnsavedChangesModal
+from bitchat.tui.theme import (
+    ACCENT_CHOICES,
+    apply_theme_classes_atomic,
+    get_app_theme_tokens,
+)
 
 if TYPE_CHECKING:
     from textual import events
@@ -34,28 +39,39 @@ class EditThemeModal(ModalScreen[None]):
         """Emitted when user applies appearance changes."""
 
         def __init__(
-            self, density: str, show_timestamps: bool, accent_name: str
+            self,
+            density: str,
+            show_timestamps: bool,
+            accent_name: str,
+            base_theme: str = "midnight",
+            *,
+            already_persisted: bool = False,
         ) -> None:
             super().__init__()
             self.density = density
             self.show_timestamps = show_timestamps
             self.accent_name = accent_name
+            self.base_theme = base_theme
+            self.already_persisted = already_persisted
 
     def __init__(
         self,
         current_density: str = "comfortable",
         current_show_timestamps: bool = True,
         current_accent: str = "blue",
+        current_base_theme: str = "midnight",
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
         self.current_density = current_density
         self.current_show_timestamps = current_show_timestamps
         self.current_accent = current_accent
+        self.current_base_theme = current_base_theme
 
         self._initial_snapshot: dict[str, Any] = {
             "density": current_density,
             "show_timestamps": current_show_timestamps,
+            "base_theme": current_base_theme,
             "accent": current_accent,
         }
         self.has_unsaved_changes: bool = False
@@ -95,8 +111,21 @@ class EditThemeModal(ModalScreen[None]):
                         id="rb-ts-hide",
                     )
 
+                yield Label("Base Theme:", classes="settings-field-label")
+                with RadioSet(id="base-theme-radios"):
+                    yield RadioButton(
+                        "Midnight Dark (Deep navy slate)",
+                        value=(self.current_base_theme != "platinum_black"),
+                        id="rb-base-midnight",
+                    )
+                    yield RadioButton(
+                        "Platinum Black (True black & graphite)",
+                        value=(self.current_base_theme == "platinum_black"),
+                        id="rb-base-platinum-black",
+                    )
+
                 yield Label(
-                    "Accent Tone (Strict 5-Family Palette):",
+                    "Accent Palette:",
                     classes="settings-field-label",
                 )
                 with RadioSet(id="accent-radios"):
@@ -120,9 +149,14 @@ class EditThemeModal(ModalScreen[None]):
                         value=(self.current_accent == "purple"),
                         id="rb-accent-purple",
                     )
+                    yield RadioButton(
+                        "Platinum (#e2e8f0)",
+                        value=(self.current_accent == "platinum"),
+                        id="rb-accent-platinum",
+                    )
 
                 yield Static(
-                    "All themes adhere to the high-contrast dark midnight design system.",
+                    "Base theme controls surfaces; accent palette controls interactive highlights.",
                     id="edit-theme-hint",
                 )
 
@@ -157,12 +191,12 @@ class EditThemeModal(ModalScreen[None]):
             return
 
         values = self._get_form_values()
-        # Preview theme and density live on the running application
-        self._preview_theme(values["accent"], values["density"])
+        # Preview base theme, accent, and density live on the running application
+        self._preview_theme(values["accent"], values["density"], values["base_theme"])
         self._check_dirty_state()
 
     def _get_form_values(self) -> dict[str, Any]:
-        """Read selected density, timestamp, and accent values from form controls."""
+        """Read selected base theme, density, timestamp, and accent values from form controls."""
         density = self.current_density
         with contextlib.suppress(Exception):
             density_rs = self.query_one("#density-radios", RadioSet)
@@ -183,6 +217,20 @@ class EditThemeModal(ModalScreen[None]):
             elif ts_rs.pressed_index is not None and ts_rs.pressed_index >= 0:
                 show_ts = ts_rs.pressed_index == 0
 
+        base_theme = self.current_base_theme
+        with contextlib.suppress(Exception):
+            bt_rs = self.query_one("#base-theme-radios", RadioSet)
+            if bt_rs.pressed_button:
+                base_theme = (
+                    "platinum_black"
+                    if bt_rs.pressed_button.id == "rb-base-platinum-black"
+                    else "midnight"
+                )
+            elif bt_rs.pressed_index is not None and bt_rs.pressed_index >= 0:
+                base_theme = (
+                    "platinum_black" if bt_rs.pressed_index == 1 else "midnight"
+                )
+
         accent = self.current_accent
         with contextlib.suppress(Exception):
             accent_rs = self.query_one("#accent-radios", RadioSet)
@@ -191,34 +239,36 @@ class EditThemeModal(ModalScreen[None]):
                 aid = accent_rs.pressed_button.id or ""
             elif accent_rs.pressed_index is not None and accent_rs.pressed_index >= 0:
                 idx = accent_rs.pressed_index
-                aid = ["blue", "cyan", "emerald", "purple"][min(idx, 3)]
+                aid = list(ACCENT_CHOICES)[min(idx, len(ACCENT_CHOICES) - 1)]
             if "cyan" in aid:
                 accent = "cyan"
             elif "emerald" in aid:
                 accent = "emerald"
             elif "purple" in aid:
                 accent = "purple"
+            elif "platinum" in aid:
+                accent = "platinum"
             elif "blue" in aid:
                 accent = "blue"
 
         return {
             "density": density,
             "show_timestamps": show_ts,
+            "base_theme": base_theme,
             "accent": accent,
         }
 
-    def _preview_theme(self, accent: str, density: str) -> None:
-        """Visually preview the accent and density on the running app and modal."""
+    def _preview_theme(
+        self, accent: str, density: str, base_theme: str | None = None
+    ) -> None:
+        """Visually preview the base theme, accent, and density in a single atomic pass."""
         try:
-            for acc in ("blue", "cyan", "emerald", "purple"):
-                self.app.remove_class(f"accent-{acc}")
-                self.remove_class(f"accent-{acc}")
-            self.app.add_class(f"accent-{accent}")
-            self.add_class(f"accent-{accent}")
-
-            self.app.remove_class("density-comfortable")
-            self.app.remove_class("density-compact")
-            self.app.add_class(f"density-{density}")
+            bt = base_theme or self.current_base_theme
+            apply_fn = getattr(self.app, "apply_theme_state", None)
+            if callable(apply_fn):
+                apply_fn(bt, accent, density, refresh_screens=True)
+            else:
+                apply_theme_classes_atomic(self.app, bt, accent, density)
         except Exception as e:
             logger.debug("Failed previewing theme: %s", e)
 
@@ -264,11 +314,14 @@ class EditThemeModal(ModalScreen[None]):
         vals = self._get_form_values()
         density = vals["density"]
         show_ts = vals["show_timestamps"]
+        base_theme = vals["base_theme"]
         accent = vals["accent"]
 
         if density not in ("comfortable", "compact"):
             density = "comfortable"
-        if accent not in ("blue", "cyan", "emerald", "purple"):
+        if base_theme not in ("midnight", "platinum_black"):
+            base_theme = "midnight"
+        if accent not in ACCENT_CHOICES:
             accent = "blue"
 
         indicator = None
@@ -277,27 +330,37 @@ class EditThemeModal(ModalScreen[None]):
             if indicator is not None:
                 indicator.set_saving()
 
-        # 1. Update application state
-        app: Any = self.app
-        if hasattr(app, "current_density"):
-            app.current_density = density
-        if hasattr(app, "current_show_timestamps"):
-            app.current_show_timestamps = show_ts
-        if hasattr(app, "current_accent"):
-            app.current_accent = accent
+        # 1. Apply visual changes immediately via centralized atomic theme engine
+        apply_fn = getattr(self.app, "apply_theme_state", None)
+        if callable(apply_fn):
+            apply_fn(
+                base_theme,
+                accent,
+                density,
+                show_timestamps=show_ts,
+                refresh_screens=True,
+            )
+        else:
+            apply_theme_classes_atomic(self.app, base_theme, accent, density)
+            app: Any = self.app
+            if hasattr(app, "current_show_timestamps"):
+                app.current_show_timestamps = show_ts
 
+        # 2. Update config and persist once (without blocking the visual update)
         app_config = getattr(self.app, "config", None)
         if app_config is not None:
             app_config.density = density
             app_config.show_timestamps = show_ts
+            app_config.base_theme = base_theme
             app_config.accent = accent
 
-        # 2. Persist configuration
         save_success = True
+        persisted = False
         storage = getattr(self.app, "storage", None)
         if storage is not None and app_config is not None:
             try:
                 storage.save_config(app_config)
+                persisted = True
             except Exception as e:
                 logger.error("Failed saving theme settings: %s", e)
                 save_success = False
@@ -312,28 +375,17 @@ class EditThemeModal(ModalScreen[None]):
                 )
             return
 
-        # 3. Apply classes on application root
-        self._preview_theme(accent, density)
-
-        # 4. Notify ChatView if present
-        get_chat = getattr(self.app, "_get_chat_view", None)
-        chat: Any = get_chat() if callable(get_chat) else None
-        if chat is not None:
-            chat.compact_mode = density == "compact"
-            chat.show_timestamps = show_ts
-            re_render = getattr(chat, "re_render_all", None)
-            if callable(re_render):
-                re_render()
-
-        # 5. Post ThemeApplied event
-        msg = self.ThemeApplied(density, show_ts, accent)
+        # 3. Post ThemeApplied event ONCE
+        msg = self.ThemeApplied(
+            density, show_ts, accent, base_theme, already_persisted=persisted
+        )
         self.app.post_message(msg)
-        self.post_message(msg)
 
         # 6. Update snapshot and save status indicator
         self._initial_snapshot = dict(vals)
         self.current_density = density
         self.current_show_timestamps = show_ts
+        self.current_base_theme = base_theme
         self.current_accent = accent
         self.has_unsaved_changes = False
 
@@ -355,6 +407,8 @@ class EditThemeModal(ModalScreen[None]):
             self.query_one("#rb-density-comf", RadioButton).value = True
             self.query_one("#timestamp-radios", RadioSet).pressed_index = 0
             self.query_one("#rb-ts-show", RadioButton).value = True
+            self.query_one("#base-theme-radios", RadioSet).pressed_index = 0
+            self.query_one("#rb-base-midnight", RadioButton).value = True
             self.query_one("#accent-radios", RadioSet).pressed_index = 0
             self.query_one("#rb-accent-blue", RadioButton).value = True
         except Exception as e:
@@ -362,21 +416,23 @@ class EditThemeModal(ModalScreen[None]):
         finally:
             self._is_populating = False
 
-        self._preview_theme("blue", "comfortable")
+        self._preview_theme("blue", "comfortable", "midnight")
 
         # Recalculate dirty state
         current_values = self._get_form_values()
         is_dirty = current_values != self._initial_snapshot
         self.has_unsaved_changes = is_dirty
 
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
         with contextlib.suppress(Exception):
             indicator = self.query_one(SaveStatusIndicator)
             hint = self.query_one("#edit-theme-hint", Static)
             if is_dirty:
                 indicator.set_unsaved()
                 hint.update(
-                    "[bold #58a6ff]Theme restored to factory defaults. "
-                    "Click 'Apply' to persist.[/bold #58a6ff]"
+                    f"[bold {accent}]Theme restored to factory defaults. "
+                    f"Click 'Apply' to persist.[/bold {accent}]"
                 )
             else:
                 indicator.set_saved()
@@ -391,10 +447,11 @@ class EditThemeModal(ModalScreen[None]):
         self.dismiss()
 
     def _revert_to_initial(self) -> None:
-        """Restore initial theme and density on the running application."""
+        """Restore initial base theme, accent, and density on the running application."""
+        init_base = self._initial_snapshot.get("base_theme", "midnight")
         init_accent = self._initial_snapshot.get("accent", "blue")
         init_density = self._initial_snapshot.get("density", "comfortable")
-        self._preview_theme(init_accent, init_density)
+        self._preview_theme(init_accent, init_density, init_base)
 
     def action_dismiss_modal(self) -> None:
         """Handle escape or dismiss action with dirty check."""

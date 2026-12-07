@@ -15,6 +15,7 @@ from textual.widgets import RichLog
 
 from bitchat.tui.theme import (
     COLOR_SELF_IDENTITY,
+    get_app_theme_tokens,
     get_peer_color,
 )
 
@@ -202,8 +203,9 @@ class ChatView(Widget):
                     if self.show_timestamps
                     else ""
                 )
+                accent = get_app_theme_tokens(getattr(self, "app", None))["accent"]
                 line = (
-                    f"{ts_part}[bold #58a6ff]●[/bold #58a6ff] "
+                    f"{ts_part}[bold {accent}]●[/bold {accent}] "
                     f"[#8b949e]{record.text}[/#8b949e]"
                 )
                 log.write(line)

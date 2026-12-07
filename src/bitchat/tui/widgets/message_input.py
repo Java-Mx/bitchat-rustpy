@@ -18,11 +18,17 @@ class MessageInput(Input):
 
     DEFAULT_CSS = """
     MessageInput {
+        width: 100%;
         height: 3;
-        background: #0f121c;
+        background: #080a0f;
         border: round #22283a;
         color: #e6edf3;
         padding: 0 1;
+        margin: 0;
+    }
+    MessageInput:focus {
+        border: round #22283a;
+        background: #080a0f;
     }
     """
 

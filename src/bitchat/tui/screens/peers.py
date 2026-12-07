@@ -11,6 +11,9 @@ from textual.containers import Grid, Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Input, Label, Static
 
+from bitchat._native import HAS_NATIVE_CORE, _core
+from bitchat.tui.theme import get_app_theme_tokens
+
 if TYPE_CHECKING:
     from textual import events
     from textual.app import ComposeResult
@@ -123,9 +126,33 @@ class PeersScreen(Screen[None]):
             compact = width < 120
             footer.set_class(compact, "compact-footer")
 
+    def _get_peer_registry(self) -> object | None:
+        backend = getattr(self.app, "backend", None)
+        if backend is not None and hasattr(backend, "peers"):
+            return backend.peers
+        if not hasattr(self, "_local_peer_registry"):
+            self._local_peer_registry = (
+                _core.NativePeerRegistry()
+                if (
+                    HAS_NATIVE_CORE
+                    and _core is not None
+                    and hasattr(_core, "NativePeerRegistry")
+                )
+                else None
+            )
+        return self._local_peer_registry
+
     def refresh_peer_list(self) -> None:
-        """Populate discovered and connected peers, strictly filtering self."""
+        """Synchronize transport peers into the Rust Peer Registry and render authoritative state."""
         coord = getattr(self.app, "coordinator", None)
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
+        primary = tokens["primary_text"]
+        muted = tokens["muted_text"]
+        success = tokens["success"]
+        warning = tokens["warning"]
+        error = tokens["error"]
+
         local_pid = ""
         local_nick = "Anonymous"
         active_transport = "Unknown"
@@ -136,11 +163,11 @@ class PeersScreen(Screen[None]):
             active_transport = coord.effective_active_transport_name.upper()
 
         local_info_markup = (
-            f"[dim #8b949e]Local Node:[/dim #8b949e] "
-            f"[bold #e6edf3]{local_nick}[/bold #e6edf3] "
-            f"([dim #58a6ff]{local_pid[:8]}[/dim #58a6ff]) | "
-            f"[dim #8b949e]Transport:[/dim #8b949e] "
-            f"[bold #39c5cf]{active_transport}[/bold #39c5cf]"
+            f"[{muted}]Local Node:[/{muted}] "
+            f"[bold {primary}]{local_nick}[/bold {primary}] "
+            f"([{accent}]{local_pid[:8]}[/{accent}]) | "
+            f"[{muted}]Transport:[/{muted}] "
+            f"[bold {accent}]{active_transport}[/bold {accent}]"
         )
         if getattr(self, "_last_local_info", None) != local_info_markup:
             self._last_local_info = local_info_markup
@@ -174,93 +201,104 @@ class PeersScreen(Screen[None]):
             else {}
         )
         authenticated_peers = getattr(self.app, "_authenticated_transport_peers", set())
+        raw_local_addr = getattr(coord, "local_address", "")
+        local_addr = raw_local_addr if isinstance(raw_local_addr, str) else ""
+        safe_pid = local_pid if isinstance(local_pid, str) and local_pid else None
+        safe_nick = local_nick if isinstance(local_nick, str) and local_nick else None
 
-        # Resolve known local addresses to prevent loopback self-peering
-        local_addresses = {
-            "127.0.0.1",
-            "localhost",
-            "::1",
-            getattr(coord, "local_address", ""),
-        }
-
-        displayed_peers: set[str] = set()
+        registry: object | None = self._get_peer_registry()
         new_rows: list[tuple[str, ...]] = []
 
-        # 1. Connected / Authenticated peers
-        for addr in sorted(connected_peers):
-            if addr in local_addresses:
-                continue
-
-            pid = coord.address_to_peer_id.get(addr, "")
-            if pid and pid.lower() == local_pid:
-                # Prevent local device from appearing as its own peer
-                continue
-
-            nick = coord.peer_nicknames.get(pid, pid[:8] if pid else addr[:12])
-            session = coord.get_session(pid) if pid else None
-            fp = (
-                session.remote_fingerprint[:16] + "..."
-                if session and session.remote_fingerprint
-                else "Pending"
+        if registry is not None and active_transport_name in ("bluetooth", "lan"):
+            # Rust NativePeerRegistry owns self-filtering, dedup, state classification, and ordering
+            reg: object = registry
+            reg.set_local_identity(  # type: ignore[attr-defined]
+                local_peer_id=safe_pid,
+                local_nickname=safe_nick,
+                local_addresses=[local_addr] if local_addr else [],
             )
-            is_auth = (pid in authenticated_peers) or (
-                session.is_established if session else False
-            )
-            conn_state = (
-                "[#3fb950]● Connected[/#3fb950]"
-                if is_auth
-                else "[#d29922]● Pending[/#d29922]"
-            )
-            trans_lbl = active_transport_name.upper()
+            reg.clear_transport(active_transport_name)  # type: ignore[attr-defined]
 
-            new_rows.append(
-                (
-                    nick,
-                    addr,
-                    trans_lbl,
-                    conn_state,
-                    fp,
-                    "Strong",
+            for addr in sorted(connected_peers):
+                pid = coord.address_to_peer_id.get(addr, "")
+                nick = coord.peer_nicknames.get(pid, pid[:8] if pid else addr[:12])
+                session = coord.get_session(pid) if pid else None
+                fp = (
+                    session.remote_fingerprint
+                    if session and session.remote_fingerprint
+                    else ""
                 )
-            )
-            displayed_peers.add(addr)
-            if pid:
-                displayed_peers.add(pid.lower())
-
-        # 2. Discovered peers
-        for addr_key, peer in sorted(discovered_peers.items()):
-            if addr_key in displayed_peers or addr_key in local_addresses:
-                continue
-
-            peer_pid = getattr(peer, "peer_id", "") or ""
-            if peer_pid and peer_pid.lower() == local_pid:
-                # Strictly prevent local device from appearing as its own peer
-                continue
-
-            name = (
-                getattr(peer, "nickname", None)
-                or getattr(peer, "name", None)
-                or "Unknown"
-            )
-            if name.lower() == local_nick.lower():
-                # Avoid self-nick spoof
-                continue
-
-            rssi = getattr(peer, "rssi", None)
-            rssi_str = f"{rssi} dBm" if rssi is not None else "-"
-            trans_lbl = active_transport_name.upper()
-
-            new_rows.append(
-                (
-                    name,
-                    addr_key,
-                    trans_lbl,
-                    "[dim #8b949e]Discovered[/dim #8b949e]",
-                    "-",
-                    rssi_str,
+                is_auth = (pid in authenticated_peers) or (
+                    session.is_established if session else False
                 )
-            )
-            displayed_peers.add(addr_key)
+                with contextlib.suppress(Exception):
+                    if is_auth and pid:
+                        reg.mark_authenticated_and_connected(  # type: ignore[attr-defined]
+                            addr,
+                            active_transport_name,
+                            pid,
+                            fp or "pending",
+                            nickname=nick,
+                        )
+                    else:
+                        reg.mark_connecting(addr, active_transport_name)  # type: ignore[attr-defined]
+
+            for addr_key, peer in sorted(discovered_peers.items()):
+                peer_pid = getattr(peer, "peer_id", None) or None
+                name = (
+                    getattr(peer, "nickname", None)
+                    or getattr(peer, "name", None)
+                    or None
+                )
+                rssi = getattr(peer, "rssi", None)
+                with contextlib.suppress(Exception):
+                    reg.upsert_discovered(  # type: ignore[attr-defined]
+                        addr_key,
+                        active_transport_name,
+                        peer_id=peer_pid,
+                        nickname=name,
+                        rssi=int(rssi) if rssi is not None else None,
+                    )
+
+            for rec in reg.list_peers(active_transport_name):  # type: ignore[attr-defined]
+                st = rec["state"]
+                if st == "connected":
+                    conn_state = f"[{success}]● Connected[/{success}]"
+                elif st == "authenticated":
+                    conn_state = f"[{success}]● Authenticated[/{success}]"
+                elif st == "connecting":
+                    conn_state = f"[{warning}]● Connecting / Pending[/{warning}]"
+                elif st == "stale":
+                    conn_state = f"[{warning}]○ Stale[/{warning}]"
+                elif st == "blocked":
+                    conn_state = f"[{error}]✕ Blocked[/{error}]"
+                elif st == "disconnected":
+                    conn_state = f"[{muted}]○ Disconnected[/{muted}]"
+                else:
+                    conn_state = f"[{muted}]Discovered (Unauth)[/{muted}]"
+
+                raw_fp = rec.get("fingerprint")
+                fp_disp = (
+                    f"{raw_fp[:16]}..."
+                    if raw_fp
+                    else ("Pending" if st == "connecting" else "-")
+                )
+                rssi_val = rec.get("rssi")
+                signal_disp = (
+                    "Strong"
+                    if st in ("connected", "authenticated") and rssi_val is None
+                    else (f"{rssi_val} dBm" if rssi_val is not None else "-")
+                )
+                new_rows.append(
+                    (
+                        str(rec["nickname"]),
+                        str(rec["address"]),
+                        str(rec["transport"]).upper(),
+                        conn_state,
+                        fp_disp,
+                        signal_disp,
+                    )
+                )
 
         if getattr(self, "_last_peer_rows", None) != new_rows:
             prev_row = table.cursor_row if table.row_count > 0 else 0

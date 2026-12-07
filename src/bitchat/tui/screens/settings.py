@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import sys
 import time
@@ -18,6 +19,7 @@ from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import (
     Button,
+    Collapsible,
     Input,
     Label,
     RadioButton,
@@ -26,7 +28,7 @@ from textual.widgets import (
     Switch,
 )
 
-from bitchat._native import HAS_NATIVE_CORE, _core
+from bitchat._native import HAS_NATIVE_CORE, _core, raise_mapped_error
 from bitchat.network.adapter import (
     get_cached_network_info_snapshot,
     get_network_info_snapshot,
@@ -45,6 +47,11 @@ from bitchat.storage.config import (
     AppConfig,
     FileConfigStorage,
     StorageInterface,
+)
+from bitchat.tui.theme import (
+    ACCENT_CHOICES,
+    apply_theme_classes_atomic,
+    get_app_theme_tokens,
 )
 
 logger = logging.getLogger(__name__)
@@ -83,9 +90,18 @@ _RESERVED_KEYBINDINGS = {
 
 
 def normalize_keybinding(value: str, action: str | None = None) -> str:
-    """Validate and canonicalize one Textual key name."""
+    """Validate and canonicalize one Textual key name via the Rust Settings backend."""
     if not isinstance(value, str):
         raise ValueError("Key name must be text.")
+    if (
+        HAS_NATIVE_CORE
+        and _core is not None
+        and hasattr(_core, "normalize_keybinding_raw")
+    ):
+        try:
+            return str(_core.normalize_keybinding_raw(value, action))
+        except ValueError as exc:
+            raise_mapped_error(exc)
 
     parts = [part.strip().lower() for part in value.split("+")]
     if not parts or any(not part for part in parts):
@@ -134,8 +150,9 @@ class SaveStatusIndicator(Static):
 
     SAVED_TEXT = "✓ ALL CHANGES SAVED"
     UNSAVED_TEXT = "◈ UNSAVED CHANGES"
-    SAVING_TEXT = "Saving changes..."
-    ERROR_TEXT = "✕ FAILED TO SAVE"
+    SAVING_TEXT = "SAVING CHANGES..."
+    VALIDATION_ERROR_TEXT = "✕ VALIDATION ERROR"
+    ERROR_TEXT = "✕ SAVE FAILED"
 
     def __init__(self, id: str | None = None, **kwargs: Any) -> None:  # noqa: A002
         super().__init__(
@@ -171,7 +188,18 @@ class SaveStatusIndicator(Static):
         self.remove_class("state-error")
         self.add_class("state-saving")
         text = message or self.SAVING_TEXT
-        self.update(f"[#58a6ff]{text}[/#58a6ff]")
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
+        self.update(f"[{accent}]{text}[/{accent}]")
+
+    def set_validation_error(self, message: str | None = None) -> None:
+        self.is_saved = False
+        self.remove_class("state-saved")
+        self.remove_class("state-unsaved")
+        self.remove_class("state-saving")
+        self.add_class("state-error")
+        text = message or self.VALIDATION_ERROR_TEXT
+        self.update(f"[#f85149]{text}[/#f85149]")
 
     def set_error(self, message: str | None = None) -> None:
         self.is_saved = False
@@ -345,6 +373,7 @@ class SettingsScreen(ModalScreen[None]):
             transport: str = "bluetooth",
             density: str = "comfortable",
             accent: str = "blue",
+            base_theme: str = "midnight",
         ) -> None:
             super().__init__()
             self.nickname = nickname
@@ -354,6 +383,7 @@ class SettingsScreen(ModalScreen[None]):
             self.transport = transport
             self.density = density
             self.accent = accent
+            self.base_theme = base_theme
 
     def __init__(
         self,
@@ -364,6 +394,7 @@ class SettingsScreen(ModalScreen[None]):
         current_transport: str = "bluetooth",
         current_density: str = "comfortable",
         current_accent: str = "blue",
+        current_base_theme: str = "midnight",
         current_show_timestamps: bool = True,
         current_debug: bool = False,
         current_security_mode: str = "normal",
@@ -386,9 +417,23 @@ class SettingsScreen(ModalScreen[None]):
         self.current_transport = current_transport
         self.current_density = current_density
         self.current_accent = current_accent
+        self.current_base_theme = current_base_theme
         self.current_show_timestamps = current_show_timestamps
         self.current_debug = current_debug
         self.current_security_mode = current_security_mode
+        self._native_settings: Any | None = (
+            _core.NativeSettingsManager(
+                str(storage.config_path)
+                if isinstance(storage, FileConfigStorage)
+                else None
+            )
+            if (
+                HAS_NATIVE_CORE
+                and _core is not None
+                and hasattr(_core, "NativeSettingsManager")
+            )
+            else None
+        )
         self.active_category: str = self._normalize_category(initial_category)
         self.selected_category: str = self.active_category
         self.has_unsaved_changes: bool = False
@@ -456,7 +501,7 @@ class SettingsScreen(ModalScreen[None]):
             with Horizontal(id="settings-body-split"):
                 with Vertical(id="settings-category-nav"):
                     yield Label(
-                        "[dim #8b949e]CATEGORIES[/dim #8b949e]",
+                        "CATEGORIES",
                         classes="cat-nav-header",
                     )
                     for cat_id, cat_name in SETTINGS_CATEGORIES:
@@ -475,27 +520,21 @@ class SettingsScreen(ModalScreen[None]):
                         classes="settings-cat-section", id="section-cat-general"
                     ):
                         yield Label(
-                            "[bold #58a6ff]General Configuration[/bold #58a6ff]",
-                            classes="settings-field-label",
+                            "General",
+                            classes="settings-field-label settings-section-header",
                         )
                         yield Static(
-                            "[dim #8b949e]Core identity, transport selection, and mesh forwarding limits.[/dim #8b949e]",
+                            "Node display name, default transport, and mesh forwarding limits.",
                             classes="settings-cat-intro",
                         )
-                        yield Label(
-                            "Local Nickname (visible to mesh peers, max 32 chars):"
-                        )
+                        yield Label("Local Nickname (max 32 chars):")
                         yield Input(
                             value=self.current_nickname,
                             placeholder="Enter nickname...",
                             id="settings-input-nickname",
                         )
-                        yield Static(
-                            "[dim #8b949e]Display name announced to peers across all transport mediums.[/dim #8b949e]",
-                            classes="settings-note",
-                        )
-
-                        yield Label("Default Transport Medium:")
+                        yield Static(classes="settings-divider")
+                        yield Label("Default Transport:")
                         with RadioSet(id="settings-radio-transport"):
                             yield RadioButton(
                                 "Bluetooth Low Energy (BLE)",
@@ -507,31 +546,18 @@ class SettingsScreen(ModalScreen[None]):
                                 value=(self.current_transport == "lan"),
                                 id="radio-transport-lan",
                             )
-                        yield Static(
-                            "[dim #8b949e]Preferred communication interface initialized upon launch.[/dim #8b949e]",
-                            classes="settings-note",
-                        )
-
-                        yield Label("Max Mesh Relay Hops (TTL 1-7):")
+                        yield Static(classes="settings-divider")
+                        yield Label("Max Mesh Relay Hops (1-7):")
                         yield Input(
                             value=str(self.current_max_hops),
                             placeholder="3",
                             id="settings-input-hops",
                         )
-                        yield Static(
-                            "[dim #8b949e]Maximum packet hops before a multi-hop mesh message is dropped.[/dim #8b949e]",
-                            classes="settings-note",
-                        )
-
-                        yield Label("Inter-Fragment Delay (ms, 5-500):")
+                        yield Label("Inter-Fragment Delay (5-500 ms):")
                         yield Input(
                             value=str(self.current_delay_ms),
                             placeholder="20",
                             id="settings-input-delay",
-                        )
-                        yield Static(
-                            "[dim #8b949e]Delay between packet burst fragments to prevent buffer overrun.[/dim #8b949e]",
-                            classes="settings-note",
                         )
 
                     # Category 2: Security & Privacy (Read-only / Safe)
@@ -539,62 +565,67 @@ class SettingsScreen(ModalScreen[None]):
                         classes="settings-cat-section", id="section-cat-identity"
                     ):
                         yield Label(
-                            "[bold #39c5cf]Security & Privacy[/bold #39c5cf]",
-                            classes="settings-field-label",
+                            "Security & Privacy",
+                            classes="settings-field-label settings-section-header",
                         )
                         yield Static(
-                            "[dim #8b949e]Cryptographic keys uniquely identify your device across all transports.[/dim #8b949e]",
+                            "Local Ed25519/X25519 identity and peer authentication policy.",
                             classes="settings-cat-intro",
                         )
-                        yield Label("Local Peer ID (Public Key Hash):")
-                        yield Static(
-                            id="settings-static-peer-id", classes="safe-ident-display"
-                        )
-                        yield Label("Identity Fingerprint (Ed25519 SHA-256):")
-                        yield Static(
-                            id="settings-static-fingerprint",
-                            classes="safe-ident-display",
-                        )
-                        yield Label("Identity File Location:")
-                        yield Static(
-                            id="settings-static-storage-path",
-                            classes="safe-ident-display",
-                        )
-                        yield Label("Selectable Security Mode:")
+                        yield Label("Security Mode:")
                         with RadioSet(id="settings-radio-security-mode"):
                             yield RadioButton(
-                                "Normal Security (Persistent identity across restarts)",
+                                "Normal (Persistent identity across restarts)",
                                 value=(self.current_security_mode != "maximum"),
                                 id="radio-security-normal",
                             )
                             yield RadioButton(
-                                "Maximum Security (Fresh session peer ID on each launch)",
+                                "Maximum (Fresh session peer ID on each launch)",
                                 value=(self.current_security_mode == "maximum"),
                                 id="radio-security-maximum",
                             )
+                        yield Static(classes="settings-divider")
+                        yield Label("Local Peer ID:")
                         yield Static(
-                            "[dim #8b949e]Normal Security retains persistent identity and peer ID across restarts.\n"
-                            "Maximum Security generates a fresh session ID and keys on every application launch.\n"
-                            "Persistent identity file is preserved, but remote peers will see a new session ID.[/dim #8b949e]",
-                            classes="settings-note",
+                            id="settings-static-peer-id", classes="safe-ident-display"
                         )
+                        yield Label("Identity Fingerprint (SHA-256):")
                         yield Static(
-                            "[dim #8b949e]Verification Policy: Trust-On-First-Use (TOFU) active.\n"
-                            "Private keys are securely encrypted with user-restricted ACLs and never exposed.[/dim #8b949e]",
-                            classes="settings-note",
+                            id="settings-static-fingerprint",
+                            classes="safe-ident-display",
                         )
+                        with Collapsible(
+                            title="Identity storage & verification details",
+                            collapsed=True,
+                            id="settings-coll-identity",
+                        ):
+                            yield Label("Identity File Location:")
+                            yield Static(
+                                id="settings-static-storage-path",
+                                classes="safe-ident-display",
+                            )
+                            yield Static(
+                                "TOFU active. Private keys remain restricted to your OS user account and are never displayed.",
+                                classes="settings-note",
+                            )
 
                     # Category 3: Bluetooth / BLE
                     with Vertical(
                         classes="settings-cat-section", id="section-cat-bluetooth"
                     ):
                         yield Label(
-                            "[bold #bc8cff]Bluetooth Low Energy Diagnostics & Parameters[/bold #bc8cff]",
-                            classes="settings-field-label",
+                            "Bluetooth",
+                            classes="settings-field-label settings-section-header",
                         )
                         yield Static(
-                            "[dim #8b949e]Live native hardware adapter telemetry, BitChat GATT UUIDs, and BLE operational roles.[/dim #8b949e]",
+                            "Live native BLE adapter status and Central/Peripheral role diagnostics.",
                             classes="settings-cat-intro",
+                        )
+                        yield Label("BLE Transport Status:")
+                        yield Static(
+                            "Not initialized",
+                            id="settings-static-ble-runtime",
+                            classes="safe-ident-display",
                         )
                         yield Label("Platform Driver Backend:")
                         yield Static(
@@ -602,34 +633,22 @@ class SettingsScreen(ModalScreen[None]):
                             id="settings-static-ble-backend",
                             classes="safe-ident-display",
                         )
-                        yield Label("BLE Transport Runtime Status:")
-                        yield Static(
-                            "Not initialized",
-                            id="settings-static-ble-runtime",
-                            classes="safe-ident-display",
-                        )
-                        yield Label("Hardware Adapter (Name / Address / Device ID):")
+                        yield Label("Hardware Adapter (Name / Address / ID):")
                         yield Static(
                             "Not initialized",
                             id="settings-static-ble-adapter",
                             classes="safe-ident-display",
                         )
-                        yield Label("Bluetooth Radio Power & Capabilities:")
+                        yield Label("Bluetooth Radio & Adapter:")
                         yield Static(
                             "Not initialized",
                             id="settings-static-ble-radio",
                             classes="safe-ident-display",
                         )
-                        yield Label("Standard BitChat BLE Service UUID:")
+                        yield Label("BLE Central Role:")
                         yield Static(
-                            BITCHAT_SERVICE_UUID.upper(),
-                            id="settings-static-ble-uuid",
-                            classes="safe-ident-display",
-                        )
-                        yield Label("BitChat GATT Characteristic UUID:")
-                        yield Static(
-                            BITCHAT_CHARACTERISTIC_UUID.upper(),
-                            id="settings-static-ble-char-uuid",
+                            "Not initialized",
+                            id="settings-static-ble-central",
                             classes="safe-ident-display",
                         )
                         yield Label("BLE Peripheral Role:")
@@ -638,40 +657,10 @@ class SettingsScreen(ModalScreen[None]):
                             id="settings-static-ble-peripheral",
                             classes="safe-ident-display",
                         )
-                        yield Label("GATT Server Status:")
-                        yield Static(
-                            "Not initialized",
-                            id="settings-static-ble-gatt-status",
-                            classes="safe-ident-display",
-                        )
-                        yield Label("Companion Manufacturer Advertisement Status:")
-                        yield Static(
-                            "Inactive",
-                            id="settings-static-ble-adv-status",
-                            classes="safe-ident-display",
-                        )
-                        yield Label("BLE Central Role (Scanner):")
-                        yield Static(
-                            "Not initialized",
-                            id="settings-static-ble-central",
-                            classes="safe-ident-display",
-                        )
-                        yield Label("BLE Peers & Negotiated ATT MTU:")
-                        yield Static(
-                            "Discovered: 0 | Connected Central: 0 | Server Clients: 0 | MTU: 185B",
-                            id="settings-static-ble-peers",
-                            classes="safe-ident-display",
-                        )
-                        yield Label("Last Bluetooth Error / Diagnostic Detail:")
+                        yield Label("BLE Diagnostic Detail:")
                         yield Static(
                             "None",
                             id="settings-static-ble-error",
-                            classes="safe-ident-display",
-                        )
-                        yield Label("Last Refresh & Native Rust BLE Engine:")
-                        yield Static(
-                            "Pending refresh...",
-                            id="settings-static-ble-refresh",
                             classes="safe-ident-display",
                         )
                         with Horizontal(classes="settings-inline-actions"):
@@ -680,63 +669,61 @@ class SettingsScreen(ModalScreen[None]):
                                 id="btn-settings-bluetooth-refresh",
                                 classes="action-btn",
                             )
-                        yield Static(
-                            "[dim #8b949e]Cross-platform native Rust BLE: Windows uses WinRT BLE APIs; Linux uses BlueZ over D-Bus; macOS uses CoreBluetooth central.[/dim #8b949e]",
-                            classes="settings-note",
-                        )
+                        with Collapsible(
+                            title="Advanced Bluetooth & GATT details",
+                            collapsed=False,
+                            id="settings-coll-bluetooth",
+                        ):
+                            yield Label("Service UUID:")
+                            yield Static(
+                                BITCHAT_SERVICE_UUID.upper(),
+                                id="settings-static-ble-uuid",
+                                classes="safe-ident-display",
+                            )
+                            yield Label("Characteristic UUID:")
+                            yield Static(
+                                BITCHAT_CHARACTERISTIC_UUID.upper(),
+                                id="settings-static-ble-char-uuid",
+                                classes="safe-ident-display",
+                            )
+                            yield Label("GATT Server Status:")
+                            yield Static(
+                                "Not initialized",
+                                id="settings-static-ble-gatt-status",
+                                classes="safe-ident-display",
+                            )
+                            yield Label("Companion Advertisement:")
+                            yield Static(
+                                "Inactive",
+                                id="settings-static-ble-adv-status",
+                                classes="safe-ident-display",
+                            )
+                            yield Label("Peers & Negotiated MTU:")
+                            yield Static(
+                                "Discovered: 0 | Connected Central: 0 | Server Clients: 0 | MTU: 185B",
+                                id="settings-static-ble-peers",
+                                classes="safe-ident-display",
+                            )
+                            yield Label("Last Refresh:")
+                            yield Static(
+                                "Pending refresh...",
+                                id="settings-static-ble-refresh",
+                                classes="safe-ident-display",
+                            )
 
                     # Category 4: Network & Connectivity
                     with Vertical(
                         classes="settings-cat-section", id="section-cat-network"
                     ):
                         yield Label(
-                            "[bold #56d364]Network & Connectivity[/bold #56d364]",
-                            classes="settings-field-label",
+                            "Network & Connectivity",
+                            classes="settings-field-label settings-section-header",
                         )
                         yield Static(
-                            "[dim #8b949e]Operating-system connectivity is independent of the selected BitChat transport.[/dim #8b949e]",
+                            "LAN transport ports, firewall posture, and active host network details.",
                             classes="settings-cat-intro",
                         )
-                        yield Label("Network Interface Information:")
-                        yield Static(
-                            id="settings-network-connection",
-                            classes="safe-ident-display",
-                        )
-                        yield Static(
-                            id="settings-network-interface",
-                            classes="safe-ident-display",
-                        )
-                        yield Static(
-                            id="settings-network-ssid", classes="safe-ident-display"
-                        )
-                        yield Static(
-                            id="settings-network-signal", classes="safe-ident-display"
-                        )
-                        yield Static(
-                            id="settings-network-ipv4", classes="safe-ident-display"
-                        )
-                        yield Static(
-                            id="settings-network-ipv6", classes="safe-ident-display"
-                        )
-                        yield Static(
-                            id="settings-network-subnet", classes="safe-ident-display"
-                        )
-                        yield Static(
-                            id="settings-network-gateway", classes="safe-ident-display"
-                        )
-                        yield Static(
-                            id="settings-network-dns", classes="safe-ident-display"
-                        )
-                        yield Static(
-                            id="settings-network-diagnostics",
-                            classes="safe-ident-display",
-                        )
-                        yield Button(
-                            "Refresh Network Information",
-                            id="btn-settings-network-refresh",
-                            classes="action-btn",
-                        )
-                        yield Label("LAN Transport Configuration:")
+                        yield Label("LAN Transport Status:")
                         yield Static(
                             id="settings-network-transport",
                             classes="safe-ident-display",
@@ -745,21 +732,7 @@ class SettingsScreen(ModalScreen[None]):
                         yield Input(value="41234", id="settings-input-udp-port")
                         yield Label("TCP Transport Server Port (1024-65535):")
                         yield Input(value="41235", id="settings-input-tcp-port")
-                        yield Static(
-                            "[dim #8b949e]Configured ports apply on the next LAN transport start. Active sockets always report their actual bound ports.[/dim #8b949e]",
-                            classes="settings-note",
-                        )
-                        yield Label("Network Diagnostics:")
-                        yield Static(
-                            id="settings-network-discovery",
-                            classes="safe-ident-display",
-                        )
-                        yield Static(
-                            id="settings-network-listener", classes="safe-ident-display"
-                        )
-                        yield Static(
-                            id="settings-network-error", classes="safe-ident-display"
-                        )
+                        yield Static(classes="settings-divider")
                         yield Label("Windows Defender Firewall (LAN):")
                         yield Static(
                             "LAN Firewall: Checking...",
@@ -773,6 +746,11 @@ class SettingsScreen(ModalScreen[None]):
                         )
                         with Horizontal(classes="settings-inline-actions"):
                             yield Button(
+                                "Refresh Network Information",
+                                id="btn-settings-network-refresh",
+                                classes="action-btn",
+                            )
+                            yield Button(
                                 "Retry LAN Transport",
                                 id="btn-settings-network-retry",
                                 classes="action-btn",
@@ -782,25 +760,78 @@ class SettingsScreen(ModalScreen[None]):
                                 id="btn-settings-firewall-repair",
                                 classes="action-btn",
                             )
+                        with Collapsible(
+                            title="Host interface & socket diagnostics",
+                            collapsed=False,
+                            id="settings-coll-network",
+                        ):
+                            yield Static(
+                                id="settings-network-connection",
+                                classes="safe-ident-display",
+                            )
+                            yield Static(
+                                id="settings-network-interface",
+                                classes="safe-ident-display",
+                            )
+                            yield Static(
+                                id="settings-network-ssid", classes="safe-ident-display"
+                            )
+                            yield Static(
+                                id="settings-network-signal",
+                                classes="safe-ident-display",
+                            )
+                            yield Static(
+                                id="settings-network-ipv4", classes="safe-ident-display"
+                            )
+                            yield Static(
+                                id="settings-network-ipv6", classes="safe-ident-display"
+                            )
+                            yield Static(
+                                id="settings-network-subnet",
+                                classes="safe-ident-display",
+                            )
+                            yield Static(
+                                id="settings-network-gateway",
+                                classes="safe-ident-display",
+                            )
+                            yield Static(
+                                id="settings-network-dns", classes="safe-ident-display"
+                            )
+                            yield Static(
+                                id="settings-network-diagnostics",
+                                classes="safe-ident-display",
+                            )
+                            yield Static(
+                                id="settings-network-discovery",
+                                classes="safe-ident-display",
+                            )
+                            yield Static(
+                                id="settings-network-listener",
+                                classes="safe-ident-display",
+                            )
+                            yield Static(
+                                id="settings-network-error",
+                                classes="safe-ident-display",
+                            )
 
                     # Category 5: Messaging
                     with Vertical(
                         classes="settings-cat-section", id="section-cat-notifications"
                     ):
                         yield Label(
-                            "[bold #e3b341]Messaging & Chat Behavior[/bold #e3b341]",
-                            classes="settings-field-label",
+                            "Messaging",
+                            classes="settings-field-label settings-section-header",
                         )
                         yield Static(
-                            "[dim #8b949e]Conversation stream formatting and alert presentation options.[/dim #8b949e]",
+                            "Chat stream formatting and message display preferences.",
                             classes="settings-cat-intro",
                         )
                         with Horizontal(classes="settings-switch-row"):
                             yield Label("Show Message Timestamps:")
                             yield Switch(value=True, id="settings-switch-timestamps")
                         yield Static(
-                            "[dim #8b949e]Display [HH:MM] timestamps next to incoming and sent messages in chat view.[/dim #8b949e]",
-                            classes="settings-note",
+                            "Display [HH:MM] next to sent and received messages.",
+                            classes="settings-field-help",
                         )
 
                     # Category 6: Appearance
@@ -808,30 +839,30 @@ class SettingsScreen(ModalScreen[None]):
                         classes="settings-cat-section", id="section-cat-appearance"
                     ):
                         yield Label(
-                            "[bold #d2a8ff]Appearance & Density[/bold #d2a8ff]",
-                            classes="settings-field-label",
+                            "Appearance",
+                            classes="settings-field-label settings-section-header",
                         )
                         yield Static(
-                            "[dim #8b949e]Customize message density and terminal color accent theme.[/dim #8b949e]",
+                            "Choose base surface theme, interactive accent palette, and chat density.",
                             classes="settings-cat-intro",
                         )
-                        yield Label("Message Density:")
-                        with RadioSet(id="settings-radio-density"):
+                        yield Label("Base Theme:")
+                        with RadioSet(id="settings-radio-base-theme"):
                             yield RadioButton(
-                                "Comfortable (Standard line spacing)",
-                                value=(self.current_density != "compact"),
-                                id="radio-density-comfortable",
+                                "Midnight Dark (Deep navy slate)",
+                                value=(self.current_base_theme != "platinum_black"),
+                                id="radio-theme-midnight",
                             )
                             yield RadioButton(
-                                "Compact (Tight spacing for small terminals)",
-                                value=(self.current_density == "compact"),
-                                id="radio-density-compact",
+                                "Platinum Black (True black & deep graphite)",
+                                value=(self.current_base_theme == "platinum_black"),
+                                id="radio-theme-platinum-black",
                             )
-
-                        yield Label("Theme Accent Color:")
+                        yield Static(classes="settings-divider")
+                        yield Label("Accent Palette:")
                         with RadioSet(id="settings-radio-accent"):
                             yield RadioButton(
-                                "Midnight Blue (Default)",
+                                "Midnight Blue",
                                 value=(self.current_accent == "blue"),
                                 id="radio-accent-blue",
                             )
@@ -850,26 +881,44 @@ class SettingsScreen(ModalScreen[None]):
                                 value=(self.current_accent == "purple"),
                                 id="radio-accent-purple",
                             )
+                            yield RadioButton(
+                                "Platinum (Neutral monochrome highlight)",
+                                value=(self.current_accent == "platinum"),
+                                id="radio-accent-platinum",
+                            )
+                        yield Static(classes="settings-divider")
+                        yield Label("Message Density:")
+                        with RadioSet(id="settings-radio-density"):
+                            yield RadioButton(
+                                "Comfortable (Standard spacing)",
+                                value=(self.current_density != "compact"),
+                                id="radio-density-comfortable",
+                            )
+                            yield RadioButton(
+                                "Compact (Tight spacing for small terminals)",
+                                value=(self.current_density == "compact"),
+                                id="radio-density-compact",
+                            )
 
                     # Category 7: About & Diagnostics
                     with Vertical(
                         classes="settings-cat-section", id="section-cat-startup"
                     ):
                         yield Label(
-                            "[bold #58a6ff]About & System Diagnostics[/bold #58a6ff]",
-                            classes="settings-field-label",
+                            "About & Diagnostics",
+                            classes="settings-field-label settings-section-header",
                         )
                         yield Static(
-                            "[dim #8b949e]Operating system integration and automatic launch configuration.[/dim #8b949e]",
+                            "Application metadata and operating system startup integration.",
                             classes="settings-cat-intro",
                         )
                         with Horizontal(classes="settings-switch-row"):
-                            yield Label("Start BitChat automatically on user sign-in:")
+                            yield Label("Start BitChat automatically on sign-in:")
                             yield Switch(value=False, id="settings-switch-startup")
                         yield Static(
-                            "[dim #8b949e]Registers a per-user startup shortcut in the Windows Startup folder.[/dim #8b949e]",
+                            "Registers a per-user startup shortcut on Windows.",
                             id="settings-static-startup-note",
-                            classes="settings-note",
+                            classes="settings-field-help",
                         )
 
                     # Category 8: Performance & Keyboard Shortcuts
@@ -877,24 +926,24 @@ class SettingsScreen(ModalScreen[None]):
                         classes="settings-cat-section", id="section-cat-advanced"
                     ):
                         yield Label(
-                            "[bold #f778ba]Performance & Keyboard Shortcuts[/bold #f778ba]",
-                            classes="settings-field-label",
+                            "Performance",
+                            classes="settings-field-label settings-section-header",
                         )
                         yield Static(
-                            "[dim #8b949e]Configure terminal hotkeys and protocol diagnostic logging.[/dim #8b949e]",
+                            "Diagnostic logging level and custom terminal shortcuts.",
                             classes="settings-cat-intro",
                         )
                         with Horizontal(classes="settings-switch-row"):
                             yield Label("Enable Debug Logging:")
                             yield Switch(value=False, id="settings-switch-debug")
                         yield Static(
-                            "[dim #8b949e]Records detailed technical diagnostics and packet telemetry to rotating log files.[/dim #8b949e]",
-                            classes="settings-note",
+                            "Writes detailed diagnostic telemetry to rotating log files.",
+                            classes="settings-field-help",
                         )
-
+                        yield Static(classes="settings-divider")
                         yield Label(
-                            "Key Bindings (Action Shortcuts):",
-                            classes="settings-field-label",
+                            "Keyboard Shortcuts:",
+                            classes="settings-group-title",
                         )
                         for action, label in KEYBINDING_LABELS.items():
                             val = self.current_keybindings.get(
@@ -909,9 +958,7 @@ class SettingsScreen(ModalScreen[None]):
                                 )
 
                         yield Static(
-                            "[dim #8b949e]Use Textual key names (for example f1, pageup, "
-                            "ctrl+l, alt+a, or ctrl+shift+a). Keys are normalized; "
-                            "each action needs a unique, non-reserved key.[/dim #8b949e]",
+                            "Use Textual key names (e.g., f1, pageup, ctrl+l, alt+a). Each action requires a unique non-reserved key.",
                             id="settings-hint",
                         )
 
@@ -1610,25 +1657,41 @@ class SettingsScreen(ModalScreen[None]):
 
     def _apply_category_visibility(self) -> None:
         """Update category section visibility and active tab button styling."""
-        for cat_id, cat_name in SETTINGS_CATEGORIES:
-            with contextlib.suppress(NoMatches):
-                sec = self.query_one(f"#section-cat-{cat_id}")
-                is_active = cat_id == self.active_category
-                sec.display = is_active
-                btn = self.query_one(f"#btn-cat-{cat_id}", Button)
-                indicator = "> " if is_active else "  "
-                btn.label = f"{indicator}{cat_name}"
-                if is_active:
-                    btn.add_class("active-cat")
-                else:
-                    btn.remove_class("active-cat")
+        sync_fn = getattr(self.app, "sync_screen_theme_if_stale", None)
+        with self.app.batch_update():
+            for cat_id, cat_name in SETTINGS_CATEGORIES:
+                with contextlib.suppress(NoMatches):
+                    sec = self.query_one(f"#section-cat-{cat_id}")
+                    is_active = cat_id == self.active_category
+                    if sec.display != is_active:
+                        sec.display = is_active
+                    if is_active and callable(sync_fn):
+                        sync_fn(sec)
+                    btn = self.query_one(f"#btn-cat-{cat_id}", Button)
+                    indicator = "> " if is_active else "  "
+                    new_label = f"{indicator}{cat_name}"
+                    if str(btn.label) != new_label:
+                        btn.label = new_label
+                    if is_active:
+                        if not btn.has_class("active-cat"):
+                            btn.add_class("active-cat")
+                    elif btn.has_class("active-cat"):
+                        btn.remove_class("active-cat")
 
-        with contextlib.suppress(NoMatches):
-            badge = self.query_one("#settings-active-cat-badge", Static)
-            cat_label = dict(SETTINGS_CATEGORIES).get(self.active_category, "Settings")
-            badge.update(
-                f"[bold]Category:[/bold] [dim #e6edf3]{cat_label}[/dim #e6edf3]"
-            )
+            with contextlib.suppress(NoMatches):
+                badge = self.query_one("#settings-active-cat-badge", Static)
+                cat_label = dict(SETTINGS_CATEGORIES).get(
+                    self.active_category, "Settings"
+                )
+                badge.update(
+                    f"[bold]Category:[/bold] [dim #e6edf3]{cat_label}[/dim #e6edf3]"
+                )
+
+    def on_collapsible_expanded(self, event: Collapsible.Expanded) -> None:
+        """Ensure newly expanded collapsible contents match the latest theme generation."""
+        sync_fn = getattr(self.app, "sync_screen_theme_if_stale", None)
+        if callable(sync_fn):
+            sync_fn(event.collapsible)
 
     def switch_category(self, category_id: str) -> None:
         """Switch active configuration category and its visible form section."""
@@ -1706,11 +1769,19 @@ class SettingsScreen(ModalScreen[None]):
                 else "comfortable"
             )
 
+            with contextlib.suppress(NoMatches):
+                vals["base_theme"] = (
+                    "platinum_black"
+                    if self.query_one("#radio-theme-platinum-black", RadioButton).value
+                    else "midnight"
+                )
+
             accent = "blue"
-            for acc in ("blue", "cyan", "emerald", "purple"):
-                if self.query_one(f"#radio-accent-{acc}", RadioButton).value:
-                    accent = acc
-                    break
+            for acc in ACCENT_CHOICES:
+                with contextlib.suppress(NoMatches):
+                    if self.query_one(f"#radio-accent-{acc}", RadioButton).value:
+                        accent = acc
+                        break
             vals["accent"] = accent
 
             vals["show_timestamps"] = bool(
@@ -1726,12 +1797,76 @@ class SettingsScreen(ModalScreen[None]):
                 vals["security_mode"] = "maximum" if is_max else "normal"
         return vals
 
+    def _capture_appearance_values(self) -> tuple[str, str, str]:
+        """Fast path reading only base theme, accent, and density controls."""
+        base_theme = self.current_base_theme
+        with contextlib.suppress(NoMatches):
+            base_theme = (
+                "platinum_black"
+                if self.query_one("#radio-theme-platinum-black", RadioButton).value
+                else "midnight"
+            )
+        accent = self.current_accent
+        for acc in ACCENT_CHOICES:
+            with contextlib.suppress(NoMatches):
+                if self.query_one(f"#radio-accent-{acc}", RadioButton).value:
+                    accent = acc
+                    break
+        density = self.current_density
+        with contextlib.suppress(NoMatches):
+            density = (
+                "compact"
+                if self.query_one("#radio-density-compact", RadioButton).value
+                else "comfortable"
+            )
+        return base_theme, accent, density
+
+    def _preview_appearance(self, base_theme: str, accent: str, density: str) -> None:
+        """Apply live base-theme, accent, and density preview in a single atomic pass."""
+        with contextlib.suppress(Exception):
+            apply_fn = getattr(self.app, "apply_theme_state", None)
+            if callable(apply_fn):
+                apply_fn(base_theme, accent, density, refresh_screens=True)
+            else:
+                apply_theme_classes_atomic(self.app, base_theme, accent, density)
+
+    def _revert_appearance_preview(self) -> None:
+        """Restore committed base theme, accent, and density after cancel."""
+        self._preview_appearance(
+            self.current_base_theme, self.current_accent, self.current_density
+        )
+
     def _check_dirty_state(self) -> None:
-        """Compare current form values against initial snapshot to set dirty state."""
+        """Compare current form values against committed state via Rust Settings Manager."""
         if self._is_populating or self._initial_snapshot is None:
             return
         current = self._capture_form_values()
         is_dirty = current != self._initial_snapshot
+        if self._native_settings is not None:
+            with contextlib.suppress(Exception):
+                payload = {
+                    "nickname": current.get("nickname", self.current_nickname),
+                    "debug": bool(current.get("debug", False)),
+                    "density": current.get("density", "comfortable"),
+                    "show_timestamps": bool(current.get("show_timestamps", True)),
+                    "base_theme": current.get("base_theme", self.current_base_theme),
+                    "accent": current.get("accent", "blue"),
+                    "transport": current.get("transport", "bluetooth"),
+                    "security_mode": current.get("security_mode", "normal"),
+                    "max_hops": current.get("max_hops", 3),
+                    "inter_fragment_delay_ms": current.get("delay_ms", 20),
+                    "keybindings": current.get("keybindings", {}),
+                }
+                udp_raw = current.get("lan_discovery_port")
+                tcp_raw = current.get("lan_tcp_port")
+                if udp_raw and str(udp_raw).isdigit():
+                    payload["lan_discovery_port"] = int(udp_raw)
+                if tcp_raw and str(tcp_raw).isdigit():
+                    payload["lan_tcp_port"] = int(tcp_raw)
+                native_dirty = bool(
+                    self._native_settings.update_draft_from_json(json.dumps(payload))
+                )
+                is_dirty = native_dirty or is_dirty
         self.has_unsaved_changes = is_dirty
         with contextlib.suppress(NoMatches):
             indicator = self.query_one(SaveStatusIndicator)
@@ -1774,10 +1909,19 @@ class SettingsScreen(ModalScreen[None]):
         self.current_max_hops = cfg.max_hops
         self.current_delay_ms = cfg.inter_fragment_delay_ms
         self.current_density = cfg.density
+        self.current_base_theme = getattr(cfg, "base_theme", "midnight")
         self.current_accent = cfg.accent
         self.current_show_timestamps = cfg.show_timestamps
         self.current_debug = cfg.debug
         self.current_security_mode = cfg.security_mode
+
+        # Seed Rust NativeSettingsManager committed baseline
+        if self._native_settings is not None:
+            with contextlib.suppress(Exception):
+                seed = cfg.to_dict()
+                seed["nickname"] = self.current_nickname
+                seed["transport"] = self.current_transport
+                self._native_settings.load_from_json(json.dumps(seed))
 
         try:
             # 1. General Configuration
@@ -1850,13 +1994,18 @@ class SettingsScreen(ModalScreen[None]):
             ).value = self.current_show_timestamps
 
             # 6. Appearance
+            with contextlib.suppress(NoMatches):
+                is_pb = self.current_base_theme == "platinum_black"
+                self.query_one("#radio-theme-platinum-black", RadioButton).value = is_pb
+                self.query_one("#radio-theme-midnight", RadioButton).value = not is_pb
+
             is_compact = self.current_density == "compact"
             self.query_one("#radio-density-compact", RadioButton).value = is_compact
             self.query_one(
                 "#radio-density-comfortable", RadioButton
             ).value = not is_compact
 
-            for acc in ("blue", "cyan", "emerald", "purple"):
+            for acc in ACCENT_CHOICES:
                 with contextlib.suppress(NoMatches):
                     self.query_one(f"#radio-accent-{acc}", RadioButton).value = (
                         self.current_accent == acc
@@ -1896,6 +2045,34 @@ class SettingsScreen(ModalScreen[None]):
         finally:
             self._is_populating = False
             self._initial_snapshot = self._capture_form_values()
+            if self._native_settings is not None:
+                with contextlib.suppress(Exception):
+                    snap = self._initial_snapshot or {}
+                    seed_payload = {
+                        "nickname": snap.get("nickname", self.current_nickname),
+                        "debug": bool(snap.get("debug", False)),
+                        "density": snap.get("density", "comfortable"),
+                        "show_timestamps": bool(snap.get("show_timestamps", True)),
+                        "base_theme": snap.get("base_theme", self.current_base_theme),
+                        "accent": snap.get("accent", "blue"),
+                        "transport": snap.get("transport", "bluetooth"),
+                        "security_mode": snap.get("security_mode", "normal"),
+                        "max_hops": snap.get("max_hops", 3),
+                        "inter_fragment_delay_ms": snap.get("delay_ms", 20),
+                        "keybindings": snap.get("keybindings", {}),
+                        "contacts": dict(cfg.contacts),
+                    }
+                    udp_raw = snap.get("lan_discovery_port")
+                    tcp_raw = snap.get("lan_tcp_port")
+                    if udp_raw and str(udp_raw).isdigit():
+                        seed_payload["lan_discovery_port"] = int(udp_raw)
+                    if tcp_raw and str(tcp_raw).isdigit():
+                        seed_payload["lan_tcp_port"] = int(tcp_raw)
+                    self._native_settings.load_from_json(json.dumps(seed_payload))
+                    self._native_settings.update_draft_from_json(
+                        json.dumps(seed_payload)
+                    )
+                    self._native_settings.save(persist_to_disk=False)
             self.has_unsaved_changes = False
             with contextlib.suppress(NoMatches):
                 self.query_one(SaveStatusIndicator).set_saved()
@@ -1907,6 +2084,13 @@ class SettingsScreen(ModalScreen[None]):
         self._check_dirty_state()
 
     def on_radio_set_changed(self, event: RadioSet.Changed) -> None:
+        if not self._is_populating and event.radio_set.id in (
+            "settings-radio-base-theme",
+            "settings-radio-accent",
+            "settings-radio-density",
+        ):
+            base_theme, accent, density = self._capture_appearance_values()
+            self._preview_appearance(base_theme, accent, density)
         self._check_dirty_state()
 
     async def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -2034,27 +2218,39 @@ class SettingsScreen(ModalScreen[None]):
         self._render_network_information()
 
     def _restore_defaults(self) -> None:
-        """Reset inputs to documented factory defaults and recalculate dirty state."""
+        """Reset inputs to documented factory defaults via Rust Settings Manager (preserves identity & contacts)."""
+        if self._native_settings is not None:
+            with contextlib.suppress(Exception):
+                self._native_settings.reset_to_defaults()
         try:
             self.query_one("#settings-input-nickname", Input).value = "Anonymous"
             self.query_one("#settings-input-hops", Input).value = "3"
             self.query_one("#settings-input-delay", Input).value = "20"
             self.query_one("#radio-transport-bluetooth", RadioButton).value = True
+            with contextlib.suppress(NoMatches):
+                self.query_one("#settings-input-udp-port", Input).value = "41234"
+                self.query_one("#settings-input-tcp-port", Input).value = "41235"
             for action, default_key in DEFAULT_KEYBINDINGS.items():
                 with contextlib.suppress(NoMatches):
                     self.query_one(f"#settings-kb-{action}", Input).value = default_key
             self.query_one("#settings-switch-timestamps", Switch).value = True
             self.query_one("#radio-density-comfortable", RadioButton).value = True
+            with contextlib.suppress(NoMatches):
+                self.query_one("#radio-theme-midnight", RadioButton).value = True
+                self.query_one("#radio-theme-platinum-black", RadioButton).value = False
             self.query_one("#radio-accent-blue", RadioButton).value = True
             self.query_one("#settings-switch-debug", Switch).value = False
             with contextlib.suppress(NoMatches):
                 self.query_one("#radio-security-normal", RadioButton).value = True
                 self.query_one("#radio-security-maximum", RadioButton).value = False
 
+            self._preview_appearance("midnight", "blue", "comfortable")
+            tokens = get_app_theme_tokens(getattr(self, "app", None))
+            accent = tokens["accent"]
             hint = self.query_one("#settings-hint", Static)
             hint.update(
-                "[bold #58a6ff]Settings restored to factory defaults. "
-                "Click 'Save' to persist.[/bold #58a6ff]"
+                f"[bold {accent}]Settings restored to factory defaults (identity & contacts preserved). "
+                f"Click 'Save' to persist.[/bold {accent}]"
             )
         except Exception as e:
             logger.debug("Failed restoring settings defaults: %s", e)
@@ -2062,7 +2258,7 @@ class SettingsScreen(ModalScreen[None]):
             self._check_dirty_state()
 
     def _save_settings(self) -> None:
-        """Validate, persist safely to disk, and transition save indicator."""
+        """Validate via Rust Settings Manager, persist atomically, and transition save indicator."""
         try:
             indicator = self.query_one(SaveStatusIndicator)
             hint = self.query_one("#settings-hint", Static)
@@ -2078,7 +2274,7 @@ class SettingsScreen(ModalScreen[None]):
             hint.update(
                 "[bold #f85149]Error: Nickname must not exceed 32 characters.[/bold #f85149]"
             )
-            indicator.set_unsaved("Validation Error")
+            indicator.set_validation_error()
             return
 
         try:
@@ -2089,7 +2285,7 @@ class SettingsScreen(ModalScreen[None]):
             hint.update(
                 "[bold #f85149]Error: Max hops must be integer 1-7.[/bold #f85149]"
             )
-            indicator.set_unsaved("Validation Error")
+            indicator.set_validation_error()
             return
 
         try:
@@ -2100,7 +2296,7 @@ class SettingsScreen(ModalScreen[None]):
             hint.update(
                 "[bold #f85149]Error: Fragment delay must be integer 5-500 ms.[/bold #f85149]"
             )
-            indicator.set_unsaved("Validation Error")
+            indicator.set_validation_error()
             return
 
         try:
@@ -2108,11 +2304,17 @@ class SettingsScreen(ModalScreen[None]):
             tcp_port = int(self.query_one("#settings-input-tcp-port", Input).value)
             if not (1024 <= udp_port <= 65535 and 1024 <= tcp_port <= 65535):
                 raise ValueError
+            if udp_port == tcp_port:
+                hint.update(
+                    "[bold #f85149]Error: LAN UDP discovery port and TCP transport port must be different.[/bold #f85149]"
+                )
+                indicator.set_validation_error()
+                return
         except (ValueError, NoMatches):
             hint.update(
                 "[bold #f85149]Error: LAN ports must be integers from 1024 to 65535.[/bold #f85149]"
             )
-            indicator.set_unsaved("Validation Error")
+            indicator.set_validation_error()
             return
 
         # Selected transport
@@ -2125,7 +2327,7 @@ class SettingsScreen(ModalScreen[None]):
             ):
                 selected_transport = "lan"
 
-        # Validate keybindings
+        # Validate keybindings (Rust-backed canonicalization & conflict detection)
         keybindings: dict[str, str] = {}
         assigned_keys: dict[str, str] = {}
 
@@ -2137,7 +2339,7 @@ class SettingsScreen(ModalScreen[None]):
                         f"[bold #f85149]Error: Key for '{label}' cannot be empty.[/bold #f85149]"
                     )
                     inp.focus()
-                    indicator.set_unsaved("Validation Error")
+                    indicator.set_validation_error()
                     return
                 try:
                     raw_key = normalize_keybinding(inp.value, action)
@@ -2146,7 +2348,7 @@ class SettingsScreen(ModalScreen[None]):
                         f"[bold #f85149]Invalid key for '{label}': {exc}[/bold #f85149]"
                     )
                     inp.focus()
-                    indicator.set_unsaved("Validation Error")
+                    indicator.set_validation_error()
                     return
 
                 if raw_key in assigned_keys:
@@ -2155,7 +2357,7 @@ class SettingsScreen(ModalScreen[None]):
                         f"[bold #f85149]Key conflict: '{raw_key}' is assigned to both '{conflict_label}' and '{label}'.[/bold #f85149]"
                     )
                     inp.focus()
-                    indicator.set_unsaved("Validation Error")
+                    indicator.set_validation_error()
                     return
 
                 assigned_keys[raw_key] = label
@@ -2171,8 +2373,13 @@ class SettingsScreen(ModalScreen[None]):
             if self.query_one("#radio-density-compact", RadioButton).value:
                 density = "compact"
 
+        base_theme = "midnight"
+        with contextlib.suppress(Exception):
+            if self.query_one("#radio-theme-platinum-black", RadioButton).value:
+                base_theme = "platinum_black"
+
         accent = "blue"
-        for acc in ("blue", "cyan", "emerald", "purple"):
+        for acc in ACCENT_CHOICES:
             with contextlib.suppress(Exception):
                 if self.query_one(f"#radio-accent-{acc}", RadioButton).value:
                     accent = acc
@@ -2188,6 +2395,45 @@ class SettingsScreen(ModalScreen[None]):
         with contextlib.suppress(Exception):
             debug = bool(self.query_one("#settings-switch-debug", Switch).value)
 
+        # Selected security mode
+        security_mode = "normal"
+        with contextlib.suppress(Exception):
+            if self.query_one("#radio-security-maximum", RadioButton).value:
+                security_mode = "maximum"
+
+        # Authoritative Rust cross-field validation
+        if self._native_settings is not None:
+            try:
+                draft_payload = {
+                    "nickname": nick,
+                    "debug": debug,
+                    "density": density,
+                    "show_timestamps": timestamps,
+                    "base_theme": base_theme,
+                    "accent": accent,
+                    "transport": selected_transport,
+                    "security_mode": security_mode,
+                    "max_hops": hops,
+                    "inter_fragment_delay_ms": delay,
+                    "lan_discovery_port": udp_port,
+                    "lan_tcp_port": tcp_port,
+                    "keybindings": keybindings,
+                }
+                self._native_settings.update_draft_from_json(json.dumps(draft_payload))
+                issues = self._native_settings.validate_draft()
+                if issues:
+                    first_msg = issues[0].get("message", "Validation failed.")
+                    hint.update(f"[bold #f85149]Error: {first_msg}[/bold #f85149]")
+                    indicator.set_validation_error()
+                    return
+                self._native_settings.save(persist_to_disk=False)
+            except ValueError as exc:
+                hint.update(f"[bold #f85149]Error: {exc}[/bold #f85149]")
+                indicator.set_validation_error()
+                return
+
+        indicator.set_saving()
+
         # Update and atomically persist configuration
         storage: StorageInterface = (
             self._custom_storage
@@ -2198,12 +2444,6 @@ class SettingsScreen(ModalScreen[None]):
             self._custom_config or getattr(self.app, "config", None) or AppConfig()
         )
 
-        # Selected security mode
-        security_mode = "normal"
-        with contextlib.suppress(Exception):
-            if self.query_one("#radio-security-maximum", RadioButton).value:
-                security_mode = "maximum"
-
         cfg.nickname = nick
         cfg.max_hops = hops
         cfg.inter_fragment_delay_ms = delay
@@ -2213,6 +2453,7 @@ class SettingsScreen(ModalScreen[None]):
         cfg.security_mode = security_mode
         cfg.keybindings = keybindings
         cfg.density = density
+        cfg.base_theme = base_theme
         cfg.accent = accent
         cfg.show_timestamps = timestamps
         cfg.debug = debug
@@ -2223,25 +2464,31 @@ class SettingsScreen(ModalScreen[None]):
         except Exception as e:
             logger.error("Failed persisting settings to disk: %s", e)
             hint.update(f"[bold #f85149]Filesystem Error: {e}[/bold #f85149]")
-            indicator.set_unsaved("Save Failed!")
+            indicator.set_error()
             return
 
-        # Handle startup shortcut on Windows if toggled
+        # Handle startup shortcut on Windows only when the user actually toggled it
         if sys.platform == "win32":
             try:
-                startup_switch = self.query_one(
-                    "#settings-switch-startup", Switch
-                ).value
-                from bitchat.platform.startup import (
-                    disable_startup,
-                    enable_startup,
-                    is_startup_enabled,
+                startup_switch = bool(
+                    self.query_one("#settings-switch-startup", Switch).value
                 )
+                initial_startup = (
+                    bool(self._initial_snapshot.get("startup", startup_switch))
+                    if self._initial_snapshot is not None
+                    else not startup_switch
+                )
+                if startup_switch != initial_startup:
+                    from bitchat.platform.startup import (
+                        disable_startup,
+                        enable_startup,
+                        is_startup_enabled,
+                    )
 
-                if startup_switch and not is_startup_enabled():
-                    enable_startup()
-                elif not startup_switch and is_startup_enabled():
-                    disable_startup()
+                    if startup_switch and not is_startup_enabled():
+                        enable_startup()
+                    elif not startup_switch and is_startup_enabled():
+                        disable_startup()
             except Exception as e:
                 logger.debug("Startup shortcut update note: %s", e)
 
@@ -2264,6 +2511,10 @@ class SettingsScreen(ModalScreen[None]):
         self.current_delay_ms = delay
         self.current_transport = selected_transport
         self.current_keybindings = keybindings
+        self.current_base_theme = base_theme
+        self.current_accent = accent
+        self.current_density = density
+        self._preview_appearance(base_theme, accent, density)
 
         self._initial_snapshot = self._capture_form_values()
         self.has_unsaved_changes = False
@@ -2281,21 +2532,27 @@ class SettingsScreen(ModalScreen[None]):
             transport=selected_transport,
             density=density,
             accent=accent,
+            base_theme=base_theme,
         )
         self.app.post_message(msg)
         self.dismiss()
 
     def _handle_cancel_or_back(self) -> None:
-        """Handle Cancel or Back navigation with confirmation if dirty."""
+        """Handle Cancel or Back navigation with confirmation if dirty and preview revert."""
         if self.has_unsaved_changes:
 
             def _on_confirm(discard: bool | None) -> None:
                 if discard:
+                    if self._native_settings is not None:
+                        with contextlib.suppress(Exception):
+                            self._native_settings.cancel()
+                    self._revert_appearance_preview()
                     self.has_unsaved_changes = False
                     self.dismiss()
 
             self.app.push_screen(UnsavedChangesModal(), _on_confirm)
         else:
+            self._revert_appearance_preview()
             self.dismiss()
 
     def action_dismiss_modal(self) -> None:

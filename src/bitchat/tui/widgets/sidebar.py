@@ -91,9 +91,7 @@ class PeerSidebar(Widget):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="identity-card"):
-            yield Label(
-                "[bold #58a6ff]Local Node [#public][/bold #58a6ff]", id="identity-title"
-            )
+            yield Label("Local Node [#public]", id="identity-title")
             yield Static(self._render_identity_card(), id="identity-box")
 
         yield Label(

@@ -150,6 +150,7 @@ PeerSidebar {
 }
 
 ChatView {
+    width: 100%;
     height: 1fr;
     background: #080a0f;
     border: round #22283a;
@@ -158,6 +159,7 @@ ChatView {
     border-title-color: #58a6ff;
     layout: vertical;
     padding: 0 1;
+    margin: 0;
 }
 
 #chat-log {
@@ -176,6 +178,7 @@ ChatView {
    Input Area & Command Palette (Subtle Dark Borders)
    ------------------------------------------------------------------------------ */
 #input-container {
+    width: 100%;
     height: auto;
     layout: vertical;
     background: #080a0f;
@@ -211,8 +214,9 @@ AutocompletePalette {
 }
 
 MessageInput {
+    width: 100%;
     height: 3;
-    background: #0f121c;
+    background: #080a0f;
     border: round #22283a;
     color: #e6edf3;
     padding: 0 1;
@@ -220,8 +224,18 @@ MessageInput {
 }
 
 MessageInput:focus {
-    border: round #28334e;
-    background: #121624;
+    border: round #22283a;
+    background: #080a0f;
+}
+
+MessageInput > .input--cursor {
+    background: #e6edf3;
+    color: #080a0f;
+    text-style: bold;
+}
+
+MessageInput > .input--placeholder {
+    color: #6e7681;
 }
 
 /* ------------------------------------------------------------------------------
@@ -547,12 +561,23 @@ Input {
     background: #0f121c;
     border: round #22283a;
     color: #e6edf3;
-    margin-bottom: 1;
+    margin-bottom: 0;
 }
 
 Input:focus {
     border: round #28334e;
     background: #121624;
+}
+
+/* Re-assert pixel-aligned chat composer after generic Input rules (zero blue focus border) */
+#message-input,
+#message-input:focus {
+    width: 100%;
+    height: 3;
+    background: #080a0f;
+    border: round #22283a;
+    margin: 0;
+    padding: 0 1;
 }
 
 RadioSet {
@@ -694,262 +719,8 @@ RadioSet > RadioButton:focus {
 .density-compact MessageInput {
     height: 3;
     padding: 0 1;
-}
-
-/* ------------------------------------------------------------------------------
-   Accent Themes (Centralized 4-Theme Token Integration)
-   ------------------------------------------------------------------------------ */
-
-/* Theme 1: Midnight Blue */
-.accent-blue #header-brand,
-.accent-blue #identity-title,
-.accent-blue #settings-title,
-.accent-blue #edit-theme-title,
-.accent-blue #peers-title,
-.accent-blue .settings-field-label {
-    color: #58a6ff;
-}
-.accent-blue PeerSidebar {
-    border-title-color: #58a6ff;
-}
-.accent-blue ChatView {
-    border-title-color: #58a6ff;
-}
-.accent-blue #edit-theme-dialog {
-    border: round #28334e;
-    background: #0f121c;
-}
-.accent-blue #edit-theme-form {
+    margin: 0;
     border: round #22283a;
-    background: #080a0f;
-}
-.accent-blue #edit-theme-hint {
-    color: #8b949e;
-}
-.accent-blue MessageInput:focus,
-.accent-blue Input:focus,
-.accent-blue RadioSet:focus {
-    border: round #28334e;
-    background: #121624;
-}
-.accent-blue .cat-nav-btn.active-cat {
-    color: #58a6ff;
-    border-left: wide #58a6ff;
-    background: #161b26;
-}
-.accent-blue .cat-nav-btn:focus {
-    color: #ffffff;
-    border-left: wide #58a6ff;
-    background: #202838;
-}
-.accent-blue #settings-active-cat-badge {
-    color: #58a6ff;
-}
-.accent-blue DataTable > .datatable--cursor {
-    background: #1e2438;
-    color: #58a6ff;
-}
-.accent-blue #autocomplete-option-list > .option-list--option-highlighted {
-    background: #1e2438;
-    color: #58a6ff;
-}
-.accent-blue #status-line-target {
-    color: #58a6ff;
-}
-.accent-blue #status-actions-grid Button:focus,
-.accent-blue #peers-footer-buttons Button:focus,
-.accent-blue #edit-theme-footer-buttons Button:focus {
-    background: #202838;
-    color: #58a6ff;
-}
-
-/* Theme 2: Cyber Cyan */
-.accent-cyan #header-brand,
-.accent-cyan #identity-title,
-.accent-cyan #settings-title,
-.accent-cyan #edit-theme-title,
-.accent-cyan #peers-title,
-.accent-cyan .settings-field-label {
-    color: #39c5cf;
-}
-.accent-cyan PeerSidebar {
-    border-title-color: #39c5cf;
-}
-.accent-cyan ChatView {
-    border-title-color: #39c5cf;
-}
-.accent-cyan #edit-theme-dialog {
-    border: round #1d3840;
-    background: #0a161c;
-}
-.accent-cyan #edit-theme-form {
-    border: round #1d3840;
-    background: #060d10;
-}
-.accent-cyan #edit-theme-hint {
-    color: #70979e;
-}
-.accent-cyan MessageInput:focus,
-.accent-cyan Input:focus,
-.accent-cyan RadioSet:focus {
-    border: round #1d3840;
-    background: #0c1b22;
-}
-.accent-cyan .cat-nav-btn.active-cat {
-    color: #39c5cf;
-    border-left: wide #39c5cf;
-    background: #0f2028;
-}
-.accent-cyan .cat-nav-btn:focus {
-    color: #ffffff;
-    border-left: wide #39c5cf;
-    background: #14303c;
-}
-.accent-cyan #settings-active-cat-badge {
-    color: #39c5cf;
-}
-.accent-cyan DataTable > .datatable--cursor {
-    background: #10262e;
-    color: #39c5cf;
-}
-.accent-cyan #autocomplete-option-list > .option-list--option-highlighted {
-    background: #10262e;
-    color: #39c5cf;
-}
-.accent-cyan #status-line-target {
-    color: #39c5cf;
-}
-.accent-cyan #status-actions-grid Button:focus,
-.accent-cyan #peers-footer-buttons Button:focus,
-.accent-cyan #edit-theme-footer-buttons Button:focus {
-    background: #14303c;
-    color: #39c5cf;
-}
-
-/* Theme 3: Terminal Emerald */
-.accent-emerald #header-brand,
-.accent-emerald #identity-title,
-.accent-emerald #settings-title,
-.accent-emerald #edit-theme-title,
-.accent-emerald #peers-title,
-.accent-emerald .settings-field-label {
-    color: #56d364;
-}
-.accent-emerald PeerSidebar {
-    border-title-color: #56d364;
-}
-.accent-emerald ChatView {
-    border-title-color: #56d364;
-}
-.accent-emerald #edit-theme-dialog {
-    border: round #1d3a24;
-    background: #0a180f;
-}
-.accent-emerald #edit-theme-form {
-    border: round #1d3a24;
-    background: #060f09;
-}
-.accent-emerald #edit-theme-hint {
-    color: #6e9674;
-}
-.accent-emerald MessageInput:focus,
-.accent-emerald Input:focus,
-.accent-emerald RadioSet:focus {
-    border: round #1d3a24;
-    background: #0c1d10;
-}
-.accent-emerald .cat-nav-btn.active-cat {
-    color: #56d364;
-    border-left: wide #56d364;
-    background: #0f2416;
-}
-.accent-emerald .cat-nav-btn:focus {
-    color: #ffffff;
-    border-left: wide #56d364;
-    background: #15331c;
-}
-.accent-emerald #settings-active-cat-badge {
-    color: #56d364;
-}
-.accent-emerald DataTable > .datatable--cursor {
-    background: #13261a;
-    color: #56d364;
-}
-.accent-emerald #autocomplete-option-list > .option-list--option-highlighted {
-    background: #13261a;
-    color: #56d364;
-}
-.accent-emerald #status-line-target {
-    color: #56d364;
-}
-.accent-emerald #status-actions-grid Button:focus,
-.accent-emerald #peers-footer-buttons Button:focus,
-.accent-emerald #edit-theme-footer-buttons Button:focus {
-    background: #15331c;
-    color: #56d364;
-}
-
-/* Theme 4: Amethyst Purple */
-.accent-purple #header-brand,
-.accent-purple #identity-title,
-.accent-purple #settings-title,
-.accent-purple #edit-theme-title,
-.accent-purple #peers-title,
-.accent-purple .settings-field-label {
-    color: #bc8cff;
-}
-.accent-purple PeerSidebar {
-    border-title-color: #bc8cff;
-}
-.accent-purple ChatView {
-    border-title-color: #bc8cff;
-}
-.accent-purple #edit-theme-dialog {
-    border: round #392557;
-    background: #140d1f;
-}
-.accent-purple #edit-theme-form {
-    border: round #392557;
-    background: #0c0812;
-}
-.accent-purple #edit-theme-hint {
-    color: #8e7a9e;
-}
-.accent-purple MessageInput:focus,
-.accent-purple Input:focus,
-.accent-purple RadioSet:focus {
-    border: round #392557;
-    background: #160e24;
-}
-.accent-purple .cat-nav-btn.active-cat {
-    color: #bc8cff;
-    border-left: wide #bc8cff;
-    background: #1c122c;
-}
-.accent-purple .cat-nav-btn:focus {
-    color: #ffffff;
-    border-left: wide #bc8cff;
-    background: #2a1b42;
-}
-.accent-purple #settings-active-cat-badge {
-    color: #bc8cff;
-}
-.accent-purple DataTable > .datatable--cursor {
-    background: #271b3d;
-    color: #bc8cff;
-}
-.accent-purple #autocomplete-option-list > .option-list--option-highlighted {
-    background: #271b3d;
-    color: #bc8cff;
-}
-.accent-purple #status-line-target {
-    color: #bc8cff;
-}
-.accent-purple #status-actions-grid Button:focus,
-.accent-purple #peers-footer-buttons Button:focus,
-.accent-purple #edit-theme-footer-buttons Button:focus {
-    background: #2a1b42;
-    color: #bc8cff;
 }
 
 /* ==============================================================================
@@ -1437,7 +1208,7 @@ ConnectionModal {
 SettingsScreen {
     align: center middle;
     padding: 1 2;
-    background: rgba(8, 10, 15, 0.85);
+    background: #080a0f;
 }
 
 #settings-dialog {
@@ -1861,4 +1632,683 @@ FirewallRepairConfirmModal {
     grid-columns: 1fr 1fr 1fr 1fr;
     grid-rows: 1;
     grid-gutter: 0;
+}
+
+#telemetry-footer-buttons.five-col {
+    width: 96;
+    grid-size: 5 1;
+    grid-columns: 1fr 1fr 1fr 1fr 1fr;
+}
+
+/* ==============================================================================
+   v0.4.2 Settings Redesign Components & Visual Hierarchy
+   ============================================================================== */
+.settings-section-header {
+    text-style: bold;
+    height: 1;
+    margin-bottom: 0;
+    text-align: left;
+}
+
+.settings-divider {
+    height: 1;
+    width: 100%;
+    border-top: solid #1b2030;
+    margin: 1 0 0 0;
+}
+
+.settings-group-title {
+    text-style: bold;
+    color: #c9d1d9;
+    margin-top: 1;
+    margin-bottom: 0;
+}
+
+.settings-field-help {
+    color: #8b949e;
+    margin-bottom: 1;
+}
+
+.settings-inline-actions {
+    height: auto;
+    min-height: 1;
+    margin: 1 0;
+    layout: horizontal;
+    align: left middle;
+}
+
+#settings-form Collapsible {
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 1 0 0 0;
+}
+
+#settings-form Collapsible > .collapsible--title {
+    color: #8b949e;
+    text-style: bold;
+}
+
+#settings-save-indicator.state-saving {
+    background: transparent;
+    color: #8b949e;
+}
+
+#settings-save-indicator.state-error {
+    background: transparent;
+    color: #f85149;
+}
+
+/* ==============================================================================
+   v0.4.2 Base Theme: Platinum Black (True Black + Deep Graphite Surfaces)
+   ============================================================================== */
+.theme-platinum-black Screen,
+.theme-platinum-black #main-body,
+.theme-platinum-black #chat-column,
+.theme-platinum-black ChatView,
+.theme-platinum-black #chat-log,
+.theme-platinum-black #input-container,
+.theme-platinum-black PeerSidebar,
+.theme-platinum-black .peer-list-view,
+.theme-platinum-black .peer-list-view > ListItem,
+.theme-platinum-black #home-screen-container,
+.theme-platinum-black #peers-screen-container,
+.theme-platinum-black #peers-table,
+.theme-platinum-black #peers-empty-container,
+.theme-platinum-black #commands-screen-container,
+.theme-platinum-black #commands-table,
+.theme-platinum-black #shortcuts-table,
+.theme-platinum-black #telemetry-screen-container,
+.theme-platinum-black #help-table,
+.theme-platinum-black #peer-info-card,
+.theme-platinum-black #edit-theme-form,
+.theme-platinum-black RadioSet {
+    background: #000000;
+    color: #e8eaed;
+}
+
+.theme-platinum-black HeaderWidget,
+.theme-platinum-black #peers-top-header,
+.theme-platinum-black #commands-top-header,
+.theme-platinum-black #telemetry-top-header {
+    background: #050507;
+    border-bottom: solid #191b22;
+    color: #c5cad3;
+}
+
+.theme-platinum-black StatusBar,
+.theme-platinum-black #peers-action-bar,
+.theme-platinum-black #commands-action-bar,
+.theme-platinum-black #telemetry-action-bar {
+    background: #050507;
+    border-top: solid #191b22;
+    color: #c5cad3;
+}
+
+.theme-platinum-black #settings-category-nav {
+    background: #060709;
+    border-right: solid #191b22;
+}
+
+.theme-platinum-black #home-dashboard,
+.theme-platinum-black #connection-dialog,
+.theme-platinum-black #settings-dialog,
+.theme-platinum-black #settings-form,
+.theme-platinum-black #edit-theme-dialog,
+.theme-platinum-black #help-dialog,
+.theme-platinum-black #peer-info-dialog,
+.theme-platinum-black #unsaved-changes-dialog,
+.theme-platinum-black #fw-confirm-dialog,
+.theme-platinum-black .telemetry-card,
+.theme-platinum-black #identity-card,
+.theme-platinum-black AutocompletePalette,
+.theme-platinum-black #autocomplete-option-list {
+    background: #090a0c;
+    color: #e8eaed;
+}
+
+.theme-platinum-black #home-dashboard,
+.theme-platinum-black #connection-dialog,
+.theme-platinum-black #settings-dialog,
+.theme-platinum-black #edit-theme-dialog,
+.theme-platinum-black #help-dialog,
+.theme-platinum-black #peer-info-dialog,
+.theme-platinum-black #fw-confirm-dialog,
+.theme-platinum-black .telemetry-card,
+.theme-platinum-black PeerSidebar,
+.theme-platinum-black ChatView,
+.theme-platinum-black #peers-table,
+.theme-platinum-black #peers-empty-container,
+.theme-platinum-black #commands-table,
+.theme-platinum-black #shortcuts-table,
+.theme-platinum-black #help-table,
+.theme-platinum-black #peer-info-card,
+.theme-platinum-black #edit-theme-form,
+.theme-platinum-black RadioSet,
+.theme-platinum-black AutocompletePalette {
+    border: round #242730;
+}
+
+.theme-platinum-black SettingsScreen {
+    background: #000000;
+}
+
+.theme-platinum-black ConnectionModal,
+.theme-platinum-black HelpScreen,
+.theme-platinum-black PeerInfoModal,
+.theme-platinum-black EditThemeModal,
+.theme-platinum-black BLEErrorModal,
+.theme-platinum-black UnsavedChangesModal,
+.theme-platinum-black FirewallRepairConfirmModal {
+    background: rgba(0, 0, 0, 0.90);
+}
+
+.theme-platinum-black Input,
+.theme-platinum-black .settings-cat-section Input,
+.theme-platinum-black #peer-connect-input {
+    background: #0c0d10;
+    border: solid #242730;
+    color: #e8eaed;
+}
+
+.theme-platinum-black #message-input,
+.theme-platinum-black #message-input:focus {
+    background: #000000;
+    border: round #242730;
+    color: #e8eaed;
+    margin: 0;
+    padding: 0 1;
+}
+
+.theme-platinum-black #message-input > .input--cursor {
+    background: #e8eaed;
+    color: #000000;
+    text-style: bold;
+}
+
+.theme-platinum-black .safe-ident-display {
+    background: #0d0e12;
+    border: solid #242730;
+    color: #c5cad3;
+}
+
+.theme-platinum-black Button,
+.theme-platinum-black #settings-actions-left Button,
+.theme-platinum-black #settings-actions-left #btn-settings-save {
+    background: #14161b;
+    color: #e8eaed;
+}
+
+.theme-platinum-black Button:hover,
+.theme-platinum-black #settings-actions-left Button:hover,
+.theme-platinum-black .cat-nav-btn:hover {
+    background: #1f222a;
+    color: #ffffff;
+}
+
+.theme-platinum-black Button:disabled,
+.theme-platinum-black #peers-footer-buttons Button:disabled {
+    background: #0c0d10;
+    color: #565b66;
+}
+
+.theme-platinum-black .settings-divider,
+.theme-platinum-black #settings-footer-bar,
+.theme-platinum-black #edit-theme-footer-bar,
+.theme-platinum-black #help-actions {
+    border-top: solid #191b22;
+}
+
+.theme-platinum-black .settings-cat-intro,
+.theme-platinum-black .settings-field-help,
+.theme-platinum-black .settings-note,
+.theme-platinum-black .cat-nav-header,
+.theme-platinum-black .cat-nav-btn,
+.theme-platinum-black #home-subtitle,
+.theme-platinum-black #home-nav-hint,
+.theme-platinum-black #conn-subtitle,
+.theme-platinum-black #peers-empty-subtitle,
+.theme-platinum-black #telemetry-header-runtime,
+.theme-platinum-black .telem-note {
+    color: #8b909a;
+}
+
+.theme-platinum-black .settings-cat-section Label,
+.theme-platinum-black .settings-kb-label,
+.theme-platinum-black .telem-row,
+.theme-platinum-black #peers-empty-title,
+.theme-platinum-black #unsaved-desc,
+.theme-platinum-black #fw-confirm-desc {
+    color: #e8eaed;
+}
+
+.theme-platinum-black #settings-form,
+.theme-platinum-black #chat-log {
+    scrollbar-color: #2b2f3a;
+}
+
+/* ==============================================================================
+   v0.4.2 Complete Application-Wide Accent Overrides (ZERO Hardcoded Global Blue)
+   Covers: Logo/Wordmark, Home, Connect, Settings, Peers, Commands, Telemetry,
+           Chat, Modals, Focus Outlines, Scrollbars, Selection, and Buttons
+   ============================================================================== */
+
+/* Accent 1: Midnight Blue (#58a6ff) */
+.accent-blue #home-wordmark,
+.accent-blue .menu-item.selected,
+.accent-blue .menu-item:hover,
+.accent-blue #conn-title,
+.accent-blue .conn-menu-item.selected,
+.accent-blue .conn-menu-item:hover,
+.accent-blue #header-brand,
+.accent-blue #identity-title,
+.accent-blue #settings-title,
+.accent-blue #settings-active-cat-badge,
+.accent-blue .settings-section-header,
+.accent-blue .settings-field-label,
+.accent-blue #edit-theme-title,
+.accent-blue #peers-title,
+.accent-blue #commands-title,
+.accent-blue #telemetry-title,
+.accent-blue .telemetry-card .card-header,
+.accent-blue #help-title,
+.accent-blue #peer-info-title,
+.accent-blue #status-line-target {
+    color: #58a6ff;
+}
+.accent-blue PeerSidebar,
+.accent-blue ChatView,
+.accent-blue AutocompletePalette,
+.accent-blue #help-dialog,
+.accent-blue #peer-info-dialog,
+.accent-blue #edit-theme-dialog,
+.accent-blue #settings-dialog {
+    border-title-color: #58a6ff;
+}
+.accent-blue .cat-nav-btn.active-cat {
+    color: #58a6ff;
+    border-left: wide #58a6ff;
+    background: #161b26;
+}
+.accent-blue.theme-platinum-black .cat-nav-btn.active-cat {
+    background: #0e1929;
+}
+.accent-blue .cat-nav-btn:focus {
+    color: #ffffff;
+    border-left: wide #58a6ff;
+    background: #202838;
+}
+.accent-blue.theme-platinum-black .cat-nav-btn:focus {
+    background: #15253d;
+}
+.accent-blue .settings-cat-section Input:focus,
+.accent-blue #peer-connect-input:focus,
+.accent-blue RadioSet:focus {
+    border: solid #58a6ff;
+}
+.accent-blue Button:focus,
+.accent-blue Button.-active,
+.accent-blue #settings-actions-left Button:focus,
+.accent-blue #commands-footer-buttons Button:focus,
+.accent-blue #telemetry-footer-buttons Button:focus,
+.accent-blue #fw-confirm-footer-buttons Button:focus,
+.accent-blue #unsaved-actions Button:focus {
+    background: #15253d;
+    color: #58a6ff;
+    text-style: bold;
+}
+.accent-blue #btn-unsaved-stay {
+    background: #1f4b8f;
+    color: #ffffff;
+}
+.accent-blue DataTable > .datatable--cursor,
+.accent-blue #autocomplete-option-list > .option-list--option-highlighted {
+    background: #1e2438;
+    color: #58a6ff;
+}
+.accent-blue.theme-platinum-black DataTable > .datatable--cursor,
+.accent-blue.theme-platinum-black #autocomplete-option-list > .option-list--option-highlighted {
+    background: #0e1929;
+    color: #58a6ff;
+}
+.accent-blue #settings-form,
+.accent-blue #chat-log {
+    scrollbar-color-hover: #58a6ff;
+    scrollbar-color-active: #388bfd;
+}
+
+/* Accent 2: Cyber Cyan (#39c5cf) */
+.accent-cyan #home-wordmark,
+.accent-cyan .menu-item.selected,
+.accent-cyan .menu-item:hover,
+.accent-cyan #conn-title,
+.accent-cyan .conn-menu-item.selected,
+.accent-cyan .conn-menu-item:hover,
+.accent-cyan #header-brand,
+.accent-cyan #identity-title,
+.accent-cyan #settings-title,
+.accent-cyan #settings-active-cat-badge,
+.accent-cyan .settings-section-header,
+.accent-cyan .settings-field-label,
+.accent-cyan #edit-theme-title,
+.accent-cyan #peers-title,
+.accent-cyan #commands-title,
+.accent-cyan #telemetry-title,
+.accent-cyan .telemetry-card .card-header,
+.accent-cyan #help-title,
+.accent-cyan #peer-info-title,
+.accent-cyan #status-line-target {
+    color: #39c5cf;
+}
+.accent-cyan PeerSidebar,
+.accent-cyan ChatView,
+.accent-cyan AutocompletePalette,
+.accent-cyan #help-dialog,
+.accent-cyan #peer-info-dialog,
+.accent-cyan #edit-theme-dialog,
+.accent-cyan #settings-dialog {
+    border-title-color: #39c5cf;
+}
+.accent-cyan .cat-nav-btn.active-cat {
+    color: #39c5cf;
+    border-left: wide #39c5cf;
+    background: #0f2028;
+}
+.accent-cyan.theme-platinum-black .cat-nav-btn.active-cat {
+    background: #0b1c20;
+}
+.accent-cyan .cat-nav-btn:focus {
+    color: #ffffff;
+    border-left: wide #39c5cf;
+    background: #14303c;
+}
+.accent-cyan.theme-platinum-black .cat-nav-btn:focus {
+    background: #11282e;
+}
+.accent-cyan .settings-cat-section Input:focus,
+.accent-cyan #peer-connect-input:focus,
+.accent-cyan RadioSet:focus {
+    border: solid #39c5cf;
+}
+.accent-cyan Button:focus,
+.accent-cyan Button.-active,
+.accent-cyan #settings-actions-left Button:focus,
+.accent-cyan #commands-footer-buttons Button:focus,
+.accent-cyan #telemetry-footer-buttons Button:focus,
+.accent-cyan #fw-confirm-footer-buttons Button:focus,
+.accent-cyan #unsaved-actions Button:focus {
+    background: #11282e;
+    color: #39c5cf;
+    text-style: bold;
+}
+.accent-cyan #btn-unsaved-stay {
+    background: #175c63;
+    color: #ffffff;
+}
+.accent-cyan DataTable > .datatable--cursor,
+.accent-cyan #autocomplete-option-list > .option-list--option-highlighted {
+    background: #10262e;
+    color: #39c5cf;
+}
+.accent-cyan.theme-platinum-black DataTable > .datatable--cursor,
+.accent-cyan.theme-platinum-black #autocomplete-option-list > .option-list--option-highlighted {
+    background: #0b1c20;
+    color: #39c5cf;
+}
+.accent-cyan #settings-form,
+.accent-cyan #chat-log {
+    scrollbar-color-hover: #39c5cf;
+    scrollbar-color-active: #2ba8b3;
+}
+
+/* Accent 3: Terminal Emerald (#56d364) */
+.accent-emerald #home-wordmark,
+.accent-emerald .menu-item.selected,
+.accent-emerald .menu-item:hover,
+.accent-emerald #conn-title,
+.accent-emerald .conn-menu-item.selected,
+.accent-emerald .conn-menu-item:hover,
+.accent-emerald #header-brand,
+.accent-emerald #identity-title,
+.accent-emerald #settings-title,
+.accent-emerald #settings-active-cat-badge,
+.accent-emerald .settings-section-header,
+.accent-emerald .settings-field-label,
+.accent-emerald #edit-theme-title,
+.accent-emerald #peers-title,
+.accent-emerald #commands-title,
+.accent-emerald #telemetry-title,
+.accent-emerald .telemetry-card .card-header,
+.accent-emerald #help-title,
+.accent-emerald #peer-info-title,
+.accent-emerald #status-line-target {
+    color: #56d364;
+}
+.accent-emerald PeerSidebar,
+.accent-emerald ChatView,
+.accent-emerald AutocompletePalette,
+.accent-emerald #help-dialog,
+.accent-emerald #peer-info-dialog,
+.accent-emerald #edit-theme-dialog,
+.accent-emerald #settings-dialog {
+    border-title-color: #56d364;
+}
+.accent-emerald .cat-nav-btn.active-cat {
+    color: #56d364;
+    border-left: wide #56d364;
+    background: #0f2416;
+}
+.accent-emerald.theme-platinum-black .cat-nav-btn.active-cat {
+    background: #0c1d11;
+}
+.accent-emerald .cat-nav-btn:focus {
+    color: #ffffff;
+    border-left: wide #56d364;
+    background: #15331c;
+}
+.accent-emerald.theme-platinum-black .cat-nav-btn:focus {
+    background: #122b19;
+}
+.accent-emerald .settings-cat-section Input:focus,
+.accent-emerald #peer-connect-input:focus,
+.accent-emerald RadioSet:focus {
+    border: solid #56d364;
+}
+.accent-emerald Button:focus,
+.accent-emerald Button.-active,
+.accent-emerald #settings-actions-left Button:focus,
+.accent-emerald #commands-footer-buttons Button:focus,
+.accent-emerald #telemetry-footer-buttons Button:focus,
+.accent-emerald #fw-confirm-footer-buttons Button:focus,
+.accent-emerald #unsaved-actions Button:focus {
+    background: #122b19;
+    color: #56d364;
+    text-style: bold;
+}
+.accent-emerald #btn-unsaved-stay {
+    background: #1f6b2c;
+    color: #ffffff;
+}
+.accent-emerald DataTable > .datatable--cursor,
+.accent-emerald #autocomplete-option-list > .option-list--option-highlighted {
+    background: #13261a;
+    color: #56d364;
+}
+.accent-emerald.theme-platinum-black DataTable > .datatable--cursor,
+.accent-emerald.theme-platinum-black #autocomplete-option-list > .option-list--option-highlighted {
+    background: #0c1d11;
+    color: #56d364;
+}
+.accent-emerald #settings-form,
+.accent-emerald #chat-log {
+    scrollbar-color-hover: #56d364;
+    scrollbar-color-active: #3fb950;
+}
+
+/* Accent 4: Amethyst Purple (#bc8cff) */
+.accent-purple #home-wordmark,
+.accent-purple .menu-item.selected,
+.accent-purple .menu-item:hover,
+.accent-purple #conn-title,
+.accent-purple .conn-menu-item.selected,
+.accent-purple .conn-menu-item:hover,
+.accent-purple #header-brand,
+.accent-purple #identity-title,
+.accent-purple #settings-title,
+.accent-purple #settings-active-cat-badge,
+.accent-purple .settings-section-header,
+.accent-purple .settings-field-label,
+.accent-purple #edit-theme-title,
+.accent-purple #peers-title,
+.accent-purple #commands-title,
+.accent-purple #telemetry-title,
+.accent-purple .telemetry-card .card-header,
+.accent-purple #help-title,
+.accent-purple #peer-info-title,
+.accent-purple #status-line-target {
+    color: #bc8cff;
+}
+.accent-purple PeerSidebar,
+.accent-purple ChatView,
+.accent-purple AutocompletePalette,
+.accent-purple #help-dialog,
+.accent-purple #peer-info-dialog,
+.accent-purple #edit-theme-dialog,
+.accent-purple #settings-dialog {
+    border-title-color: #bc8cff;
+}
+.accent-purple .cat-nav-btn.active-cat {
+    color: #bc8cff;
+    border-left: wide #bc8cff;
+    background: #1c122c;
+}
+.accent-purple.theme-platinum-black .cat-nav-btn.active-cat {
+    background: #181026;
+}
+.accent-purple .cat-nav-btn:focus {
+    color: #ffffff;
+    border-left: wide #bc8cff;
+    background: #2a1b42;
+}
+.accent-purple.theme-platinum-black .cat-nav-btn:focus {
+    background: #221636;
+}
+.accent-purple .settings-cat-section Input:focus,
+.accent-purple #peer-connect-input:focus,
+.accent-purple RadioSet:focus {
+    border: solid #bc8cff;
+}
+.accent-purple Button:focus,
+.accent-purple Button.-active,
+.accent-purple #settings-actions-left Button:focus,
+.accent-purple #commands-footer-buttons Button:focus,
+.accent-purple #telemetry-footer-buttons Button:focus,
+.accent-purple #fw-confirm-footer-buttons Button:focus,
+.accent-purple #unsaved-actions Button:focus {
+    background: #221636;
+    color: #bc8cff;
+    text-style: bold;
+}
+.accent-purple #btn-unsaved-stay {
+    background: #5c3399;
+    color: #ffffff;
+}
+.accent-purple DataTable > .datatable--cursor,
+.accent-purple #autocomplete-option-list > .option-list--option-highlighted {
+    background: #271b3d;
+    color: #bc8cff;
+}
+.accent-purple.theme-platinum-black DataTable > .datatable--cursor,
+.accent-purple.theme-platinum-black #autocomplete-option-list > .option-list--option-highlighted {
+    background: #181026;
+    color: #bc8cff;
+}
+.accent-purple #settings-form,
+.accent-purple #chat-log {
+    scrollbar-color-hover: #bc8cff;
+    scrollbar-color-active: #a371f7;
+}
+
+/* Accent 5: Restrained Platinum (#e2e8f0) */
+.accent-platinum #home-wordmark,
+.accent-platinum .menu-item.selected,
+.accent-platinum .menu-item:hover,
+.accent-platinum #conn-title,
+.accent-platinum .conn-menu-item.selected,
+.accent-platinum .conn-menu-item:hover,
+.accent-platinum #header-brand,
+.accent-platinum #identity-title,
+.accent-platinum #settings-title,
+.accent-platinum #settings-active-cat-badge,
+.accent-platinum .settings-section-header,
+.accent-platinum .settings-field-label,
+.accent-platinum #edit-theme-title,
+.accent-platinum #peers-title,
+.accent-platinum #commands-title,
+.accent-platinum #telemetry-title,
+.accent-platinum .telemetry-card .card-header,
+.accent-platinum #help-title,
+.accent-platinum #peer-info-title,
+.accent-platinum #status-line-target {
+    color: #e2e8f0;
+}
+.accent-platinum PeerSidebar,
+.accent-platinum ChatView,
+.accent-platinum AutocompletePalette,
+.accent-platinum #help-dialog,
+.accent-platinum #peer-info-dialog,
+.accent-platinum #edit-theme-dialog,
+.accent-platinum #settings-dialog {
+    border-title-color: #e2e8f0;
+}
+.accent-platinum .cat-nav-btn.active-cat {
+    color: #e2e8f0;
+    border-left: wide #e2e8f0;
+    background: #222733;
+}
+.accent-platinum.theme-platinum-black .cat-nav-btn.active-cat {
+    background: #1c1e24;
+}
+.accent-platinum .cat-nav-btn:focus {
+    color: #ffffff;
+    border-left: wide #e2e8f0;
+    background: #2a303f;
+}
+.accent-platinum.theme-platinum-black .cat-nav-btn:focus {
+    background: #262932;
+}
+.accent-platinum .settings-cat-section Input:focus,
+.accent-platinum #peer-connect-input:focus,
+.accent-platinum RadioSet:focus {
+    border: solid #e2e8f0;
+}
+.accent-platinum Button:focus,
+.accent-platinum Button.-active,
+.accent-platinum #settings-actions-left Button:focus,
+.accent-platinum #commands-footer-buttons Button:focus,
+.accent-platinum #telemetry-footer-buttons Button:focus,
+.accent-platinum #fw-confirm-footer-buttons Button:focus,
+.accent-platinum #unsaved-actions Button:focus {
+    background: #262932;
+    color: #e2e8f0;
+    text-style: bold;
+}
+.accent-platinum #btn-unsaved-stay {
+    background: #3a3f4b;
+    color: #ffffff;
+}
+.accent-platinum DataTable > .datatable--cursor,
+.accent-platinum #autocomplete-option-list > .option-list--option-highlighted {
+    background: #222733;
+    color: #e2e8f0;
+}
+.accent-platinum.theme-platinum-black DataTable > .datatable--cursor,
+.accent-platinum.theme-platinum-black #autocomplete-option-list > .option-list--option-highlighted {
+    background: #1c1e24;
+    color: #e2e8f0;
+}
+.accent-platinum #settings-form,
+.accent-platinum #chat-log {
+    scrollbar-color-hover: #e2e8f0;
+    scrollbar-color-active: #cbd5e1;
 }

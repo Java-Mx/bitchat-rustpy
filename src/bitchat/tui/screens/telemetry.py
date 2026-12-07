@@ -7,8 +7,10 @@ import contextlib
 import datetime
 import logging
 import sys
+import tempfile
 import time
 import tracemalloc
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from textual.binding import Binding
@@ -17,11 +19,13 @@ from textual.screen import Screen
 from textual.widgets import Button, Collapsible, Label, Static
 
 from bitchat import __version__
+from bitchat._native import HAS_NATIVE_CORE, _core
 from bitchat.network.adapter import (
     get_cached_network_info_snapshot,
     get_network_info_snapshot,
 )
 from bitchat.transport.base import TransportError, TransportType
+from bitchat.tui.theme import get_app_theme_tokens
 
 if TYPE_CHECKING:
     from textual.app import ComposeResult
@@ -40,6 +44,7 @@ class TelemetryScreen(Screen[None]):
         Binding("r", "refresh_telemetry", "Refresh", priority=True),
         Binding("b", "retry_ble", "Retry Bluetooth", priority=True),
         Binding("l", "retry_lan", "Retry LAN", priority=True),
+        Binding("e", "export_report", "Export Report", priority=True),
     ]
 
     def __init__(self, **kwargs: Any) -> None:
@@ -58,10 +63,12 @@ class TelemetryScreen(Screen[None]):
         self._lan_retry_worker: Any | None = None
 
     def compose(self) -> ComposeResult:
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
         with Vertical(id="telemetry-screen-container"):
             with Horizontal(id="telemetry-top-header"):
                 yield Label(
-                    "[bold #58a6ff]BitChat — System Telemetry[/bold #58a6ff]",
+                    f"[bold {accent}]BitChat — System Telemetry[/bold {accent}]",
                     id="telemetry-title",
                 )
                 yield Static(id="telemetry-header-runtime")
@@ -205,6 +212,12 @@ class TelemetryScreen(Screen[None]):
                             "[dim #8b949e]Private keys are encrypted and never exposed in the UI or telemetry.[/dim #8b949e]",
                             classes="telem-note",
                         )
+                        with Horizontal(classes="settings-inline-actions"):
+                            yield Button(
+                                "Export Sanitized Diagnostics [E]",
+                                id="btn-telem-export",
+                                classes="action-btn",
+                            )
 
             with (
                 Horizontal(id="telemetry-action-bar"),
@@ -229,6 +242,21 @@ class TelemetryScreen(Screen[None]):
                     classes="action-btn",
                 )
                 yield Button("Back (Esc)", id="btn-telem-back", classes="action-btn")
+
+    def refresh_theme_header(self) -> None:
+        """Update header markup color to match active theme accent without full telemetry rebuild."""
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
+        with contextlib.suppress(Exception):
+            self.query_one("#telemetry-title", Label).update(
+                f"[bold {accent}]BitChat — System Telemetry[/bold {accent}]"
+            )
+
+    def on_screen_resume(self) -> None:
+        sync_fn = getattr(self.app, "sync_screen_theme_if_stale", None)
+        if callable(sync_fn):
+            sync_fn(self)
+        self.refresh_theme_header()
 
     def on_mount(self) -> None:
         """Render cached state immediately and schedule any stale OS query."""
@@ -430,17 +458,67 @@ class TelemetryScreen(Screen[None]):
             else "[dim #8b949e]○ Idle / Inactive[/dim #8b949e]"
         )
 
+        # Rust NativeTelemetryEngine classifies BLE Central/Peripheral independently
+        # and produces honest degraded-capability wording without hiding errors.
+        native_telem = self._get_telemetry_engine()
+        ble_native_summary: dict[str, Any] | None = None
+        if native_telem is not None:
+            with contextlib.suppress(Exception):
+                failed_stage = (
+                    bt_telem.get("failed_stage")
+                    or gatt_telem.get("failed_stage")
+                    or (last_ble_event.stage if last_ble_event else None)
+                )
+                native_code = (
+                    bt_telem.get("error_code")
+                    if bt_telem.get("error_code") is not None
+                    else gatt_telem.get("error_code")
+                )
+                if native_code is None and last_ble_event is not None:
+                    native_code = last_ble_event.native_error_code
+                hresult_val = (
+                    bt_telem.get("hresult")
+                    or gatt_telem.get("hresult")
+                    or (last_ble_event.hresult if last_ble_event else None)
+                )
+                ble_native_summary = native_telem.update_ble_status(
+                    adapter_available=bool(adapter_avail),
+                    adapter_state=str(adapter_state_str),
+                    central_active=bool(is_scanning),
+                    central_supported=bool(bt_telem.get("central_supported", True)),
+                    peripheral_active=bool(is_adv),
+                    peripheral_failed=bool(peripheral_failure),
+                    backend_name=str(backend_name),
+                    failed_stage=str(failed_stage) if failed_stage else None,
+                    native_error_code=int(native_code)
+                    if isinstance(native_code, int)
+                    else None,
+                    hresult=str(hresult_val) if hresult_val else None,
+                    raw_error=str(last_error) if last_error else None,
+                )
+
         with contextlib.suppress(Exception):
-            self.query_one("#telem-summary-ble-radio", Static).update(
-                f"[{'✓' if adapter_avail else '—' if adapter_checked else '?'}] "
-                f"Bluetooth radio: "
-                f"{radio_summary}; adapter: {adapter_summary}"
-            )
-            self.query_one("#telem-summary-ble-roles", Static).update(
-                f"[{'✓' if is_scanning else '—'}] BLE Central: "
-                f"{'Active' if is_scanning else 'Inactive'}; "
-                f"Peripheral: {peripheral_summary}"
-            )
+            if ble_native_summary is not None:
+                headline = ble_native_summary["headline"]
+                roles_line = ble_native_summary["roles_line"]
+                self.query_one("#telem-summary-ble-radio", Static).update(
+                    f"[{'✓' if adapter_avail else '—' if adapter_checked else '?'}] "
+                    f"{headline} — radio {radio_summary}; adapter: {adapter_summary}"
+                )
+                self.query_one("#telem-summary-ble-roles", Static).update(
+                    f"[{'✓' if is_scanning else '—'}] {roles_line}"
+                )
+            else:
+                self.query_one("#telem-summary-ble-radio", Static).update(
+                    f"[{'✓' if adapter_avail else '—' if adapter_checked else '?'}] "
+                    f"Bluetooth radio: "
+                    f"{radio_summary}; adapter: {adapter_summary}"
+                )
+                self.query_one("#telem-summary-ble-roles", Static).update(
+                    f"[{'✓' if is_scanning else '—'}] BLE Central: "
+                    f"{'Active' if is_scanning else 'Inactive'}; "
+                    f"Peripheral: {peripheral_summary}"
+                )
             self.query_one("#telem-summary-ble-gatt", Static).update(
                 f"[{'✓' if gatt_telem.get('service_registered') else '—'}] "
                 f"GATT Service: "
@@ -450,22 +528,26 @@ class TelemetryScreen(Screen[None]):
             self.query_one("#telem-summary-ble-peers", Static).update(
                 f"[✓] Connected BLE peers: {bt_telem.get('connected_peers_count', 0)}"
             )
-            if peripheral_failure:
+            if ble_native_summary and ble_native_summary.get("warning_message"):
+                error_summary = f"Warning: {ble_native_summary['warning_message']}"
+            elif peripheral_failure:
                 error_summary = (
-                    "Bluetooth peripheral unavailable. "
-                    "BitChat can still scan for nearby devices."
+                    "Warning: Bluetooth peripheral unavailable. "
+                    "Device discovery may still work in Central mode."
                     if bt_telem.get("central_supported", True)
-                    else "Bluetooth peripheral unavailable. See technical details."
+                    else "Warning: Bluetooth peripheral unavailable. See technical details."
                 )
             elif current_ble_error:
-                error_summary = "Bluetooth unavailable. See technical details."
+                error_summary = "Warning: Bluetooth unavailable. See technical details."
             else:
                 error_summary = "No current Bluetooth peripheral error."
             self.query_one("#telem-diagnostic-summary", Static).update(
                 f"[!] {error_summary}"
             )
             self.query_one("#telem-diagnostic-summary", Static).display = bool(
-                peripheral_failure or current_ble_error
+                peripheral_failure
+                or current_ble_error
+                or (ble_native_summary and ble_native_summary.get("warning_message"))
             )
             self.query_one("#telem-ble-adapter", Static).update(
                 f"[dim #8b949e]Bluetooth Adapter   :[/dim #8b949e] {adapter_state} "
@@ -1079,6 +1161,51 @@ class TelemetryScreen(Screen[None]):
                 f"[✓] Local peer ID: {peer_id_summary}"
             )
 
+    def _get_telemetry_engine(self) -> Any | None:
+        backend = getattr(self.app, "backend", None)
+        if backend is not None and hasattr(backend, "telemetry"):
+            return backend.telemetry
+        if not hasattr(self, "_local_telem_engine"):
+            self._local_telem_engine = (
+                _core.NativeTelemetryEngine()
+                if (
+                    HAS_NATIVE_CORE
+                    and _core is not None
+                    and hasattr(_core, "NativeTelemetryEngine")
+                )
+                else None
+            )
+        return self._local_telem_engine
+
+    def export_sanitized_diagnostics(self) -> str:
+        """Generate a sanitized diagnostic report from Rust excluding keys/secrets."""
+        engine = self._get_telemetry_engine()
+        if engine is not None:
+            return str(engine.export_sanitized_report())
+        return "{}"
+
+    def action_export_report(self) -> None:
+        """Export sanitized diagnostic JSON report to user data directory."""
+        report = self.export_sanitized_diagnostics()
+        target_dir = Path.home() / ".bitchat"
+        try:
+            target_dir.mkdir(parents=True, exist_ok=True)
+            out_path = target_dir / "bitchat-diagnostics-sanitized.json"
+            out_path.write_text(report, encoding="utf-8")
+        except OSError:
+            out_path = (
+                Path(tempfile.gettempdir()) / "bitchat-diagnostics-sanitized.json"
+            )
+            with contextlib.suppress(OSError):
+                out_path.write_text(report, encoding="utf-8")
+        if hasattr(self.app, "notify"):
+            self.app.notify(
+                f"Sanitized diagnostic report exported to {out_path}",
+                title="Diagnostics Exported",
+                severity="information",
+                timeout=5,
+            )
+
     async def on_button_pressed(self, event: Button.Pressed) -> None:
         bid = event.button.id or ""
         match bid:
@@ -1091,6 +1218,9 @@ class TelemetryScreen(Screen[None]):
             case "btn-telem-retry-lan":
                 event.stop()
                 self.action_retry_lan()
+            case "btn-telem-export":
+                event.stop()
+                self.action_export_report()
             case "btn-telem-back":
                 event.stop()
                 self.action_dismiss_screen()
