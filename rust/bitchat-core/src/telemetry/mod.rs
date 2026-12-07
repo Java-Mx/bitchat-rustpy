@@ -293,43 +293,71 @@ fn truncate_summary(text: &str) -> String {
     }
 }
 
+/// Replace any contiguous run of >=64 ASCII hex digits in `line` (even when
+/// attached to `key=` or `token:` without whitespace) with `[REDACTED_HEX_SECRET]`.
+fn redact_long_hex_runs(line: &str) -> String {
+    let bytes = line.as_bytes();
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_hexdigit() {
+            let start = i;
+            while i < bytes.len() && bytes[i].is_ascii_hexdigit() {
+                i += 1;
+            }
+            if i - start >= 64 {
+                out.push_str("[REDACTED_HEX_SECRET]");
+            } else {
+                out.push_str(&line[start..i]);
+            }
+        } else {
+            // Advance one UTF-8 char safely
+            let ch = line[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
 /// Redact private keys, credentials, hex secrets, and sensitive fields from any diagnostic string.
 pub fn sanitize_text(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for line in input.lines() {
-        let lower = line.to_ascii_lowercase();
+        let hex_redacted = redact_long_hex_runs(line);
+        let lower = hex_redacted.to_ascii_lowercase();
         let has_secret_key = lower.contains("private_key")
+            || lower.contains("privkey")
             || lower.contains("x25519_private")
             || lower.contains("ed25519_private")
             || lower.contains("shared_secret")
+            || lower.contains("secret_key")
+            || lower.contains("api_key")
+            || lower.contains("access_token")
+            || lower.contains("auth_token")
             || lower.contains("password")
             || lower.contains("bearer ")
+            || lower.contains("authorization:")
+            || lower.contains("cookie:")
+            || lower.contains("credential")
             || lower.contains("message_body")
             || lower.contains("plaintext");
         if has_secret_key {
-            if let Some(idx) = line.find(':').or_else(|| line.find('=')) {
-                out.push_str(&line[..=idx]);
+            let earliest_sep = match (hex_redacted.find(':'), hex_redacted.find('=')) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (Some(a), None) => Some(a),
+                (None, Some(b)) => Some(b),
+                (None, None) => None,
+            };
+            if let Some(idx) = earliest_sep {
+                out.push_str(&hex_redacted[..=idx]);
                 out.push_str(" [REDACTED]\n");
                 continue;
             }
             out.push_str("[REDACTED_SENSITIVE_LINE]\n");
             continue;
         }
-        // Redact any standalone 64+ char hex string (32-byte key / secret material)
-        let mut redacted_tokens = Vec::new();
-        for tok in line.split_whitespace() {
-            let trimmed_tok = tok.trim_matches(|c: char| {
-                matches!(c, '"' | '\'' | ',' | ';' | '(' | ')' | '{' | '}')
-            });
-            let is_long_hex =
-                trimmed_tok.len() >= 64 && trimmed_tok.bytes().all(|b| b.is_ascii_hexdigit());
-            if is_long_hex {
-                redacted_tokens.push("[REDACTED_HEX_SECRET]".to_string());
-            } else {
-                redacted_tokens.push(tok.to_string());
-            }
-        }
-        out.push_str(&redacted_tokens.join(" "));
+        out.push_str(&hex_redacted);
         out.push('\n');
     }
     out.trim_end_matches('\n').to_string()
@@ -985,11 +1013,15 @@ mod tests {
     fn test_sanitized_export_redacts_secrets_and_private_keys() {
         let mut engine = NativeTelemetryEngine::new_inner();
         let secret_hex = "a".repeat(64);
-        let raw =
-            format!("x25519_private: {secret_hex}\nnormal diagnostic with leaked key {secret_hex}");
+        let inline_hex = "b".repeat(64);
+        let raw = format!(
+            "x25519_private: {secret_hex}\nnormal diagnostic with leaked key {secret_hex}\ntoken={inline_hex} and auth_token:topsecret"
+        );
         engine.record_diagnostic_inner("ble", &raw, None, None, None, None, None, false, None);
         let report = engine.export_sanitized_report_json();
         assert!(!report.contains(&secret_hex));
+        assert!(!report.contains(&inline_hex));
+        assert!(!report.contains("topsecret"));
         assert!(report.contains("REDACTED"));
         let parsed: serde_json::Value = serde_json::from_str(&report).expect("valid JSON");
         assert_eq!(parsed["report_schema"], "bitchat-sanitized-diagnostics-v1");

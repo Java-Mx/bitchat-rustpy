@@ -265,9 +265,43 @@ pub fn normalize_connect_error(transport: TransportKind, raw_error: &str) -> (St
 }
 
 fn is_loopback_target(target: &str) -> bool {
-    let lower = target.trim().to_ascii_lowercase();
-    let host = lower.split(':').next().unwrap_or(&lower);
-    matches!(host, "127.0.0.1" | "localhost" | "::1" | "0.0.0.0")
+    let trimmed = target.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower == "localhost" || lower.starts_with("localhost:") {
+        return true;
+    }
+    // Parse standard SocketAddr (handles 127.0.0.1:41235 and [::1]:41235)
+    if let Ok(sock) = lower.parse::<std::net::SocketAddr>() {
+        let ip = sock.ip();
+        return is_loopback_or_unspecified_ip(ip);
+    }
+    // Parse raw IP or bracketed IPv6 without port (e.g. ::1, [::1], 127.0.0.2, ::ffff:127.0.0.1)
+    let stripped = lower.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(ip) = stripped.parse::<std::net::IpAddr>() {
+        return is_loopback_or_unspecified_ip(ip);
+    }
+    // Fallback for IPv4:port where port may be malformed
+    if let Some((host, _)) = lower.split_once(':') {
+        if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+            return is_loopback_or_unspecified_ip(ip);
+        }
+    }
+    false
+}
+
+fn is_loopback_or_unspecified_ip(ip: std::net::IpAddr) -> bool {
+    if ip.is_loopback() || ip.is_unspecified() {
+        return true;
+    }
+    if let std::net::IpAddr::V6(v6) = ip {
+        if let Some(v4) = v6.to_ipv4_mapped() {
+            return v4.is_loopback() || v4.is_unspecified();
+        }
+    }
+    false
 }
 
 /// Authoritative Rust Connect backend manager exposed to Python via PyO3.
@@ -1128,6 +1162,21 @@ mod tests {
         );
         assert!(mgr
             .validate_connection_request_inner("127.0.0.1:41235", TransportKind::Lan)
+            .is_err());
+        assert!(mgr
+            .validate_connection_request_inner("127.0.0.2:41235", TransportKind::Lan)
+            .is_err());
+        assert!(mgr
+            .validate_connection_request_inner("::1", TransportKind::Lan)
+            .is_err());
+        assert!(mgr
+            .validate_connection_request_inner("[::1]:41235", TransportKind::Lan)
+            .is_err());
+        assert!(mgr
+            .validate_connection_request_inner("::ffff:127.0.0.1", TransportKind::Lan)
+            .is_err());
+        assert!(mgr
+            .validate_connection_request_inner("0.0.0.0:41235", TransportKind::Lan)
             .is_err());
         assert!(mgr
             .validate_connection_request_inner("aabbccddeeff0011", TransportKind::Lan)

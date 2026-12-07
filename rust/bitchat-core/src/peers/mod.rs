@@ -128,10 +128,40 @@ fn normalize_transport(raw: &str) -> Result<String, CoreError> {
     }
 }
 
+fn is_loopback_or_unspecified_ip(ip: std::net::IpAddr) -> bool {
+    if ip.is_loopback() || ip.is_unspecified() {
+        return true;
+    }
+    if let std::net::IpAddr::V6(v6) = ip {
+        if let Some(v4) = v6.to_ipv4_mapped() {
+            return v4.is_loopback() || v4.is_unspecified();
+        }
+    }
+    false
+}
+
 fn is_loopback_addr(addr: &str) -> bool {
-    let lower = addr.trim().to_ascii_lowercase();
-    let host = lower.split(':').next().unwrap_or(&lower);
-    matches!(host, "127.0.0.1" | "localhost" | "::1" | "0.0.0.0")
+    let trimmed = addr.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower == "localhost" || lower.starts_with("localhost:") {
+        return true;
+    }
+    if let Ok(sock) = lower.parse::<std::net::SocketAddr>() {
+        return is_loopback_or_unspecified_ip(sock.ip());
+    }
+    let stripped = lower.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(ip) = stripped.parse::<std::net::IpAddr>() {
+        return is_loopback_or_unspecified_ip(ip);
+    }
+    if let Some((host, _)) = lower.split_once(':') {
+        if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+            return is_loopback_or_unspecified_ip(ip);
+        }
+    }
+    false
 }
 
 /// Authoritative Rust Peer Registry exposed to Python via PyO3.
@@ -924,6 +954,12 @@ impl NativePeerRegistry {
         Ok(list.into_any().unbind())
     }
 
+    pub fn remove_peer(&mut self, address: &str, transport: &str) -> PyResult<bool> {
+        let norm = normalize_transport(transport)?;
+        let key = Self::make_key(&norm, address);
+        Ok(self.records.remove(&key).is_some())
+    }
+
     pub fn clear_transport(&mut self, transport: &str) -> PyResult<usize> {
         let norm = normalize_transport(transport)?;
         let before = self.records.len();
@@ -1080,5 +1116,14 @@ mod tests {
                 false,
             )
             .is_err());
+
+        // IPv6 & non-.1 IPv4 loopback addresses must be rejected as self-peers
+        for loopback in ["::1", "[::1]:41235", "127.0.0.2:41235", "::ffff:127.0.0.1"] {
+            assert!(reg
+                .upsert_discovered_inner(loopback, "lan", None, None, None, Some(400.0))
+                .unwrap()
+                .is_none());
+            assert!(reg.mark_connecting_inner(loopback, "lan").is_err());
+        }
     }
 }

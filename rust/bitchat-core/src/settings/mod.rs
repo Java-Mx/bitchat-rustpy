@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use pyo3::prelude::*;
@@ -389,10 +390,21 @@ pub fn migrate_config_value(raw: &Value) -> Result<(SettingsSchema, Vec<String>)
         .map(|p| p as u16)
         .unwrap_or(DEFAULT_LAN_DISCOVERY_PORT);
 
-    let lan_tcp_port = parse_i64_value(obj.get("lan_tcp_port"))
+    let mut lan_tcp_port = parse_i64_value(obj.get("lan_tcp_port"))
         .filter(|&p| (1024..=65535).contains(&p))
         .map(|p| p as u16)
         .unwrap_or(DEFAULT_LAN_TCP_PORT);
+
+    if lan_tcp_port == lan_discovery_port {
+        lan_tcp_port = if lan_discovery_port == DEFAULT_LAN_TCP_PORT {
+            DEFAULT_LAN_DISCOVERY_PORT
+        } else {
+            DEFAULT_LAN_TCP_PORT
+        };
+        notes.push(format!(
+            "Resolved conflicting LAN UDP/TCP port {lan_discovery_port}; reassigned lan_tcp_port={lan_tcp_port}."
+        ));
+    }
 
     // Keybindings migration with conflict fallback
     let defaults_kb = default_keybindings();
@@ -793,7 +805,9 @@ pub fn atomic_write_json_file(path: &Path, cfg: &SettingsSchema) -> Result<(), C
     let serialized = serde_json::to_string_pretty(cfg)
         .map_err(|e| CoreError::configuration(format!("Failed serializing configuration: {e}")))?;
 
+    static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
     let pid = std::process::id();
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
@@ -802,7 +816,7 @@ pub fn atomic_write_json_file(path: &Path, cfg: &SettingsSchema) -> Result<(), C
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("config.json");
-    let tmp_path = path.with_file_name(format!(".{file_name}.{pid}.{stamp}.tmp"));
+    let tmp_path = path.with_file_name(format!(".{file_name}.{pid}.{stamp}.{seq}.tmp"));
 
     let write_res = (|| -> std::io::Result<()> {
         let mut f = OpenOptions::new()
@@ -1410,6 +1424,25 @@ mod tests {
         assert_eq!(loaded.nickname, "RustSaved");
         assert_eq!(loaded.base_theme, "platinum_black");
         assert_eq!(loaded.accent, "cyan");
+
+        // Rapid consecutive atomic writes must never collide on temp filename
+        for i in 0..5 {
+            mgr.draft.nickname = format!("Node{i}");
+            mgr.validate_and_commit_inner(true).unwrap();
+        }
         let _ = fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn test_migration_recovers_conflicting_lan_ports() {
+        let raw = serde_json::json!({
+            "nickname": "LegacyPorts",
+            "lan_discovery_port": 41234,
+            "lan_tcp_port": 41234
+        });
+        let (cfg, notes) = migrate_config_value(&raw).unwrap();
+        assert_ne!(cfg.lan_discovery_port, cfg.lan_tcp_port);
+        assert!(validate_settings(&cfg).is_empty());
+        assert!(notes.iter().any(|n| n.contains("conflicting LAN UDP/TCP")));
     }
 }
