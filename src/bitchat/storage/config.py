@@ -11,15 +11,20 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from bitchat._native import HAS_NATIVE_CORE, _core, raise_mapped_error
 from bitchat.crypto.identity import LocalIdentity
 from bitchat.exceptions import ConfigurationError, InvalidKeyError
 
 VALID_DENSITIES: frozenset[str] = frozenset({"comfortable", "compact"})
-VALID_ACCENTS: frozenset[str] = frozenset({"blue", "cyan", "emerald", "purple"})
+VALID_BASE_THEMES: frozenset[str] = frozenset({"midnight", "platinum_black"})
+VALID_ACCENTS: frozenset[str] = frozenset(
+    {"blue", "cyan", "emerald", "purple", "platinum"}
+)
 VALID_TRANSPORTS: frozenset[str] = frozenset({"bluetooth", "lan", "offline"})
 VALID_SECURITY_MODES: frozenset[str] = frozenset({"normal", "maximum"})
 DEFAULT_LAN_DISCOVERY_PORT = 41234
 DEFAULT_LAN_TCP_PORT = 41235
+CURRENT_CONFIG_SCHEMA_VERSION = 2
 
 DEFAULT_KEYBINDINGS: dict[str, str] = {
     "help": "f1",
@@ -83,6 +88,7 @@ class AppConfig:
     debug: bool = False
     density: str = "comfortable"
     show_timestamps: bool = True
+    base_theme: str = "midnight"
     accent: str = "blue"
     transport: str = "bluetooth"
     security_mode: str = "normal"
@@ -90,6 +96,7 @@ class AppConfig:
     inter_fragment_delay_ms: int = 20
     lan_discovery_port: int = DEFAULT_LAN_DISCOVERY_PORT
     lan_tcp_port: int = DEFAULT_LAN_TCP_PORT
+    schema_version: int = CURRENT_CONFIG_SCHEMA_VERSION
     keybindings: dict[str, str] = field(
         default_factory=lambda: DEFAULT_KEYBINDINGS.copy()
     )
@@ -98,6 +105,14 @@ class AppConfig:
     def __post_init__(self) -> None:
         if self.density not in VALID_DENSITIES:
             self.density = "comfortable"
+        if isinstance(self.base_theme, str):
+            norm_bt = self.base_theme.strip().lower().replace("-", "_")
+            if norm_bt in ("platinum_black", "platinumblack", "black", "oled"):
+                self.base_theme = "platinum_black"
+            else:
+                self.base_theme = "midnight"
+        else:
+            self.base_theme = "midnight"
         if self.accent not in VALID_ACCENTS:
             self.accent = "blue"
         if self.transport not in VALID_TRANSPORTS:
@@ -131,6 +146,7 @@ class AppConfig:
             self.nickname = self.nickname.strip()[:32]
         self.show_timestamps = _parse_bool(self.show_timestamps, True)
         self.debug = _parse_bool(self.debug, False)
+        self.schema_version = CURRENT_CONFIG_SCHEMA_VERSION
         self.keybindings = _validate_and_normalize_keybindings(self.keybindings)
         if not isinstance(self.contacts, dict):
             self.contacts = {}
@@ -183,9 +199,39 @@ class AppConfig:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "AppConfig":
-        """Instantiate configuration from a dictionary with defensive validation."""
+        """Instantiate configuration from a dict via the Rust migrator."""
         if not isinstance(data, dict):
             return cls()
+
+        if (
+            HAS_NATIVE_CORE
+            and _core is not None
+            and hasattr(_core, "migrate_settings_json_raw")
+        ):
+            try:
+                migrated = _core.migrate_settings_json_raw(json.dumps(data))
+            except ValueError as exc:
+                raise_mapped_error(exc)
+            cfg_dict = migrated["config"]
+            return cls(
+                nickname=cfg_dict["nickname"],
+                debug=cfg_dict["debug"],
+                density=cfg_dict["density"],
+                show_timestamps=cfg_dict["show_timestamps"],
+                base_theme=cfg_dict.get("base_theme", "midnight"),
+                accent=cfg_dict["accent"],
+                transport=cfg_dict["transport"],
+                security_mode=cfg_dict["security_mode"],
+                max_hops=cfg_dict["max_hops"],
+                inter_fragment_delay_ms=cfg_dict["inter_fragment_delay_ms"],
+                lan_discovery_port=cfg_dict["lan_discovery_port"],
+                lan_tcp_port=cfg_dict["lan_tcp_port"],
+                schema_version=cfg_dict.get(
+                    "schema_version", CURRENT_CONFIG_SCHEMA_VERSION
+                ),
+                keybindings=dict(cfg_dict["keybindings"]),
+                contacts=dict(cfg_dict["contacts"]),
+            )
 
         nick_val = data.get("nickname")
         nickname = (
@@ -203,6 +249,9 @@ class AppConfig:
             density = "comfortable"
 
         show_timestamps = _parse_bool(data.get("show_timestamps"), True)
+
+        bt_val = data.get("base_theme")
+        base_theme = str(bt_val).lower() if isinstance(bt_val, str) else "midnight"
 
         accent_val = data.get("accent")
         accent = str(accent_val).lower() if isinstance(accent_val, str) else "blue"
@@ -255,6 +304,7 @@ class AppConfig:
             debug=debug,
             density=density,
             show_timestamps=show_timestamps,
+            base_theme=base_theme,
             accent=accent,
             transport=transport,
             security_mode=security_mode,

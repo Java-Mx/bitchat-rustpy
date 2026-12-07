@@ -31,6 +31,12 @@ pub enum CoreErrorKind {
     BleConnection,
     BleGatt,
     BleTransport,
+    Configuration,
+    Validation,
+    Command,
+    Lifecycle,
+    Peer,
+    Telemetry,
     Value,
 }
 
@@ -63,6 +69,12 @@ impl CoreErrorKind {
             Self::BleConnection => "BLEConnectionError",
             Self::BleGatt => "BLEGATTError",
             Self::BleTransport => "BLETransportError",
+            Self::Configuration => "ConfigurationError",
+            Self::Validation => "ValidationError",
+            Self::Command => "CommandError",
+            Self::Lifecycle => "LifecycleError",
+            Self::Peer => "PeerError",
+            Self::Telemetry => "TelemetryError",
             Self::Value => "ValueError",
         }
     }
@@ -184,6 +196,30 @@ impl CoreError {
 
     pub fn ble_transport(msg: impl Into<String>) -> Self {
         Self::new(CoreErrorKind::BleTransport, msg)
+    }
+
+    pub fn configuration(msg: impl Into<String>) -> Self {
+        Self::new(CoreErrorKind::Configuration, msg)
+    }
+
+    pub fn validation(msg: impl Into<String>) -> Self {
+        Self::new(CoreErrorKind::Validation, msg)
+    }
+
+    pub fn command(msg: impl Into<String>) -> Self {
+        Self::new(CoreErrorKind::Command, msg)
+    }
+
+    pub fn lifecycle(msg: impl Into<String>) -> Self {
+        Self::new(CoreErrorKind::Lifecycle, msg)
+    }
+
+    pub fn peer(msg: impl Into<String>) -> Self {
+        Self::new(CoreErrorKind::Peer, msg)
+    }
+
+    pub fn telemetry(msg: impl Into<String>) -> Self {
+        Self::new(CoreErrorKind::Telemetry, msg)
     }
 
     pub fn value_err(msg: impl Into<String>) -> Self {

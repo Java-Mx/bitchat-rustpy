@@ -5,12 +5,15 @@ from __future__ import annotations
 from typing import Any, NoReturn
 
 from bitchat.exceptions import (
+    ApplicationError,
     AuthenticationError,
     BLEConnectionError,
     BLEError,
     BLEGATTError,
     BLEScanError,
     BLETransportError,
+    CommandError,
+    ConfigurationError,
     CorruptPaddingError,
     CryptoError,
     DecryptionError,
@@ -78,6 +81,12 @@ _ERROR_MAP: dict[str, type[Exception]] = {
     "BLEConnectionError": BLEConnectionError,
     "BLEGATTError": BLEGATTError,
     "BLETransportError": BLETransportError,
+    "ConfigurationError": ConfigurationError,
+    "ValidationError": ValueError,
+    "CommandError": CommandError,
+    "LifecycleError": ApplicationError,
+    "PeerError": ValueError,
+    "TelemetryError": ApplicationError,
     "ValueError": ValueError,
 }
 

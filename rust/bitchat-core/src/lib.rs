@@ -1,6 +1,9 @@
 use pyo3::prelude::*;
 
+pub mod application;
 pub mod ble;
+pub mod commands;
+pub mod connect;
 pub mod crypto;
 pub mod engine;
 pub mod errors;
@@ -9,7 +12,10 @@ pub mod framing;
 pub mod lan;
 pub mod mesh;
 pub mod noise;
+pub mod peers;
 pub mod protocol;
+pub mod settings;
+pub mod telemetry;
 
 #[pyfunction]
 fn native_core_version() -> &'static str {
@@ -126,6 +132,24 @@ fn _bitchat_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(ble::probe_native_ble_adapter_raw, m)?)?;
     m.add_class::<ble::NativeBleConnectionEngine>()?;
     m.add_class::<ble::NativeBleTransportManager>()?;
+
+    // Native Rust Application Logic Backend (Phase 4.2 / v0.4.2)
+    m.add_class::<connect::NativeConnectManager>()?;
+    m.add_function(wrap_pyfunction!(settings::normalize_keybinding_raw, m)?)?;
+    m.add_function(wrap_pyfunction!(settings::resolve_theme_tokens_raw, m)?)?;
+    m.add_function(wrap_pyfunction!(settings::migrate_settings_json_raw, m)?)?;
+    m.add_class::<settings::NativeSettingsManager>()?;
+    m.add_class::<peers::NativePeerRegistry>()?;
+    m.add_function(wrap_pyfunction!(commands::parse_command_raw, m)?)?;
+    m.add_function(wrap_pyfunction!(commands::get_command_suggestions_raw, m)?)?;
+    m.add_class::<commands::NativeCommandEngine>()?;
+    m.add_function(wrap_pyfunction!(
+        telemetry::sanitize_diagnostic_text_raw,
+        m
+    )?)?;
+    m.add_class::<telemetry::NativeTelemetryEngine>()?;
+    m.add_class::<application::lifecycle::NativeShutdownCoordinator>()?;
+    m.add_class::<application::NativeApplicationBackend>()?;
 
     Ok(())
 }

@@ -6,6 +6,7 @@ import asyncio
 import sys
 from typing import TYPE_CHECKING, Any, TextIO
 
+from bitchat._native import HAS_NATIVE_CORE, _core
 from bitchat.app.session_coordinator import SessionCoordinator
 from bitchat.commands.parser import Command, CommandParser, CommandType
 from bitchat.exceptions import ApplicationError, ConfigurationError
@@ -46,6 +47,16 @@ class Application:
         self.ble_server: BLEServer | None = ble_server
         self.coordinator: SessionCoordinator | None = coordinator
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._lifecycle: Any | None = (
+            _core.NativeShutdownCoordinator()
+            if (
+                HAS_NATIVE_CORE
+                and _core is not None
+                and hasattr(_core, "NativeShutdownCoordinator")
+            )
+            else None
+        )
+        self.last_shutdown_report: dict[str, Any] | None = None
 
     def _run_async(self, coro: Any) -> Any:
         """Execute coroutine in the running loop or this app's persistent loop.
@@ -94,6 +105,8 @@ class Application:
             self.config = AppConfig()
 
         self.is_running = True
+        if self._lifecycle is not None:
+            self._lifecycle.mark_running()
         self.stdout.write("BitChat\n")
         self.stdout.write(
             "No chat session initialized. Available commands: "
@@ -102,19 +115,43 @@ class Application:
         self.stdout.flush()
 
     def shutdown(self) -> None:
-        """Perform clean application shutdown."""
+        """Perform deterministic shutdown via Rust NativeShutdownCoordinator."""
         if not self.is_running:
             return
         self.is_running = False
 
+        lc = self._lifecycle
+        if lc is not None and not lc.begin_shutdown("cli_shutdown"):
+            return
+
         if self.coordinator is not None:
+            if lc is not None:
+                lc.start_phase("disconnect_active_sessions")
+                lc.start_phase("stop_ble_transport")
+                lc.start_phase("stop_lan_transport")
             # Stop even when start() failed part-way: it is idempotent and releases
             # adapter monitors, scanners, and sockets a failed start left behind.
             self._run_async(self.coordinator.stop())
+            if lc is not None:
+                lc.complete_phase("disconnect_active_sessions", "completed")
+                lc.complete_phase("stop_ble_transport", "completed")
+                lc.complete_phase("stop_lan_transport", "completed")
 
+        if lc is not None:
+            lc.start_phase("cancel_background_tasks")
         self._close_loop()
+        if lc is not None:
+            lc.complete_phase("cancel_background_tasks", "completed")
+            lc.start_phase("flush_persistent_state")
 
         self.storage.close()
+        if lc is not None:
+            lc.complete_phase("flush_persistent_state", "completed")
+            lc.zeroize_sensitive()
+            lc.start_phase("close_backend_services")
+            lc.complete_phase("close_backend_services", "completed")
+            self.last_shutdown_report = dict(lc.finalize_shutdown())
+
         self.stdout.write("Goodbye!\n")
         self.stdout.flush()
 
