@@ -363,35 +363,35 @@
         </div>
       </div>
 
-      <!-- Stage 7: Reserved for Separate Future Discussion -->
+      <!-- Stage 7: Custom Rust Frontend Prototype & v0.5.0 Native Migration -->
       <div class="roadmap-phase-card">
         <div class="phase-header">
           <div>
-            <span class="phase-badge phase-planned">STAGE 7: RESERVED FOR SEPARATE FUTURE DISCUSSION</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">100% Native Rust Application (Not Scheduled for v0.4.x)</h2>
+            <span class="phase-badge phase-planned">STAGE 7: PROTOTYPE &rarr; OWNER APPROVAL GATE &rarr; v0.5.0</span>
+            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Custom Native Rust Frontend (No Ratatui) &amp; Standalone v0.5.0 Release</h2>
           </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">Requires Explicit Approval</span>
+          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">Gated by Owner Review</span>
         </div>
         <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Only after Stages 4–6 reach full feature and test parity: replace the Python Textual UI and CLI with a standalone native Rust application, removing Python, PyO3, and Maturin completely.
+          Developed in an isolated crate (<code>rust/bitchat-frontend/</code>, binary <code>bitchat-rust-ui</code>) directly on top of the PyO3-free shared Rust backend. Python/Textual remains the production application until the project owner explicitly inspects and approves feature parity, visual parity, and benchmarks before authorizing Python removal for <code>v0.5.0</code>.
         </p>
 
         <div class="phase-items-grid">
           <div class="phase-item">
-            <div class="phase-item-title">&bull; 100% Native Rust TUI (Ratatui) &amp; CLI</div>
-            <div class="phase-item-desc">Replace Textual with a native Rust terminal UI preserving Home Screen, Peer Sidebar, Chat View, Settings, and slash commands.</div>
+            <div class="phase-item-title">&bull; Custom Crossterm Differential Renderer (No Ratatui)</div>
+            <div class="phase-item-desc">Ratatui is explicitly rejected; a custom double-buffered cell renderer reproduces BitChat's exact Textual layout, Platinum Black theme, 5 accents, and centered Settings footer.</div>
           </div>
           <div class="phase-item">
-            <div class="phase-item-title">&bull; Elimination of Python Runtime</div>
-            <div class="phase-item-desc">Single standalone native binary per supported OS/architecture with minimal memory footprint.</div>
+            <div class="phase-item-title">&bull; Zero CPython Runtime Dependency (v0.5.0)</div>
+            <div class="phase-item-desc">After approval: remove Python, Textual, PyO3, Maturin, and PyInstaller to ship standalone native binaries across Windows/WinGet, Linux, and macOS while preserving <code>~/.bitchat/</code> data.</div>
           </div>
           <div class="phase-item">
             <div class="phase-item-title">&bull; Native macOS CoreBluetooth &amp; Installers</div>
-            <div class="phase-item-desc">Native macOS BLE Peripheral support and signed native distribution bundles where supported.</div>
+            <div class="phase-item-desc">Continue Stage 5 native macOS BLE parity and cross-platform native distribution packages with verified SHA-256 checksums.</div>
           </div>
           <div class="phase-item">
-            <div class="phase-item-title">&bull; Independent Third-Party Security Audit</div>
-            <div class="phase-item-desc">Formal cryptographic review of the completed native Rust implementation.</div>
+            <div class="phase-item-title">&bull; Terminal Security &amp; Escape-Sequence Sanitization</div>
+            <div class="phase-item-desc">Strict sanitization of untrusted peer nicknames and messages to prevent terminal control-sequence injection, plus severity-based security audit before v0.5.0.</div>
           </div>
         </div>
       </div>
