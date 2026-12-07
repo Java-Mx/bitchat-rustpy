@@ -40,6 +40,18 @@ def _expect_regex(rel_path: str, pattern: str, expected: str, label: str) -> Non
         )
 
 
+def _expect_all_regex(rel_path: str, pattern: str, expected: str, label: str) -> None:
+    text = _read_text(rel_path)
+    matches = [m.group(1).strip() for m in re.finditer(pattern, text, re.MULTILINE)]
+    if not matches:
+        raise AssertionError(f"{rel_path}: missing {label} (pattern {pattern!r})")
+    mismatches = [actual for actual in matches if actual != expected]
+    if mismatches:
+        raise AssertionError(
+            f"{rel_path}: {label} mismatch: found {mismatches!r}, expected all {expected!r}"
+        )
+
+
 def check_all_versions(*, check_runtime: bool = False) -> str:
     """Validate all active release surfaces and return the authoritative version."""
     pyproject = tomllib.loads(_read_text("pyproject.toml"))
@@ -104,6 +116,12 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         r"^Applicable Release:\s*BitChat v(\S+)",
         version,
         "installer TERMS_OF_USE.txt Applicable Release",
+    )
+    _expect_regex(
+        "packaging/windows/legal/TERMS_OF_USE.txt",
+        r"not saved to disk in v(\d+\.\d+\.\d+(?:[a-zA-Z0-9_-]+)?)\.",
+        version,
+        "installer TERMS_OF_USE.txt ephemeral chat history release version",
     )
 
     # WinGet singleton + multi-file manifests
@@ -234,10 +252,138 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         "website/index.html brand-badge",
     )
     _expect_regex(
+        "website/index.html",
+        r'<span class="version-pill">Release v([^<]+)</span>',
+        version,
+        "website/index.html hero Release pill",
+    )
+    _expect_regex(
+        "website/index.html",
+        r"grounded in the verified codebase of release v(\d+\.\d+\.\d+(?:[a-zA-Z0-9_-]+)?)\.",
+        version,
+        "website/index.html core capabilities release description",
+    )
+    _expect_all_regex(
+        "website/index.html",
+        r'<span class="feature-badge badge-verified">VERIFIED v([^<]+)</span>',
+        version,
+        "website/index.html VERIFIED feature badges",
+    )
+    _expect_all_regex(
+        "website/index.html",
+        r"<td>(\d+\.\d+\.\d+(?:[a-zA-Z0-9._-]*)?)</td>",
+        version,
+        "website/index.html platform matrix version cells",
+    )
+    _expect_regex(
+        "website/index.html",
+        r"<span>Get BitChat RustPy ([^<]+)</span>",
+        version,
+        "website/index.html bottom CTA version",
+    )
+    _expect_regex(
         "website/downloads.html",
         r'<span class="brand-badge">v([^<]+)</span>',
         version,
         "website/downloads.html brand-badge",
+    )
+    _expect_regex(
+        "website/docs.html",
+        r'<span class="brand-badge">v([^<]+)</span>',
+        version,
+        "website/docs.html brand-badge",
+    )
+    _expect_regex(
+        "website/docs.html",
+        r'href="https://github\.com/Java-Mx/bitchat-rustpy/releases/tag/v([^"]+)"',
+        version,
+        "website/docs.html Production GitHub Release tag URL",
+    )
+    _expect_regex(
+        "website/docs.html",
+        r"<span>v([^<\s]+) Production GitHub Release Notes &amp; Checksums</span>",
+        version,
+        "website/docs.html Production GitHub Release Notes title",
+    )
+    _expect_regex(
+        "website/docs.html",
+        r'<span class="doc-path">releases/tag/v([^<\s]+) &rarr;</span>',
+        version,
+        "website/docs.html Production GitHub Release path label",
+    )
+
+    # Active standalone Windows download page & platform guides
+    _expect_regex(
+        "docs/download/index.html",
+        r"<title>Download BitChat ([^\s<]+) for Windows \(x64\)",
+        version,
+        "docs/download/index.html title version",
+    )
+    _expect_regex(
+        "docs/download/index.html",
+        r'<div class="meta-label">Version</div>\s*<div class="meta-value">([^<]+)</div>',
+        version,
+        "docs/download/index.html Version metadata",
+    )
+    _expect_regex(
+        "docs/download/index.html",
+        r"releases/download/v([^/]+)/BitChat-",
+        version,
+        "docs/download/index.html download tag URL",
+    )
+    _expect_all_regex(
+        "docs/download/index.html",
+        r'BitChat-([^\s<"]+)-windows-x64\.exe',
+        version,
+        "docs/download/index.html Windows installer filenames",
+    )
+    _expect_regex(
+        "docs/download/index.html",
+        r"<strong>v([^\s<]+) Highlights:</strong>",
+        version,
+        "docs/download/index.html Highlights heading",
+    )
+    _expect_regex(
+        "docs/platform/LINUX.md",
+        r"BitChat `v([^`]+)` operates across two independent local transport stacks",
+        version,
+        "docs/platform/LINUX.md runtime architecture version",
+    )
+    _expect_all_regex(
+        "docs/platform/LINUX.md",
+        r"bitchat_([^\s_]+)_amd64\.deb",
+        version,
+        "docs/platform/LINUX.md .deb package filenames",
+    )
+    _expect_all_regex(
+        "docs/platform/LINUX.md",
+        r"BitChat-([^\s-]+)-x86_64\.AppImage",
+        version,
+        "docs/platform/LINUX.md AppImage filenames",
+    )
+    _expect_regex(
+        "docs/platform/LINUX.md",
+        r"bitchat-([^\s-]+)-1\.\*\.x86_64\.rpm",
+        version,
+        "docs/platform/LINUX.md RPM filename",
+    )
+    _expect_regex(
+        "docs/platform/MACOS.md",
+        r"^# macOS Platform Support & Status \(`v([^`]+)`\)",
+        version,
+        "docs/platform/MACOS.md heading version",
+    )
+    _expect_regex(
+        "docs/platform/MACOS.md",
+        r"^## 1\. Capability Matrix on macOS \(`v([^`]+)`\)",
+        version,
+        "docs/platform/MACOS.md capability matrix version",
+    )
+    _expect_all_regex(
+        "docs/platform/MACOS.md",
+        r"bitchat-([^\s-]+)-cp312-abi3-macosx_11_0_arm64\.whl",
+        version,
+        "docs/platform/MACOS.md arm64 wheel filenames",
     )
     _expect_regex(
         "PRIVACY_POLICY.md",

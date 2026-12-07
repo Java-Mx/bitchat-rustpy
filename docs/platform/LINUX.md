@@ -6,7 +6,7 @@ This document details BitChat's Linux runtime architecture, D-Bus/BlueZ subsyste
 
 ## 1. Runtime Architecture
 
-BitChat `v0.4.1` operates across two independent local transport stacks on Linux, powered by the single authoritative native Rust core (`bitchat._bitchat_core`):
+BitChat `v0.4.2` operates across two independent local transport stacks on Linux, powered by the single authoritative native Rust core (`bitchat._bitchat_core`):
 1. **Bluetooth Low Energy (BLE) Mesh:** Powered natively in Rust via `NativeBleTransportManager` (`rust/bitchat-core/src/ble/linux_bluez.rs` using `zbus 5`) communicating directly with the Linux kernel's BlueZ daemon over the system D-Bus bus (with `dbus-fast` retained for `bitchat --configure` diagnostics and fake-BlueZ test harnesses).
 2. **Local Area Network (LAN) Mesh:** Powered natively in Rust/Tokio via `NativeLanTransportManager` (`rust/bitchat-core/src/lan/`) with POSIX `getifaddrs` interface enumeration, exact directed subnet broadcast discovery (default runtime port `41234`, configurable via `lan_discovery_port` in `~/.bitchat/config.json`), and direct framed TCP streaming connections (default runtime port `41235`, configurable via `lan_tcp_port`).
 
@@ -101,10 +101,10 @@ bitchat --configure
 - **Target:** Debian 12+, Ubuntu 22.04+, Ubuntu 24.04+, Ubuntu 26.04+, Linux Mint, Pop!_OS.
 - **Architecture:** `amd64`.
 - **Install Path:** `/usr/lib/bitchat/` with `/usr/bin/bitchat` launcher, `/usr/share/applications/bitchat.desktop`, `/usr/share/metainfo/io.github.java_mx.bitchat.metainfo.xml`, and full hicolor desktop icons (`16x16`–`512x512` PNG + scalable SVG under `/usr/share/icons/hicolor/`).
-- **Installation & Upgrade (`v0.4.1`):**
+- **Installation & Upgrade (`v0.4.2`):**
   ```bash
-  sha256sum -c bitchat_0.4.1_amd64.deb.sha256
-  sudo apt install ./bitchat_0.4.1_amd64.deb
+  sha256sum -c bitchat_0.4.2_amd64.deb.sha256
+  sudo apt install ./bitchat_0.4.2_amd64.deb
   ```
 - **Removal:**
   ```bash
@@ -119,14 +119,14 @@ bitchat --configure
 - **Manifest:** [`packaging/linux/flatpak/io.github.java_mx.bitchat.yaml`](../../packaging/linux/flatpak/io.github.java_mx.bitchat.yaml).
 - **AppStream Metainfo:** [`packaging/linux/flatpak/io.github.java_mx.bitchat.metainfo.xml`](../../packaging/linux/flatpak/io.github.java_mx.bitchat.metainfo.xml).
 
-### 3. Portable AppImage (`BitChat-0.4.1-x86_64.AppImage`)
+### 3. Portable AppImage (`BitChat-0.4.2-x86_64.AppImage`)
 - **Target:** Universal portable single-file binary.
 - **Features:** Self-contained runtime (no runtime Python `cryptography` dependency), embedded `bitchat.desktop` and `bitchat.png` icon, universal POSIX runner.
 - **Execution:**
   ```bash
-  sha256sum -c BitChat-0.4.1-x86_64.AppImage.sha256
-  chmod +x BitChat-0.4.1-x86_64.AppImage
-  ./BitChat-0.4.1-x86_64.AppImage
+  sha256sum -c BitChat-0.4.2-x86_64.AppImage.sha256
+  chmod +x BitChat-0.4.2-x86_64.AppImage
+  ./BitChat-0.4.2-x86_64.AppImage
   ```
 - **Builder:** [`packaging/linux/appimage/build_appimage.py`](../../packaging/linux/appimage/build_appimage.py).
 
@@ -146,7 +146,7 @@ bitchat --configure
   sudo systemctl enable --now bluetooth
   sudo usermod -aG bluetooth $USER
   # If installing a built RPM package:
-  sudo dnf install ./bitchat-0.4.1-1.*.x86_64.rpm
+  sudo dnf install ./bitchat-0.4.2-1.*.x86_64.rpm
   ```
 - **Firewalld Configuration:**
   ```bash

@@ -511,10 +511,10 @@ bitchat --cli
 - **Solution:** Windows Package Manager comes standard with Windows 11 and modern Windows 10 (build 17763+). If missing, install **App Installer** from the Microsoft Store, or download the latest `.msixbundle` installer directly from [microsoft/winget-cli Releases](https://github.com/microsoft/winget-cli/releases).
 
 ### 2. Package not found (`Java-Mx.BitChat`)
-- **What it means:** Your local WinGet index may be stale, or the latest `v0.4.1` manifest PR ([microsoft/winget-pkgs#498593](https://github.com/microsoft/winget-pkgs/pull/498593)) may still be propagating (`v0.4.0` is live via [microsoft/winget-pkgs#492464](https://github.com/microsoft/winget-pkgs/pull/492464)).
+- **What it means:** Your local WinGet index may be stale, or the `v0.4.2` manifest submission (pending final `v0.4.2` CI Windows installer SHA-256) may still be propagating (`v0.4.1` was submitted in [microsoft/winget-pkgs#498593](https://github.com/microsoft/winget-pkgs/pull/498593); `v0.4.0` is live via [microsoft/winget-pkgs#492464](https://github.com/microsoft/winget-pkgs/pull/492464)).
 - **Solution:**
   - Refresh WinGet sources: `winget source update`
-  - Fallback 1: Download `BitChat-0.4.1-windows-x64.exe` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.1) and run setup.
+  - Fallback 1: Download `BitChat-0.4.2-windows-x64.exe` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.2) and run setup.
   - Fallback 2: Install directly from the verified repository manifest:
     ```powershell
     winget install --manifest manifests/j/Java-Mx/BitChat/0.4.2/
@@ -1155,7 +1155,7 @@ uv run --no-sync pytest -q
 - **Support & Troubleshooting:** [`SUPPORT.md`](SUPPORT.md)
 - **Rust Migration Roadmap:** [`docs/ROADMAP.md`](docs/ROADMAP.md)
 - **`v0.4.2` Release, Migration, UI & Legal Audit Reports:** [`docs/release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](docs/release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md), [`docs/release/V0.4.2-RUST-APPLICATION-LOGIC-MIGRATION.md`](docs/release/V0.4.2-RUST-APPLICATION-LOGIC-MIGRATION.md), [`docs/release/V0.4.2-UI-AND-THEME-REDESIGN-REPORT.md`](docs/release/V0.4.2-UI-AND-THEME-REDESIGN-REPORT.md), and [`docs/legal/V0.4.2-TERMS-PRIVACY-THIRD-PARTY-AUDIT.md`](docs/legal/V0.4.2-TERMS-PRIVACY-THIRD-PARTY-AUDIT.md)
-- **`v0.4.1` Verification Report & LAN Diagnostics:** [`docs/release/V0.4.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](docs/release/V0.4.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md), [`scripts/diagnostics/windows-lan.ps1`](scripts/diagnostics/windows-lan.ps1), and [`docs/diagnostics/LAN-PACKET-CAPTURE-GUIDE.md`](docs/diagnostics/LAN-PACKET-CAPTURE-GUIDE.md) (previous releases: [`V0.4.0-RELEASE-NOTES.md`](docs/release/V0.4.0-RELEASE-NOTES.md), [`V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](docs/release/V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md), [`V0.3.5-RELEASE-NOTES.md`](docs/release/V0.3.5-RELEASE-NOTES.md), [`V0.3.4-RELEASE-NOTES.md`](docs/release/V0.3.4-RELEASE-NOTES.md))
+- **LAN Diagnostics & Historical Release Reports:** [`scripts/diagnostics/windows-lan.ps1`](scripts/diagnostics/windows-lan.ps1) and [`docs/diagnostics/LAN-PACKET-CAPTURE-GUIDE.md`](docs/diagnostics/LAN-PACKET-CAPTURE-GUIDE.md) (previous releases: [`V0.4.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](docs/release/V0.4.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md), [`V0.4.0-RELEASE-NOTES.md`](docs/release/V0.4.0-RELEASE-NOTES.md), [`V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](docs/release/V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md), [`V0.3.5-RELEASE-NOTES.md`](docs/release/V0.3.5-RELEASE-NOTES.md), [`V0.3.4-RELEASE-NOTES.md`](docs/release/V0.3.4-RELEASE-NOTES.md))
 - **Security Policy & Vulnerability Reporting:** [`SECURITY.md`](SECURITY.md) and [`docs/security/THREAT_MODEL.md`](docs/security/THREAT_MODEL.md)
 - **Privacy Policy & Data Handling:** [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md) *(Draft)* and [`docs/security/DATA_HANDLING.md`](docs/security/DATA_HANDLING.md)
 - **Terms of Use:** [`TERMS_OF_USE.md`](TERMS_OF_USE.md) *(Draft)*
@@ -1167,7 +1167,7 @@ uv run --no-sync pytest -q
 
 ## Architecture & Reference Lineage
 
-BitChat `v0.4.1` (Phase 4.1) completes the hybrid **Python + authoritative Rust (`rust/bitchat-core` / `bitchat._bitchat_core`)** transport foundation built with PyO3, Maturin, and Tokio. Rust is the **sole** production implementation of cryptography, Noise XX sessions, wire protocol encoding/decoding, fragmentation/reassembly, TCP framing, mesh routing, deduplication, rate limiting, peer state, store-and-forward queuing, ACK tracking, native BLE transport (`NativeBleTransportManager` on Windows WinRT and Linux BlueZ), and native LAN transport (`NativeLanTransportManager` across Windows, Linux, and macOS). See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/protocol/COMPATIBILITY.md`](docs/protocol/COMPATIBILITY.md).
+BitChat `v0.4.2` (Phase 4.2) expands the hybrid **Python + authoritative Rust (`rust/bitchat-core` / `bitchat._bitchat_core`)** foundation built with PyO3, Maturin, and Tokio. Rust is the **sole** production implementation of cryptography, Noise XX sessions, wire protocol encoding/decoding, fragmentation/reassembly, TCP framing, mesh routing, deduplication, rate limiting, peer state, store-and-forward queuing, ACK tracking, native BLE transport (`NativeBleTransportManager` on Windows WinRT and Linux BlueZ), native LAN transport (`NativeLanTransportManager` across Windows, Linux, and macOS), and core application logic (Connect, Settings, Peers, Commands, System Telemetry, and Shutdown). See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/protocol/COMPATIBILITY.md`](docs/protocol/COMPATIBILITY.md).
 
 ---
 

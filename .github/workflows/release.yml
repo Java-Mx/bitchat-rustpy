@@ -155,6 +155,39 @@ jobs:
           WINDOWS_SIGNING_REQUIRED: ${{ vars.WINDOWS_SIGNING_REQUIRED }}
         run: uv run python packaging/windows/build.py
 
+      - name: Validate Generated WinGet Manifests (Real SHA-256)
+        shell: pwsh
+        run: |
+          $version = (Get-Content pyproject.toml | Select-String '^version = "(.*)"').Matches.Groups[1].Value
+          $manifestDir = "manifests/j/Java-Mx/BitChat/$version"
+          $installerManifest = Join-Path $manifestDir "Java-Mx.BitChat.installer.yaml"
+          $singletonManifest = "packaging/windows/winget/Java-Mx.BitChat.yaml"
+          $installer = Get-Item "dist/BitChat-$version-windows-x64.exe"
+          $actualHash = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToUpperInvariant()
+
+          foreach ($manifestPath in @($installerManifest, $singletonManifest)) {
+            if (-not (Test-Path -LiteralPath $manifestPath)) {
+              throw "Missing freshly generated WinGet manifest: $manifestPath"
+            }
+            $content = Get-Content -LiteralPath $manifestPath -Raw
+            if ($content -match 'PENDING_WINDOWS_CI_BUILD_SHA256') {
+              throw "Placeholder PENDING_WINDOWS_CI_BUILD_SHA256 is forbidden in release manifest: $manifestPath"
+            }
+            if ($content -notmatch "InstallerSha256:\s*$actualHash\b") {
+              throw "WinGet manifest $manifestPath does not contain expected InstallerSha256 $actualHash"
+            }
+          }
+
+          winget validate --nowarn $manifestDir
+          if ($LASTEXITCODE -ne 0) {
+            throw "winget validate failed for generated multi-file manifest directory: $manifestDir"
+          }
+
+          winget validate --nowarn --manifest $singletonManifest
+          if ($LASTEXITCODE -ne 0) {
+            throw "winget validate failed for generated singleton manifest: $singletonManifest"
+          }
+
       - name: Verify Signature, Checksum & End-to-End Installer Lifecycle
         shell: pwsh
         env:
@@ -328,6 +361,32 @@ jobs:
           ls dist/*.whl || { echo "ERROR: Missing Python wheel!"; exit 1; }
           ls dist/*.tar.gz || { echo "ERROR: Missing Python sdist!"; exit 1; }
 
+          # Never permit pre-release SHA-256 placeholders in a published release
+          SINGLETON_MANIFEST="packaging/windows/winget/Java-Mx.BitChat.yaml"
+          if [ ! -f "$SINGLETON_MANIFEST" ]; then
+            echo "::error::Missing generated WinGet singleton manifest before publish: $SINGLETON_MANIFEST"
+            exit 1
+          fi
+          if grep -q "PENDING_WINDOWS_CI_BUILD_SHA256" "$SINGLETON_MANIFEST"; then
+            echo "::error::Forbidden placeholder PENDING_WINDOWS_CI_BUILD_SHA256 found in $SINGLETON_MANIFEST"
+            exit 1
+          fi
+          WIN_INSTALLER=$(ls dist/BitChat-*-windows-x64.exe | head -n 1)
+          WIN_SHA=$(sha256sum "$WIN_INSTALLER" | awk '{print toupper($1)}')
+          SINGLETON_SHA=$(grep -E 'InstallerSha256:' "$SINGLETON_MANIFEST" | awk '{print $2}' | tr -d '\r' | tr '[:lower:]' '[:upper:]')
+          if ! echo "$SINGLETON_SHA" | grep -qE '^[0-9A-F]{64}$' || [ "$SINGLETON_SHA" != "$WIN_SHA" ]; then
+            echo "::error::Pre-release WinGet singleton InstallerSha256 '$SINGLETON_SHA' does not match built installer '$WIN_SHA'"
+            exit 1
+          fi
+          for m in dist-win/manifests/j/Java-Mx/BitChat/*/Java-Mx.BitChat.installer.yaml; do
+            if [ -f "$m" ]; then
+              if grep -q "PENDING_WINDOWS_CI_BUILD_SHA256" "$m"; then
+                echo "::error::Forbidden placeholder PENDING_WINDOWS_CI_BUILD_SHA256 found in $m"
+                exit 1
+              fi
+            fi
+          done
+
       - name: Create GitHub Release & Upload All Assets
         uses: softprops/action-gh-release@v3
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -374,6 +433,10 @@ jobs:
           fi
           if [ "$MANIFEST_VER" != "$VERSION" ]; then
             echo "::error::WinGet manifest PackageVersion '$MANIFEST_VER' does not match release tag '$VERSION'"
+            exit 1
+          fi
+          if [ "$MANIFEST_SHA" = "PENDING_WINDOWS_CI_BUILD_SHA256" ]; then
+            echo "::error::Placeholder PENDING_WINDOWS_CI_BUILD_SHA256 is forbidden in a published release manifest"
             exit 1
           fi
           if [ "$MANIFEST_SHA" != "$ACTUAL_SHA" ]; then

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import re
 import shutil
 import struct
 import subprocess
@@ -353,11 +354,138 @@ def test_generate_winget_manifests(
     assert "ManifestType: singleton" in singleton_content
 
 
+PENDING_WINDOWS_SHA256_PLACEHOLDER = "PENDING_WINDOWS_CI_BUILD_SHA256"
+SYNTHETIC_WINGET_VALIDATION_SHA256 = "0" * 64
+_PENDING_SHA256_LINE_RE = re.compile(
+    r"^(\s*(?:-\s+)?InstallerSha256:\s*)PENDING_WINDOWS_CI_BUILD_SHA256(\s*)$",
+    re.MULTILINE,
+)
+
+
+def _prepare_winget_manifest_dir_for_validation(
+    manifest_dir: Path, tmp_path: Path
+) -> Path:
+    """Return manifest_dir directly unless it contains the explicit CI placeholder.
+
+    When ``Java-Mx.BitChat.installer.yaml`` contains the exact pre-release marker
+    ``InstallerSha256: PENDING_WINDOWS_CI_BUILD_SHA256``, stage a copy in
+    ``tmp_path`` with a 64-zero synthetic SHA-256 solely so ``winget validate``
+    can still verify every other manifest field without fabricating a checksum
+    in the repository. Real SHA-256 values (and any unexpected/malformed values)
+    are validated directly without modification.
+    """
+    installer_file = manifest_dir / "Java-Mx.BitChat.installer.yaml"
+    installer_text = installer_file.read_text(encoding="utf-8")
+    if not _PENDING_SHA256_LINE_RE.search(installer_text):
+        return manifest_dir
+
+    staged_dir = tmp_path / "winget_multi"
+    shutil.copytree(manifest_dir, staged_dir)
+    staged_installer = staged_dir / "Java-Mx.BitChat.installer.yaml"
+    staged_installer.write_text(
+        _PENDING_SHA256_LINE_RE.sub(
+            rf"\g<1>{SYNTHETIC_WINGET_VALIDATION_SHA256}\g<2>",
+            installer_text,
+        ),
+        encoding="utf-8",
+    )
+    return staged_dir
+
+
+def _prepare_winget_singleton_for_validation(
+    singleton_file: Path, tmp_path: Path
+) -> Path:
+    """Return singleton_file directly unless it contains the explicit CI placeholder."""
+    singleton_text = singleton_file.read_text(encoding="utf-8")
+    if not _PENDING_SHA256_LINE_RE.search(singleton_text):
+        return singleton_file
+
+    staged_dir = tmp_path / "winget_singleton"
+    staged_dir.mkdir(parents=True, exist_ok=True)
+    staged_file = staged_dir / singleton_file.name
+    staged_file.write_text(
+        _PENDING_SHA256_LINE_RE.sub(
+            rf"\g<1>{SYNTHETIC_WINGET_VALIDATION_SHA256}\g<2>",
+            singleton_text,
+        ),
+        encoding="utf-8",
+    )
+    return staged_file
+
+
+def test_winget_validation_staging_helper(tmp_path: Path) -> None:
+    """Staging substitutes only the exact pre-release placeholder and never masks real/bad hashes."""
+    src_multi = tmp_path / "src_multi"
+    src_multi.mkdir()
+    (src_multi / "Java-Mx.BitChat.yaml").write_text(
+        "PackageIdentifier: Java-Mx.BitChat\n", encoding="utf-8"
+    )
+    installer_yaml = src_multi / "Java-Mx.BitChat.installer.yaml"
+    installer_yaml.write_text(
+        f"Installers:\n  - InstallerSha256: {PENDING_WINDOWS_SHA256_PLACEHOLDER}\n",
+        encoding="utf-8",
+    )
+
+    staged_multi = _prepare_winget_manifest_dir_for_validation(
+        src_multi, tmp_path / "stage1"
+    )
+    assert staged_multi != src_multi
+    assert f"InstallerSha256: {SYNTHETIC_WINGET_VALIDATION_SHA256}" in (
+        staged_multi / "Java-Mx.BitChat.installer.yaml"
+    ).read_text(encoding="utf-8")
+    # Original committed file must remain untouched
+    assert PENDING_WINDOWS_SHA256_PLACEHOLDER in installer_yaml.read_text(
+        encoding="utf-8"
+    )
+
+    # Real SHA-256 validates directly without staging
+    real_sha = "A" * 64
+    installer_yaml.write_text(
+        f"Installers:\n  - InstallerSha256: {real_sha}\n", encoding="utf-8"
+    )
+    assert (
+        _prepare_winget_manifest_dir_for_validation(src_multi, tmp_path / "stage2")
+        == src_multi
+    )
+
+    # Malformed non-placeholder string is NOT masked
+    singleton_yaml = tmp_path / "Java-Mx.BitChat.yaml"
+    singleton_yaml.write_text(
+        "Installers:\n  - InstallerSha256: INVALID_HASH_VALUE\n", encoding="utf-8"
+    )
+    assert (
+        _prepare_winget_singleton_for_validation(singleton_yaml, tmp_path / "stage3")
+        == singleton_yaml
+    )
+
+    # Placeholder in singleton stages cleanly to tmp_path
+    singleton_yaml.write_text(
+        f"Installers:\n  - InstallerSha256: {PENDING_WINDOWS_SHA256_PLACEHOLDER}\n",
+        encoding="utf-8",
+    )
+    staged_single = _prepare_winget_singleton_for_validation(
+        singleton_yaml, tmp_path / "stage4"
+    )
+    assert staged_single != singleton_yaml
+    assert f"InstallerSha256: {SYNTHETIC_WINGET_VALIDATION_SHA256}" in (
+        staged_single.read_text(encoding="utf-8")
+    )
+    assert PENDING_WINDOWS_SHA256_PLACEHOLDER in singleton_yaml.read_text(
+        encoding="utf-8"
+    )
+
+
 @pytest.mark.skipif(
     shutil.which("winget") is None, reason="winget CLI not available on system"
 )
-def test_winget_manifest_validation() -> None:
-    """Existing generated WinGet manifests pass `winget validate`."""
+def test_winget_manifest_validation(tmp_path: Path) -> None:
+    """Existing generated WinGet manifests pass `winget validate`.
+
+    When pre-release manifests carry ``PENDING_WINDOWS_CI_BUILD_SHA256``,
+    copies them to ``tmp_path`` with a 64-zero synthetic hex checksum solely
+    to validate all remaining manifest fields. Real SHA-256 manifests are
+    validated directly without substitution.
+    """
     repo_root = Path(__file__).resolve().parent.parent.parent
     version = get_authoritative_version()
     manifest_dir = repo_root / "manifests" / "j" / "Java-Mx" / "BitChat" / version
@@ -368,9 +496,16 @@ def test_winget_manifest_validation() -> None:
     assert manifest_dir.is_dir(), f"Manifest directory {manifest_dir} does not exist"
     assert singleton_file.is_file(), f"Singleton file {singleton_file} does not exist"
 
+    target_manifest_dir = _prepare_winget_manifest_dir_for_validation(
+        manifest_dir, tmp_path
+    )
+    target_singleton_file = _prepare_winget_singleton_for_validation(
+        singleton_file, tmp_path
+    )
+
     # Validate multi-file manifest
     res_multi = subprocess.run(
-        ["winget", "validate", "--nowarn", str(manifest_dir)],
+        ["winget", "validate", "--nowarn", str(target_manifest_dir)],
         capture_output=True,
         text=True,
         check=False,
@@ -381,7 +516,7 @@ def test_winget_manifest_validation() -> None:
 
     # Validate singleton manifest
     res_single = subprocess.run(
-        ["winget", "validate", "--nowarn", "--manifest", str(singleton_file)],
+        ["winget", "validate", "--nowarn", "--manifest", str(target_singleton_file)],
         capture_output=True,
         text=True,
         check=False,
