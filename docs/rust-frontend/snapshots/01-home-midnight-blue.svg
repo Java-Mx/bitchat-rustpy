@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="952" height="594" viewBox="0 0 952 594">
+<defs><style>.t { font-family: 'Cascadia Mono','JetBrains Mono','Consolas','DejaVu Sans Mono',monospace; font-size: 14px; white-space: pre; }</style></defs>
+<rect x="0" y="0" width="952" height="594" rx="8" fill="#080a0f"/>
+<rect x="0" y="0" width="952" height="30" rx="8" fill="#14171f"/>
+<rect x="0" y="22" width="952" height="8" fill="#14171f"/>
+<circle cx="18" cy="15" r="5" fill="#f85149"/><circle cx="34" cy="15" r="5" fill="#d29922"/><circle cx="50" cy="15" r="5" fill="#3fb950"/>
+<text x="70" y="19" class="t" fill="#8b949e" font-size="12">bitchat-rust-ui • BitChat — Home Dashboard • Midnight Dark / Midnight Blue</text>
+<text x="207.2" y="127.5" class="t" fill="#22283a" xml:space="preserve">╭──────────────────────────────────────────────────────────────╮</text>
+<text x="207.2" y="145.5" class="t" fill="#22283a" xml:space="preserve">│                                                              │</text>
+<text x="207.2" y="163.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="316.4" y="163.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">█▀▀▄  ▀█▀  ▀█▀  ▄▀▀▄  █  █  ▄▀▀▄  ▀█▀</text>
+<text x="736.4" y="163.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="207.2" y="181.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="316.4" y="181.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">█▀▀▄   █    █   █     █▀▀█  █▄▄█   █</text>
+<text x="736.4" y="181.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="207.2" y="199.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="316.4" y="199.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">█▄▄▀  ▄█▄   █   ▀▄▄▀  █  █  █  █   █</text>
+<text x="736.4" y="199.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="207.2" y="217.5" class="t" fill="#22283a" xml:space="preserve">│                                                              │</text>
+<text x="207.2" y="235.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="257.6" y="235.5" class="t" fill="#8b949e" xml:space="preserve">Encrypted Peer-to-Peer Mesh • Decentralized • v0.4.2</text>
+<text x="736.4" y="235.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="207.2" y="253.5" class="t" fill="#22283a" xml:space="preserve">│                                                              │</text>
+<text x="207.2" y="271.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="240.8" y="271.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">&gt; Connect</text>
+<text x="736.4" y="271.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="207.2" y="289.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="257.6" y="289.5" class="t" fill="#e6edf3" xml:space="preserve">Peers</text>
+<text x="736.4" y="289.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="207.2" y="307.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="257.6" y="307.5" class="t" fill="#e6edf3" xml:space="preserve">Settings</text>
+<text x="736.4" y="307.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="207.2" y="325.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="257.6" y="325.5" class="t" fill="#e6edf3" xml:space="preserve">Commands</text>
+<text x="736.4" y="325.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="207.2" y="343.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="257.6" y="343.5" class="t" fill="#e6edf3" xml:space="preserve">System Telemetry</text>
+<text x="736.4" y="343.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="207.2" y="361.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="257.6" y="361.5" class="t" fill="#e6edf3" xml:space="preserve">Quit</text>
+<text x="736.4" y="361.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="207.2" y="379.5" class="t" fill="#22283a" xml:space="preserve">│                                                              │</text>
+<text x="207.2" y="397.5" class="t" fill="#22283a" xml:space="preserve">│                                                              │</text>
+<text x="207.2" y="415.5" class="t" fill="#22283a" xml:space="preserve">│                                                              │</text>
+<text x="207.2" y="433.5" class="t" fill="#22283a" xml:space="preserve">│                                                              │</text>
+<text x="207.2" y="451.5" class="t" fill="#22283a" xml:space="preserve">│                                                              │</text>
+<text x="207.2" y="469.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="291.2" y="469.5" class="t" fill="#8b949e" xml:space="preserve">↑ / ↓ Navigate     Enter Select     [Q] Quit</text>
+<text x="736.4" y="469.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="207.2" y="487.5" class="t" fill="#22283a" xml:space="preserve">│                                                              │</text>
+<text x="207.2" y="505.5" class="t" fill="#22283a" xml:space="preserve">╰──────────────────────────────────────────────────────────────╯</text>
+<text x="14.0" y="577.5" class="t" fill="#57606a" xml:space="preserve">Native Rust UI (No Ratatui) • Transport: BLUETOOTH • Peers: 0 • Theme: Midnight Dark / Midnight Blue • [F2] Th</text>
+</svg>

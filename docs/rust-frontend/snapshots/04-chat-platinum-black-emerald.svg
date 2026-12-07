@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1036" height="666" viewBox="0 0 1036 666">
+<defs><style>.t { font-family: 'Cascadia Mono','JetBrains Mono','Consolas','DejaVu Sans Mono',monospace; font-size: 14px; white-space: pre; }</style></defs>
+<rect x="0" y="0" width="1036" height="666" rx="8" fill="#050507"/>
+<rect x="0" y="0" width="1036" height="30" rx="8" fill="#14171f"/>
+<rect x="0" y="22" width="1036" height="8" fill="#14171f"/>
+<circle cx="18" cy="15" r="5" fill="#f85149"/><circle cx="34" cy="15" r="5" fill="#d29922"/><circle cx="50" cy="15" r="5" fill="#3fb950"/>
+<text x="70" y="19" class="t" fill="#8b949e" font-size="12">bitchat-rust-ui • BitChat — Encrypted Mesh Chat • Platinum Black / Terminal Emerald</text>
+<rect x="14.0" y="60.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="60.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="78.0" width="8.8" height="18.4" fill="#060709"/>
+<rect x="22.4" y="78.0" width="235.6" height="18.4" fill="#0c1d11"/>
+<rect x="257.6" y="78.0" width="8.8" height="18.4" fill="#060709"/>
+<rect x="266.0" y="78.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="96.0" width="8.8" height="18.4" fill="#060709"/>
+<rect x="22.4" y="96.0" width="235.6" height="18.4" fill="#0c1d11"/>
+<rect x="257.6" y="96.0" width="8.8" height="18.4" fill="#060709"/>
+<rect x="266.0" y="96.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="114.0" width="8.8" height="18.4" fill="#060709"/>
+<rect x="22.4" y="114.0" width="235.6" height="18.4" fill="#0c1d11"/>
+<rect x="257.6" y="114.0" width="8.8" height="18.4" fill="#060709"/>
+<rect x="266.0" y="114.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="132.0" width="8.8" height="18.4" fill="#060709"/>
+<rect x="22.4" y="132.0" width="235.6" height="18.4" fill="#0c1d11"/>
+<rect x="257.6" y="132.0" width="8.8" height="18.4" fill="#060709"/>
+<rect x="266.0" y="132.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="150.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="150.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="168.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="168.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="186.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="186.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="204.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="204.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="222.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="222.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="240.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="240.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="258.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="258.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="276.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="276.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="294.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="294.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="312.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="312.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="330.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="330.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="348.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="348.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="366.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="366.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="384.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="384.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="402.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="402.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="420.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="420.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="438.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="438.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="456.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="456.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="474.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="474.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="492.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="492.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="510.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="510.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="528.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="528.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="546.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="546.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="564.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="564.0" width="756.4" height="18.4" fill="#000000"/>
+<rect x="14.0" y="582.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="582.0" width="756.4" height="18.4" fill="#0c0d10"/>
+<rect x="14.0" y="600.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="600.0" width="25.6" height="18.4" fill="#0c0d10"/>
+<rect x="291.2" y="600.0" width="8.8" height="18.4" fill="#56d364"/>
+<rect x="299.6" y="600.0" width="722.8" height="18.4" fill="#0c0d10"/>
+<rect x="14.0" y="618.0" width="252.4" height="18.4" fill="#060709"/>
+<rect x="266.0" y="618.0" width="756.4" height="18.4" fill="#0c0d10"/>
+<text x="22.4" y="55.5" class="t" fill="#56d364" font-weight="bold" xml:space="preserve">● BitChat</text>
+<text x="106.4" y="55.5" class="t" fill="#565b66" xml:space="preserve">v0.4.2</text>
+<text x="173.6" y="55.5" class="t" fill="#c5cad3" xml:space="preserve">Secure • BLE Mesh</text>
+<text x="333.2" y="55.5" class="t" fill="#3fb950" font-weight="bold" xml:space="preserve">● 1 peer</text>
+<text x="711.2" y="55.5" class="t" fill="#8b909a" xml:space="preserve">Anonymous [31902d53 • 31902d53ce...]</text>
+<text x="14.0" y="73.5" class="t" fill="#242730" xml:space="preserve">╭─</text>
+<text x="39.2" y="73.5" class="t" fill="#56d364" font-weight="bold" xml:space="preserve">Peers (BLE Mesh)</text>
+<text x="182.0" y="73.5" class="t" fill="#242730" xml:space="preserve">─────────╮╭─</text>
+<text x="291.2" y="73.5" class="t" fill="#56d364" font-weight="bold" xml:space="preserve">#public • Mesh Broadcast</text>
+<text x="501.2" y="73.5" class="t" fill="#242730" xml:space="preserve">─────────────────────────────────────────────────────────────╮</text>
+<text x="14.0" y="91.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="30.8" y="91.5" class="t" fill="#56d364" font-weight="bold" xml:space="preserve">&gt; #public (Active)</text>
+<text x="257.6" y="91.5" class="t" fill="#242730" xml:space="preserve">││</text>
+<text x="274.4" y="91.5" class="t" fill="#8b909a" xml:space="preserve">[17:52] • Native Rust/Tokio LAN active • Noise XX E2EE ready (Zero Python, Zero</text>
+<text x="1013.6" y="91.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="14.0" y="109.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="30.8" y="109.5" class="t" fill="#f0883e" font-weight="bold" xml:space="preserve">Anonymous</text>
+<text x="257.6" y="109.5" class="t" fill="#242730" xml:space="preserve">││</text>
+<text x="274.4" y="109.5" class="t" fill="#8b909a" xml:space="preserve">Ratatui).</text>
+<text x="1013.6" y="109.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="14.0" y="127.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="30.8" y="127.5" class="t" fill="#8b909a" xml:space="preserve">ID: 31902d53ce61</text>
+<text x="257.6" y="127.5" class="t" fill="#242730" xml:space="preserve">││</text>
+<text x="274.4" y="127.5" class="t" fill="#8b909a" xml:space="preserve">[17:52] • Authenticated peer Alice (192.168.1.42:41235) via</text>
+<text x="1013.6" y="127.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="14.0" y="145.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="30.8" y="145.5" class="t" fill="#565b66" xml:space="preserve">FP: 31902d53ce61...</text>
+<text x="257.6" y="145.5" class="t" fill="#242730" xml:space="preserve">││</text>
+<text x="274.4" y="145.5" class="t" fill="#8b909a" xml:space="preserve">Noise_XX_25519_ChaChaPoly_SHA256.</text>
+<text x="1013.6" y="145.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="14.0" y="163.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="181.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="181.5" class="t" fill="#8b909a" font-weight="bold" xml:space="preserve">Connected (1)</text>
+<text x="257.6" y="181.5" class="t" fill="#242730" xml:space="preserve">││                                                                                        │</text>
+<text x="14.0" y="199.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="30.8" y="199.5" class="t" fill="#3fb950" font-weight="bold" xml:space="preserve">✓</text>
+<text x="47.6" y="199.5" class="t" fill="#ff7b72" xml:space="preserve">Alice</text>
+<text x="257.6" y="199.5" class="t" fill="#242730" xml:space="preserve">││                                                                                        │</text>
+<text x="14.0" y="217.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="235.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="235.5" class="t" fill="#8b909a" font-weight="bold" xml:space="preserve">Discovered (1)</text>
+<text x="257.6" y="235.5" class="t" fill="#242730" xml:space="preserve">││                                                                                        │</text>
+<text x="14.0" y="253.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="30.8" y="253.5" class="t" fill="#8b909a" xml:space="preserve">○ Bob-BLE (BLUETOOTH)</text>
+<text x="257.6" y="253.5" class="t" fill="#242730" xml:space="preserve">││                                                                                        │</text>
+<text x="14.0" y="271.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="289.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="307.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="325.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="343.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="361.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="379.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="397.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="415.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="433.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="451.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="469.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="487.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="505.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="523.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="541.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="559.5" class="t" fill="#242730" xml:space="preserve">│                            ││                                                                                        │</text>
+<text x="14.0" y="577.5" class="t" fill="#242730" xml:space="preserve">│                            │╰────────────────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="14.0" y="595.5" class="t" fill="#242730" xml:space="preserve">│                            │</text>
+<text x="266.0" y="595.5" class="t" fill="#1d3a24" xml:space="preserve">╭────────────────────────────────────────────────────────────────────────────────────────╮</text>
+<text x="14.0" y="613.5" class="t" fill="#242730" xml:space="preserve">│                            │</text>
+<text x="266.0" y="613.5" class="t" fill="#1d3a24" xml:space="preserve">│</text>
+<text x="274.4" y="613.5" class="t" fill="#56d364" font-weight="bold" xml:space="preserve">›</text>
+<text x="291.2" y="613.5" class="t" fill="#0c0d10" font-weight="bold" xml:space="preserve">M</text>
+<text x="299.6" y="613.5" class="t" fill="#8b909a" xml:space="preserve">essage #public or type / for commands...</text>
+<text x="1013.6" y="613.5" class="t" fill="#1d3a24" xml:space="preserve">│</text>
+<text x="14.0" y="631.5" class="t" fill="#242730" xml:space="preserve">╰────────────────────────────╯</text>
+<text x="266.0" y="631.5" class="t" fill="#1d3a24" xml:space="preserve">╰────────────────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="22.4" y="649.5" class="t" fill="#56d364" font-weight="bold" xml:space="preserve">#public • Broadcast</text>
+<text x="417.2" y="649.5" class="t" fill="#565b66" xml:space="preserve">F1 Help • F2 Theme • F3 Settings • F4 Peers • PgUp/Dn Scroll • Esc Home</text>
+</svg>

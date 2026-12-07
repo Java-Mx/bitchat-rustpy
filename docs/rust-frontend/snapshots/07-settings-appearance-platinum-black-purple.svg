@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1003" height="702" viewBox="0 0 1003 702">
+<defs><style>.t { font-family: 'Cascadia Mono','JetBrains Mono','Consolas','DejaVu Sans Mono',monospace; font-size: 14px; white-space: pre; }</style></defs>
+<rect x="0" y="0" width="1003" height="702" rx="8" fill="#000000"/>
+<rect x="0" y="0" width="1003" height="30" rx="8" fill="#14171f"/>
+<rect x="0" y="22" width="1003" height="8" fill="#14171f"/>
+<circle cx="18" cy="15" r="5" fill="#f85149"/><circle cx="34" cy="15" r="5" fill="#d29922"/><circle cx="50" cy="15" r="5" fill="#3fb950"/>
+<text x="70" y="19" class="t" fill="#8b949e" font-size="12">bitchat-rust-ui • BitChat — Settings &amp; Configuration • Platinum Black / Amethyst Purple</text>
+<rect x="47.6" y="114.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="114.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="132.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="132.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="150.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="150.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="168.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="168.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="186.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="186.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="204.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="204.0" width="17.2" height="18.4" fill="#090a0c"/>
+<rect x="291.2" y="204.0" width="647.2" height="18.4" fill="#181026"/>
+<rect x="938.0" y="204.0" width="17.2" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="222.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="222.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="240.0" width="210.4" height="18.4" fill="#221636"/>
+<rect x="257.6" y="240.0" width="8.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="240.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="258.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="258.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="276.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="276.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="294.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="294.0" width="17.2" height="18.4" fill="#090a0c"/>
+<rect x="291.2" y="294.0" width="647.2" height="18.4" fill="#181026"/>
+<rect x="938.0" y="294.0" width="17.2" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="312.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="312.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="330.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="330.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="348.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="348.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="366.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="366.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="384.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="384.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="402.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="402.0" width="17.2" height="18.4" fill="#090a0c"/>
+<rect x="291.2" y="402.0" width="647.2" height="18.4" fill="#181026"/>
+<rect x="938.0" y="402.0" width="17.2" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="420.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="420.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="438.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="438.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="456.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="456.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="474.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="474.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="492.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="492.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="510.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="510.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="528.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="528.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="546.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="546.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="47.6" y="564.0" width="218.8" height="18.4" fill="#060709"/>
+<rect x="274.4" y="564.0" width="680.8" height="18.4" fill="#090a0c"/>
+<rect x="333.2" y="600.0" width="101.2" height="18.4" fill="#1f222a"/>
+<rect x="450.8" y="600.0" width="101.2" height="18.4" fill="#14161b"/>
+<rect x="568.4" y="600.0" width="101.2" height="18.4" fill="#14161b"/>
+<text x="30.8" y="73.5" class="t" fill="#242730" xml:space="preserve">╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮</text>
+<text x="30.8" y="91.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="47.6" y="91.5" class="t" fill="#bc8cff" font-weight="bold" xml:space="preserve">BitChat Settings &amp; Configuration</text>
+<text x="786.8" y="91.5" class="t" fill="#bc8cff" font-weight="bold" xml:space="preserve">Category:</text>
+<text x="870.8" y="91.5" class="t" fill="#8b909a" xml:space="preserve">Appearance</text>
+<text x="963.2" y="91.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="30.8" y="109.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="47.6" y="109.5" class="t" fill="#191b22" xml:space="preserve">────────────────────────────────────────────────────────────────────────────────────────────────────────────</text>
+<text x="963.2" y="109.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="30.8" y="127.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="56.0" y="127.5" class="t" fill="#8b909a" font-weight="bold" xml:space="preserve">CATEGORIES</text>
+<text x="257.6" y="127.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="127.5" class="t" fill="#242730" xml:space="preserve">╭───────────────────────────────────────────────────────────────────────────────╮ │</text>
+<text x="30.8" y="145.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="145.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="145.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="291.2" y="145.5" class="t" fill="#bc8cff" font-weight="bold" xml:space="preserve">Appearance &amp; Theme</text>
+<text x="946.4" y="145.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="163.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="163.5" class="t" fill="#c5cad3" xml:space="preserve">General</text>
+<text x="257.6" y="163.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="163.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="291.2" y="163.5" class="t" fill="#8b909a" xml:space="preserve">Customize message density, base theme (Midnight / Platinum Black), and accen…</text>
+<text x="946.4" y="163.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="181.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="181.5" class="t" fill="#c5cad3" xml:space="preserve">Security &amp; Privacy</text>
+<text x="257.6" y="181.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="181.5" class="t" fill="#242730" xml:space="preserve">│                                                                               │ │</text>
+<text x="30.8" y="199.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="199.5" class="t" fill="#c5cad3" xml:space="preserve">Bluetooth</text>
+<text x="257.6" y="199.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="199.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="291.2" y="199.5" class="t" fill="#e8eaed" xml:space="preserve">Message Density (Left/Right or Enter):</text>
+<text x="946.4" y="199.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="217.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="217.5" class="t" fill="#c5cad3" xml:space="preserve">Network &amp; Connectivity</text>
+<text x="257.6" y="217.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="217.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="299.6" y="217.5" class="t" fill="#3fb950" font-weight="bold" xml:space="preserve">●</text>
+<text x="316.4" y="217.5" class="t" fill="#e8eaed" font-weight="bold" xml:space="preserve">Comfortable (Standard line spacing)</text>
+<text x="946.4" y="217.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="235.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="235.5" class="t" fill="#c5cad3" xml:space="preserve">Messaging</text>
+<text x="257.6" y="235.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="235.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="299.6" y="235.5" class="t" fill="#565b66" font-weight="bold" xml:space="preserve">○</text>
+<text x="316.4" y="235.5" class="t" fill="#c5cad3" xml:space="preserve">Compact (Tight spacing for small terminals)</text>
+<text x="946.4" y="235.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="253.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="56.0" y="253.5" class="t" fill="#bc8cff" font-weight="bold" xml:space="preserve">&gt; Appearance</text>
+<text x="257.6" y="253.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="253.5" class="t" fill="#242730" xml:space="preserve">│                                                                               │ │</text>
+<text x="30.8" y="271.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="271.5" class="t" fill="#c5cad3" xml:space="preserve">About &amp; Diagnostics</text>
+<text x="257.6" y="271.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="271.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="291.2" y="271.5" class="t" fill="#e8eaed" xml:space="preserve">Base Theme (Live Preview):</text>
+<text x="946.4" y="271.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="289.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="289.5" class="t" fill="#c5cad3" xml:space="preserve">Performance</text>
+<text x="257.6" y="289.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="289.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="299.6" y="289.5" class="t" fill="#565b66" font-weight="bold" xml:space="preserve">○</text>
+<text x="316.4" y="289.5" class="t" fill="#c5cad3" xml:space="preserve">Midnight Dark (Default)</text>
+<text x="946.4" y="289.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="307.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="307.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="307.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="299.6" y="307.5" class="t" fill="#3fb950" font-weight="bold" xml:space="preserve">●</text>
+<text x="316.4" y="307.5" class="t" fill="#e8eaed" font-weight="bold" xml:space="preserve">Platinum Black (Pure OLED #000000)</text>
+<text x="946.4" y="307.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="325.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="325.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="325.5" class="t" fill="#242730" xml:space="preserve">│                                                                               │ │</text>
+<text x="30.8" y="343.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="343.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="343.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="291.2" y="343.5" class="t" fill="#e8eaed" xml:space="preserve">Theme Accent Color (Live Preview):</text>
+<text x="946.4" y="343.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="361.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="361.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="361.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="299.6" y="361.5" class="t" fill="#565b66" font-weight="bold" xml:space="preserve">○</text>
+<text x="316.4" y="361.5" class="t" fill="#c5cad3" xml:space="preserve">Midnight Blue (Default)</text>
+<text x="946.4" y="361.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="379.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="379.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="379.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="299.6" y="379.5" class="t" fill="#565b66" font-weight="bold" xml:space="preserve">○</text>
+<text x="316.4" y="379.5" class="t" fill="#c5cad3" xml:space="preserve">Cyber Cyan</text>
+<text x="946.4" y="379.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="397.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="397.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="397.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="299.6" y="397.5" class="t" fill="#565b66" font-weight="bold" xml:space="preserve">○</text>
+<text x="316.4" y="397.5" class="t" fill="#c5cad3" xml:space="preserve">Terminal Emerald</text>
+<text x="946.4" y="397.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="415.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="415.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="415.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="299.6" y="415.5" class="t" fill="#3fb950" font-weight="bold" xml:space="preserve">●</text>
+<text x="316.4" y="415.5" class="t" fill="#e8eaed" font-weight="bold" xml:space="preserve">Amethyst Purple</text>
+<text x="946.4" y="415.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="433.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="433.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="433.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="299.6" y="433.5" class="t" fill="#565b66" font-weight="bold" xml:space="preserve">○</text>
+<text x="316.4" y="433.5" class="t" fill="#c5cad3" xml:space="preserve">Platinum Neutral</text>
+<text x="946.4" y="433.5" class="t" fill="#242730" xml:space="preserve">│ │</text>
+<text x="30.8" y="451.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="451.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="451.5" class="t" fill="#242730" xml:space="preserve">│                                                                               │ │</text>
+<text x="30.8" y="469.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="469.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="469.5" class="t" fill="#242730" xml:space="preserve">│                                                                               │ │</text>
+<text x="30.8" y="487.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="487.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="487.5" class="t" fill="#242730" xml:space="preserve">│                                                                               │ │</text>
+<text x="30.8" y="505.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="505.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="505.5" class="t" fill="#242730" xml:space="preserve">│                                                                               │ │</text>
+<text x="30.8" y="523.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="523.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="523.5" class="t" fill="#242730" xml:space="preserve">│                                                                               │ │</text>
+<text x="30.8" y="541.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="257.6" y="541.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="541.5" class="t" fill="#242730" xml:space="preserve">│                                                                               │ │</text>
+<text x="30.8" y="559.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="56.0" y="559.5" class="t" fill="#565b66" xml:space="preserve">Tab: Switch Pane</text>
+<text x="257.6" y="559.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="559.5" class="t" fill="#242730" xml:space="preserve">│                                                                               │ │</text>
+<text x="30.8" y="577.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="56.0" y="577.5" class="t" fill="#565b66" xml:space="preserve">Ctrl+S: Save • Esc</text>
+<text x="257.6" y="577.5" class="t" fill="#191b22" xml:space="preserve">│</text>
+<text x="274.4" y="577.5" class="t" fill="#242730" xml:space="preserve">╰───────────────────────────────────────────────────────────────────────────────╯ │</text>
+<text x="30.8" y="595.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="47.6" y="595.5" class="t" fill="#191b22" xml:space="preserve">────────────────────────────────────────────────────────────────────────────────────────────────────────────</text>
+<text x="963.2" y="595.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="30.8" y="613.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="366.8" y="613.5" class="t" fill="#bc8cff" font-weight="bold" xml:space="preserve">Save</text>
+<text x="476.0" y="613.5" class="t" fill="#e8eaed" xml:space="preserve">Cancel</text>
+<text x="593.6" y="613.5" class="t" fill="#e8eaed" xml:space="preserve">Reset</text>
+<text x="963.2" y="613.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="30.8" y="631.5" class="t" fill="#242730" xml:space="preserve">│                                                                                                              │</text>
+<text x="30.8" y="649.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="417.2" y="649.5" class="t" fill="#3fb950" font-weight="bold" xml:space="preserve">✓ ALL CHANGES SAVED</text>
+<text x="963.2" y="649.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="30.8" y="667.5" class="t" fill="#242730" xml:space="preserve">╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+</svg>

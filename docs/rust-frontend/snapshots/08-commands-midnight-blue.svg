@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1036" height="666" viewBox="0 0 1036 666">
+<defs><style>.t { font-family: 'Cascadia Mono','JetBrains Mono','Consolas','DejaVu Sans Mono',monospace; font-size: 14px; white-space: pre; }</style></defs>
+<rect x="0" y="0" width="1036" height="666" rx="8" fill="#080a0f"/>
+<rect x="0" y="0" width="1036" height="30" rx="8" fill="#14171f"/>
+<rect x="0" y="22" width="1036" height="8" fill="#14171f"/>
+<circle cx="18" cy="15" r="5" fill="#f85149"/><circle cx="34" cy="15" r="5" fill="#d29922"/><circle cx="50" cy="15" r="5" fill="#3fb950"/>
+<text x="70" y="19" class="t" fill="#8b949e" font-size="12">bitchat-rust-ui • BitChat — Commands &amp; Shortcuts • Midnight Dark / Midnight Blue</text>
+<rect x="22.4" y="78.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="96.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="30.8" y="96.0" width="974.8" height="18.4" fill="#161b26"/>
+<rect x="1005.2" y="96.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="114.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="132.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="996.8" y="132.0" width="17.2" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="150.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="168.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="996.8" y="168.0" width="17.2" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="186.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="204.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="996.8" y="204.0" width="17.2" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="222.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="240.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="996.8" y="240.0" width="17.2" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="258.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="276.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="996.8" y="276.0" width="17.2" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="294.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="312.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="996.8" y="312.0" width="17.2" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="330.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="348.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="996.8" y="348.0" width="17.2" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="366.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="384.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="402.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="420.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="30.8" y="420.0" width="974.8" height="18.4" fill="#161b26"/>
+<rect x="1005.2" y="420.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="438.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="456.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="1005.2" y="456.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="474.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="492.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="1005.2" y="492.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="510.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="528.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="1005.2" y="528.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="546.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="564.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="1005.2" y="564.0" width="8.8" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="582.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="22.4" y="600.0" width="991.6" height="18.4" fill="#0f121c"/>
+<rect x="350.0" y="636.0" width="151.6" height="18.4" fill="#21262d"/>
+<rect x="518.0" y="636.0" width="168.4" height="18.4" fill="#161b22"/>
+<text x="30.8" y="55.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">BitChat — Commands &amp; Shortcuts Reference</text>
+<text x="22.4" y="73.5" class="t" fill="#1b2030" xml:space="preserve">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────</text>
+<text x="22.4" y="91.5" class="t" fill="#22283a" xml:space="preserve">╭─</text>
+<text x="47.6" y="91.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">Slash Commands &amp; Diagnostic Syntax (↑/↓ scroll)</text>
+<text x="450.8" y="91.5" class="t" fill="#22283a" xml:space="preserve">──────────────────────────────────────────────────────────────────╮</text>
+<text x="22.4" y="109.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="109.5" class="t" fill="#8b949e" font-weight="bold" xml:space="preserve">Command Syntax             Category    Description                                        Example</text>
+<text x="1005.2" y="109.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="127.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="127.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/configure [category]</text>
+<text x="266.0" y="127.5" class="t" fill="#c9d1d9" xml:space="preserve">System      Run system diagnostics, or open a settings catego… /configure</text>
+<text x="996.8" y="127.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="127.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="145.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="145.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/configure general</text>
+<text x="266.0" y="145.5" class="t" fill="#c9d1d9" xml:space="preserve">System      Open General configuration (nickname, identity)    /configure general</text>
+<text x="996.8" y="145.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="145.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="163.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="163.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/configure network</text>
+<text x="266.0" y="163.5" class="t" fill="#c9d1d9" xml:space="preserve">System      Open LAN / Wi-Fi network settings                  /configure network</text>
+<text x="996.8" y="163.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="163.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="181.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="181.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/configure bluetooth</text>
+<text x="266.0" y="181.5" class="t" fill="#c9d1d9" xml:space="preserve">System      Open BLE mesh parameters &amp; roles                   /configure bluetooth</text>
+<text x="996.8" y="181.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="181.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="199.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="199.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/configure appearance</text>
+<text x="266.0" y="199.5" class="t" fill="#c9d1d9" xml:space="preserve">System      Open theme, density &amp; accent settings              /configure appearance</text>
+<text x="996.8" y="199.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="199.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="217.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="217.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/connect &lt;address&gt;</text>
+<text x="266.0" y="217.5" class="t" fill="#c9d1d9" xml:space="preserve">Network     Connect to a peer BLE address or IP                /connect 11:22:33:44:55…</text>
+<text x="996.8" y="217.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="217.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="235.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="235.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/disconnect [address]</text>
+<text x="266.0" y="235.5" class="t" fill="#c9d1d9" xml:space="preserve">Network     Disconnect from a peer or all peers                /disconnect</text>
+<text x="996.8" y="235.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="235.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="253.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="253.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/scan</text>
+<text x="266.0" y="253.5" class="t" fill="#c9d1d9" xml:space="preserve">Network     Scan for nearby BitChat BLE or LAN peers           /scan</text>
+<text x="996.8" y="253.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="253.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="271.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="271.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/online / /peers</text>
+<text x="266.0" y="271.5" class="t" fill="#c9d1d9" xml:space="preserve">Network     List connected and discovered peers                /online</text>
+<text x="996.8" y="271.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="271.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="289.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="289.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/dm &lt;peer&gt; &lt;message&gt;</text>
+<text x="266.0" y="289.5" class="t" fill="#c9d1d9" xml:space="preserve">Chat        Send encrypted Noise XX direct message             /dm @Bob Hello!</text>
+<text x="996.8" y="289.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="289.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="307.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="307.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/public</text>
+<text x="266.0" y="307.5" class="t" fill="#c9d1d9" xml:space="preserve">Chat        Switch active conversation context to #public      /public</text>
+<text x="996.8" y="307.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="307.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="325.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="325.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/transport [medium]</text>
+<text x="266.0" y="325.5" class="t" fill="#c9d1d9" xml:space="preserve">Network     Switch active transport (bluetooth, lan, or offli… /transport lan</text>
+<text x="996.8" y="325.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="325.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="343.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="343.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/name &lt;nickname&gt;</text>
+<text x="266.0" y="343.5" class="t" fill="#c9d1d9" xml:space="preserve">Identity    Set local nickname and announce to mesh            /name Alice</text>
+<text x="996.8" y="343.5" class="t" fill="#30363d" xml:space="preserve">█</text>
+<text x="1005.2" y="343.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="361.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="361.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/info &lt;peer&gt;</text>
+<text x="266.0" y="361.5" class="t" fill="#c9d1d9" xml:space="preserve">Security    Inspect peer cryptographic identity &amp; fingerprint  /info @Bob</text>
+<text x="996.8" y="361.5" class="t" fill="#1b2030" xml:space="preserve">│</text>
+<text x="1005.2" y="361.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="379.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="379.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">/clear</text>
+<text x="266.0" y="379.5" class="t" fill="#c9d1d9" xml:space="preserve">System      Clear active chat history log                      /clear</text>
+<text x="996.8" y="379.5" class="t" fill="#1b2030" xml:space="preserve">│</text>
+<text x="1005.2" y="379.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="397.5" class="t" fill="#22283a" xml:space="preserve">╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="22.4" y="415.5" class="t" fill="#22283a" xml:space="preserve">╭─</text>
+<text x="47.6" y="415.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">Global Keyboard Navigation Shortcuts</text>
+<text x="358.4" y="415.5" class="t" fill="#22283a" xml:space="preserve">─────────────────────────────────────────────────────────────────────────────╮</text>
+<text x="22.4" y="433.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="433.5" class="t" fill="#8b949e" font-weight="bold" xml:space="preserve">Key Shortcut       Action               Description</text>
+<text x="1005.2" y="433.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="451.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="451.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">F1 / ?</text>
+<text x="198.8" y="451.5" class="t" fill="#c9d1d9" xml:space="preserve">Help / Commands      Open available commands and shortcuts</text>
+<text x="1005.2" y="451.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="469.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="469.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">F2</text>
+<text x="198.8" y="469.5" class="t" fill="#c9d1d9" xml:space="preserve">Theme &amp; Appearance   Open base theme, density, and accent editor</text>
+<text x="1005.2" y="469.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="487.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="487.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">F3</text>
+<text x="198.8" y="487.5" class="t" fill="#c9d1d9" xml:space="preserve">Settings             Open application settings and configuration</text>
+<text x="1005.2" y="487.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="505.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="505.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">F4</text>
+<text x="198.8" y="505.5" class="t" fill="#c9d1d9" xml:space="preserve">Peers                Open peer discovery and connection manager</text>
+<text x="1005.2" y="505.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="523.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="523.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">Ctrl+L</text>
+<text x="198.8" y="523.5" class="t" fill="#c9d1d9" xml:space="preserve">Clear Chat           Clear the current chat log history</text>
+<text x="1005.2" y="523.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="541.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="541.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">Ctrl+Q</text>
+<text x="198.8" y="541.5" class="t" fill="#c9d1d9" xml:space="preserve">Quit                 Cleanly stop transport and exit BitChat</text>
+<text x="1005.2" y="541.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="559.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="559.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">PageUp</text>
+<text x="198.8" y="559.5" class="t" fill="#c9d1d9" xml:space="preserve">Scroll Chat Up       Scroll back through message history</text>
+<text x="1005.2" y="559.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="577.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="577.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">PageDown</text>
+<text x="198.8" y="577.5" class="t" fill="#c9d1d9" xml:space="preserve">Scroll Chat Down     Scroll forward towards recent messages</text>
+<text x="1005.2" y="577.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="595.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="39.2" y="595.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">Escape</text>
+<text x="198.8" y="595.5" class="t" fill="#c9d1d9" xml:space="preserve">Back / Dismiss       Close current modal or return to previous screen</text>
+<text x="1005.2" y="595.5" class="t" fill="#22283a" xml:space="preserve">│</text>
+<text x="22.4" y="613.5" class="t" fill="#22283a" xml:space="preserve">╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="366.8" y="649.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">Open Chat [C]</text>
+<text x="526.4" y="649.5" class="t" fill="#e6edf3" xml:space="preserve">Back to Home [Esc]</text>
+</svg>

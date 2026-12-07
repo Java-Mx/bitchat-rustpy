@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1036" height="738" viewBox="0 0 1036 738">
+<defs><style>.t { font-family: 'Cascadia Mono','JetBrains Mono','Consolas','DejaVu Sans Mono',monospace; font-size: 14px; white-space: pre; }</style></defs>
+<rect x="0" y="0" width="1036" height="738" rx="8" fill="#000000"/>
+<rect x="0" y="0" width="1036" height="30" rx="8" fill="#14171f"/>
+<rect x="0" y="22" width="1036" height="8" fill="#14171f"/>
+<circle cx="18" cy="15" r="5" fill="#f85149"/><circle cx="34" cy="15" r="5" fill="#d29922"/><circle cx="50" cy="15" r="5" fill="#3fb950"/>
+<text x="70" y="19" class="t" fill="#8b949e" font-size="12">bitchat-rust-ui • BitChat — System Telemetry • Platinum Black / Midnight Blue</text>
+<rect x="22.4" y="78.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="96.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="114.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="132.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="150.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="168.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="186.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="204.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="222.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="240.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="258.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="276.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="294.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="312.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="330.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="348.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="366.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="384.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="402.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="420.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="438.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="456.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="474.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="492.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="510.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="528.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="546.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="564.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="582.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="600.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="618.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="636.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="22.4" y="654.0" width="991.6" height="18.4" fill="#090a0c"/>
+<rect x="89.6" y="690.0" width="134.8" height="18.4" fill="#1f222a"/>
+<rect x="232.4" y="690.0" width="134.8" height="18.4" fill="#14161b"/>
+<rect x="375.2" y="690.0" width="134.8" height="18.4" fill="#14161b"/>
+<rect x="518.0" y="690.0" width="134.8" height="18.4" fill="#14161b"/>
+<rect x="660.8" y="690.0" width="134.8" height="18.4" fill="#14161b"/>
+<rect x="803.6" y="690.0" width="134.8" height="18.4" fill="#14161b"/>
+<text x="30.8" y="55.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">BitChat — System Telemetry</text>
+<text x="526.4" y="55.5" class="t" fill="#d29922" font-weight="bold" xml:space="preserve">Health: DEGRADED • Uptime: 0s • Native Rust (Zero Python)</text>
+<text x="22.4" y="73.5" class="t" fill="#191b22" xml:space="preserve">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────</text>
+<text x="22.4" y="91.5" class="t" fill="#242730" xml:space="preserve">╭─</text>
+<text x="47.6" y="91.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">Live Native Telemetry (↑/↓ scroll)</text>
+<text x="341.6" y="91.5" class="t" fill="#242730" xml:space="preserve">───────────────────────────────────────────────────────────────────────────────╮</text>
+<text x="22.4" y="109.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="109.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">── Application Status ────────────────────────────────────────────────────────</text>
+<text x="1005.2" y="109.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="127.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="127.5" class="t" fill="#e8eaed" xml:space="preserve">[✓] BitChat v0.4.2 • windows / x86_64 • Native Rust Runtime (Zero CPython, Zero Ratatui)</text>
+<text x="1005.2" y="127.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="145.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="145.5" class="t" fill="#c5cad3" xml:space="preserve">[✓] Active Transport: BLUETOOTH • Security Mode: normal • Health: degraded</text>
+<text x="1005.2" y="145.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="163.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="163.5" class="t" fill="#c5cad3" xml:space="preserve">[✓] Local Peer ID: f6ecaf6b134ec9ec • Fingerprint: f6ecaf6b134ec9ec00032518…</text>
+<text x="1005.2" y="163.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="181.5" class="t" fill="#242730" xml:space="preserve">│                                                                                                                    │</text>
+<text x="22.4" y="199.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="199.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">── Bluetooth / BLE ───────────────────────────────────────────────────────────</text>
+<text x="1005.2" y="199.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="217.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="217.5" class="t" fill="#e8eaed" xml:space="preserve">[-] BLE: Unavailable • Adapter: None Detected (Not initialized)</text>
+<text x="1005.2" y="217.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="235.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="235.5" class="t" fill="#c5cad3" xml:space="preserve">[✓] Central: Unavailable  |  Peripheral: Unavailable</text>
+<text x="1005.2" y="235.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="253.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="253.5" class="t" fill="#c5cad3" xml:space="preserve">[✓] Connected BLE peers: 0 (Discovered: 0, MTU: 185)</text>
+<text x="1005.2" y="253.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="271.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="271.5" class="t" fill="#8b909a" xml:space="preserve">Recommended: Verify Bluetooth hardware is installed and enabled, or switch to LAN transport.</text>
+<text x="1005.2" y="271.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="289.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="289.5" class="t" fill="#8b909a" font-weight="bold" xml:space="preserve">▾ Bluetooth technical details (press [D] to collapse)</text>
+<text x="1005.2" y="289.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="307.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="307.5" class="t" fill="#565b66" xml:space="preserve">Platform backend : Windows WinRT (Rust native)</text>
+<text x="1005.2" y="307.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="325.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="325.5" class="t" fill="#565b66" xml:space="preserve">BLE Central      : Not initialized (supported=false)</text>
+<text x="1005.2" y="325.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="343.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="343.5" class="t" fill="#565b66" xml:space="preserve">BLE Peripheral   : Not initialized (supported=false, stage=none)</text>
+<text x="1005.2" y="343.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="361.5" class="t" fill="#242730" xml:space="preserve">│                                                                                                                    │</text>
+<text x="22.4" y="379.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="379.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">── Wi-Fi / Network (Native Rust/Tokio LAN) ───────────────────────────────────</text>
+<text x="1005.2" y="379.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="397.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="397.5" class="t" fill="#c5cad3" xml:space="preserve">[-] LAN Engine: LAN: Stopped • TCP :0 (listening=false) • UDP :0 (broadcasting=false)</text>
+<text x="1005.2" y="397.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="415.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="415.5" class="t" fill="#c5cad3" xml:space="preserve">[✓] Selected Interface: Unavailable • IP: n/a • Broadcast targets: none</text>
+<text x="1005.2" y="415.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="433.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="433.5" class="t" fill="#8b909a" xml:space="preserve">[✓] LAN Counters: beacons=0 • rx_datagrams=0 • tcp_tx=0 • tcp_rx=0 • peers=0</text>
+<text x="1005.2" y="433.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="451.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="451.5" class="t" fill="#565b66" xml:space="preserve">Interface: Wi-Fi [Wi-Fi] 10.215.57.16/24 (default route)</text>
+<text x="1005.2" y="451.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="469.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="72.8" y="469.5" class="t" fill="#565b66" xml:space="preserve">Interface: Ethernet 2 [Virtual] 192.168.56.1/24</text>
+<text x="1005.2" y="469.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="487.5" class="t" fill="#242730" xml:space="preserve">│                                                                                                                    │</text>
+<text x="22.4" y="505.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="505.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">── Deduplicated Diagnostics (1 record(s)) ────────────────────────────────────</text>
+<text x="1005.2" y="505.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="523.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="39.2" y="523.5" class="t" fill="#d29922" xml:space="preserve">[degraded_capability ×1] BLE: Windows could not start GATT advertising. Device discovery may still work in Cent…</text>
+<text x="1005.2" y="523.5" class="t" fill="#242730" xml:space="preserve">│</text>
+<text x="22.4" y="541.5" class="t" fill="#242730" xml:space="preserve">│                                                                                                                    │</text>
+<text x="22.4" y="559.5" class="t" fill="#242730" xml:space="preserve">│                                                                                                                    │</text>
+<text x="22.4" y="577.5" class="t" fill="#242730" xml:space="preserve">│                                                                                                                    │</text>
+<text x="22.4" y="595.5" class="t" fill="#242730" xml:space="preserve">│                                                                                                                    │</text>
+<text x="22.4" y="613.5" class="t" fill="#242730" xml:space="preserve">│                                                                                                                    │</text>
+<text x="22.4" y="631.5" class="t" fill="#242730" xml:space="preserve">│                                                                                                                    │</text>
+<text x="22.4" y="649.5" class="t" fill="#242730" xml:space="preserve">│                                                                                                                    │</text>
+<text x="22.4" y="667.5" class="t" fill="#242730" xml:space="preserve">╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="106.4" y="703.5" class="t" fill="#58a6ff" font-weight="bold" xml:space="preserve">Refresh [R]</text>
+<text x="240.8" y="703.5" class="t" fill="#e8eaed" xml:space="preserve">Retry BLE [B]    Retry LAN [L]     Details [D]       Export [E]       Back [Esc]</text>
+</svg>
