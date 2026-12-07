@@ -306,6 +306,7 @@ jobs:
   publish:
     name: Publish GitHub Release & WinGet
     needs: [build-linux, build-windows, build-macos]
+    if: always() && needs.build-linux.result == 'success' && needs.build-windows.result == 'success' && (needs.build-macos.result == 'success' || needs.build-macos.result == 'cancelled')
     runs-on: ubuntu-latest
     env:
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
@@ -326,10 +327,17 @@ jobs:
           path: dist-win/
 
       - name: Download macOS Distributables
+        if: needs.build-macos.result == 'success'
         uses: actions/download-artifact@v8
         with:
           name: macos-distributables
           path: dist-mac/
+
+      - name: Warn if macOS Runner Was Cancelled by Host Capacity
+        if: needs.build-macos.result != 'success'
+        run: |
+          echo "::warning title=macOS Wheel Deferred::build-macos ended with status '${{ needs.build-macos.result }}' (e.g. hosted macOS arm64 runner capacity timeout). Publishing verified Windows and Linux artifacts now; re-run build-macos to attach the macOS wheel."
+          mkdir -p dist-mac
 
       - name: Organize & Verify Artifacts
         run: |

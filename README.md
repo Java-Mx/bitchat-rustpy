@@ -41,7 +41,7 @@
 <!-- Release & Distribution -->
 [![Release](https://img.shields.io/github/v/release/Java-Mx/bitchat-rustpy?display_name=tag&label=Release&color=10B981&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Java-Mx/bitchat-rustpy/total?label=Downloads&color=0EA5E9&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases)
-[![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20v0.4.2-0EA5E9?style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.2)
+[![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20v0.4.2-0EA5E9?style=flat-square)](https://github.com/microsoft/winget-pkgs/pull/499291)
 [![License](https://img.shields.io/github/license/Java-Mx/bitchat-rustpy?label=License&color=2563EB&style=flat-square)](LICENSE)
 
 <!-- Repository & Community -->
@@ -143,7 +143,7 @@ BitChat provides dedicated distribution channels tailored for each platform:
 
 > [!NOTE]
 > **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`, `v0.1.0` merged in [#443445](https://github.com/microsoft/winget-pkgs/pull/443445); `v0.3.1` with moniker `bitchat-rustpy` merged in [#481727](https://github.com/microsoft/winget-pkgs/pull/481727); `v0.3.3` merged in [#483934](https://github.com/microsoft/winget-pkgs/pull/483934); `v0.3.4` merged in [#484273](https://github.com/microsoft/winget-pkgs/pull/484273); `v0.3.5` merged in [#492183](https://github.com/microsoft/winget-pkgs/pull/492183); `v0.4.0` merged in [#492464](https://github.com/microsoft/winget-pkgs/pull/492464)).
-> `v0.4.2` WinGet manifests are prepared in [`manifests/j/Java-Mx/BitChat/0.4.2/`](manifests/j/Java-Mx/BitChat/0.4.2/) (pending final `v0.4.2` CI Windows installer SHA-256 before upstream `microsoft/winget-pkgs` submission; `v0.4.1` was submitted in [microsoft/winget-pkgs#498593](https://github.com/microsoft/winget-pkgs/pull/498593)).
+> `v0.4.2` has been submitted upstream in [microsoft/winget-pkgs#499291](https://github.com/microsoft/winget-pkgs/pull/499291) (`v0.4.1` in [#498593](https://github.com/microsoft/winget-pkgs/pull/498593)) with manifests in [`manifests/j/Java-Mx/BitChat/0.4.2/`](manifests/j/Java-Mx/BitChat/0.4.2/) verified against the published `v0.4.2` installer SHA-256.
 
 Install via Microsoft WinGet:
 ```powershell
@@ -511,7 +511,7 @@ bitchat --cli
 - **Solution:** Windows Package Manager comes standard with Windows 11 and modern Windows 10 (build 17763+). If missing, install **App Installer** from the Microsoft Store, or download the latest `.msixbundle` installer directly from [microsoft/winget-cli Releases](https://github.com/microsoft/winget-cli/releases).
 
 ### 2. Package not found (`Java-Mx.BitChat`)
-- **What it means:** Your local WinGet index may be stale, or the `v0.4.2` manifest submission (pending final `v0.4.2` CI Windows installer SHA-256) may still be propagating (`v0.4.1` was submitted in [microsoft/winget-pkgs#498593](https://github.com/microsoft/winget-pkgs/pull/498593); `v0.4.0` is live via [microsoft/winget-pkgs#492464](https://github.com/microsoft/winget-pkgs/pull/492464)).
+- **What it means:** Your local WinGet index may be stale, or the `v0.4.2` manifest PR ([microsoft/winget-pkgs#499291](https://github.com/microsoft/winget-pkgs/pull/499291)) may still be propagating (`v0.4.1` in [#498593](https://github.com/microsoft/winget-pkgs/pull/498593); `v0.4.0` is live via [#492464](https://github.com/microsoft/winget-pkgs/pull/492464)).
 - **Solution:**
   - Refresh WinGet sources: `winget source update`
   - Fallback 1: Download `BitChat-0.4.2-windows-x64.exe` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.4.2) and run setup.
