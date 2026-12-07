@@ -28,7 +28,7 @@ class HelpScreen(ModalScreen[None]):
     def compose(self) -> ComposeResult:
         with Vertical(id="help-dialog"):
             yield Label(
-                "[bold #58a6ff]BitChat Commands & Navigation[/bold #58a6ff]",
+                "BitChat Commands & Navigation",
                 id="help-title",
             )
             table = DataTable(id="help-table")

@@ -5,11 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar
 
 from textual.binding import Binding
-from textual.containers import Grid, Horizontal, Vertical
+from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Label, Static
 
 from bitchat.platform.recovery import bluetooth_recovery_hints, gatt_failure_hint
+from bitchat.tui.theme import get_app_theme_tokens
+from bitchat.tui.widgets.action_grid import ResponsiveFooterGrid
 
 if TYPE_CHECKING:
     from textual import events
@@ -125,6 +127,8 @@ class BLEErrorModal(ModalScreen[str | None]):
         self.acknowledgement_mode = acknowledgement_mode
 
     def compose(self) -> ComposeResult:
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
         diag_parts = []
         if self.failed_stage:
             diag_parts.append(f"stage={self.failed_stage}")
@@ -135,7 +139,7 @@ class BLEErrorModal(ModalScreen[str | None]):
         if self.error_source:
             diag_parts.append(f"source={self.error_source}")
         diag_line = (
-            f"\n[dim #79c0ff]Diagnostics: {' | '.join(diag_parts)}[/dim #79c0ff]"
+            f"\n[dim {accent}]Diagnostics: {' | '.join(diag_parts)}[/dim {accent}]"
             if diag_parts
             else ""
         )
@@ -160,8 +164,8 @@ class BLEErrorModal(ModalScreen[str | None]):
                 "  2. Verify your router or local network configuration.\n"
                 "  3. Click 'Retry LAN' once connectivity is restored."
                 "[/dim #8b949e]\n\n"
-                "[bold #58a6ff]BitChat is operating safely in Offline / Local Mode."
-                "[/bold #58a6ff]"
+                f"[bold {accent}]BitChat is operating safely in Offline / Local Mode."
+                f"[/bold {accent}]"
             )
 
             with Vertical(id="ble-error-dialog"):
@@ -185,7 +189,7 @@ class BLEErrorModal(ModalScreen[str | None]):
                 action_count = 2 + int(self.ble_available)
                 with (
                     Horizontal(id="ble-error-actions"),
-                    Grid(
+                    ResponsiveFooterGrid(
                         id="ble-error-buttons",
                         classes=f"footer-action-grid footer-actions-{action_count}",
                     ),
@@ -235,15 +239,15 @@ class BLEErrorModal(ModalScreen[str | None]):
                     f"[dim #8b949e]{gatt_failure_hint()}\n"
                     "Click 'Retry Adapter' to re-check capabilities and retry "
                     "BLE startup.[/dim #8b949e]\n\n"
-                    "[bold #58a6ff]Central-mode BLE remains available."
-                    "[/bold #58a6ff]"
+                    f"[bold {accent}]Central-mode BLE remains available."
+                    f"[/bold {accent}]"
                 )
             else:
                 guidance = (
                     "[dim #8b949e]Click 'Retry Adapter' to check the adapter and "
                     "retry BLE initialization.[/dim #8b949e]\n\n"
-                    "[bold #58a6ff]Bluetooth radio is available."
-                    "[/bold #58a6ff]"
+                    f"[bold {accent}]Bluetooth radio is available."
+                    f"[/bold {accent}]"
                 )
         else:
             intro = (
@@ -256,8 +260,8 @@ class BLEErrorModal(ModalScreen[str | None]):
             )
             guidance = (
                 f"[dim #8b949e]Possible solutions:\n{steps}[/dim #8b949e]\n\n"
-                "[bold #58a6ff]BitChat is operating safely in Offline / Local Mode."
-                "[/bold #58a6ff]"
+                f"[bold {accent}]BitChat is operating safely in Offline / Local Mode."
+                f"[/bold {accent}]"
             )
 
         if self.acknowledgement_mode:
@@ -296,7 +300,7 @@ class BLEErrorModal(ModalScreen[str | None]):
             )
             with (
                 Horizontal(id="ble-error-actions"),
-                Grid(
+                ResponsiveFooterGrid(
                     id="ble-error-buttons",
                     classes=f"footer-action-grid footer-actions-{action_count}",
                 ),

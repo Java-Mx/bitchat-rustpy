@@ -433,7 +433,8 @@ HelpScreen, PeerInfoModal, SettingsModal, EditThemeModal, BLEErrorModal {
 }
 
 #peer-info-actions {
-    height: 1;
+    height: auto;
+    min-height: 1;
     width: 100%;
     layout: horizontal;
     align: center middle;
@@ -625,7 +626,8 @@ RadioSet > RadioButton:focus {
 
 #edit-theme-actions {
     width: 100%;
-    height: 1;
+    height: auto;
+    min-height: 1;
     layout: horizontal;
     align: center middle;
 }
@@ -683,7 +685,8 @@ RadioSet > RadioButton:focus {
 }
 
 #ble-error-actions {
-    height: 1;
+    height: auto;
+    min-height: 1;
     width: 100%;
     layout: horizontal;
     align: center middle;
@@ -1183,11 +1186,12 @@ ConnectionModal {
 
 #commands-action-bar {
     dock: bottom;
-    height: 3;
+    height: auto;
+    min-height: 3;
     width: 100%;
     background: #0a0d14;
     border-top: solid #1b2030;
-    padding: 0 1;
+    padding: 1 1;
     layout: horizontal;
     align: right middle;
 }
@@ -1249,13 +1253,24 @@ SettingsScreen {
 }
 
 #settings-category-nav {
-    width: 32;
-    min-width: 32;
+    width: 29;
+    min-width: 27;
     height: 100%;
     border-right: solid #1b2030;
     padding-right: 1;
     background: #0d1117;
     align: left top;
+}
+
+#settings-category-nav.compact-nav {
+    width: 26;
+    min-width: 26;
+    padding-right: 0;
+}
+
+#settings-category-nav.compact-nav .cat-nav-btn {
+    padding-left: 0;
+    padding-right: 0;
 }
 
 .cat-nav-header {
@@ -1301,6 +1316,8 @@ SettingsScreen {
 
 #settings-form {
     height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
     padding-left: 2;
     padding-right: 1;
     background: #0f121c;
@@ -1504,7 +1521,8 @@ FirewallRepairConfirmModal {
 
 #fw-confirm-actions {
     width: 100%;
-    height: 3;
+    height: auto;
+    min-height: 3;
     align: center middle;
     margin-top: 1;
     layout: horizontal;
@@ -1593,7 +1611,8 @@ FirewallRepairConfirmModal {
 
 #unsaved-actions {
     width: 100%;
-    height: 3;
+    height: auto;
+    min-height: 3;
     align: center middle;
     margin-top: 1;
     layout: horizontal;
@@ -1621,6 +1640,8 @@ FirewallRepairConfirmModal {
 
 #telemetry-action-bar {
     width: 100%;
+    height: auto;
+    min-height: 3;
     align: right middle;
 }
 
@@ -1670,11 +1691,29 @@ FirewallRepairConfirmModal {
 }
 
 .settings-inline-actions {
+    width: 100%;
     height: auto;
     min-height: 1;
     margin: 1 0;
-    layout: horizontal;
-    align: left middle;
+    overflow-x: hidden;
+}
+
+.settings-inline-actions Button {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    min-height: 1;
+    margin: 0;
+    padding: 0 2;
+    border: none;
+    background: #161b22;
+    color: #e6edf3;
+}
+
+.settings-inline-actions Button:hover {
+    background: #21262d;
+    color: #ffffff;
 }
 
 #settings-form Collapsible {
@@ -1684,8 +1723,22 @@ FirewallRepairConfirmModal {
     margin: 1 0 0 0;
 }
 
-#settings-form Collapsible > .collapsible--title {
-    color: #8b949e;
+#settings-form Collapsible > .collapsible--title,
+CollapsibleTitle {
+    background: #121622;
+    color: #c9d1d9;
+    text-style: bold;
+    padding: 0 1;
+}
+
+CollapsibleTitle:hover {
+    background: #1a2030;
+    color: #ffffff;
+}
+
+CollapsibleTitle:focus {
+    background: #1d2638;
+    color: #58a6ff;
     text-style: bold;
 }
 
@@ -1757,6 +1810,7 @@ FirewallRepairConfirmModal {
 .theme-platinum-black #edit-theme-dialog,
 .theme-platinum-black #help-dialog,
 .theme-platinum-black #peer-info-dialog,
+.theme-platinum-black #ble-error-dialog,
 .theme-platinum-black #unsaved-changes-dialog,
 .theme-platinum-black #fw-confirm-dialog,
 .theme-platinum-black .telemetry-card,
@@ -1767,12 +1821,50 @@ FirewallRepairConfirmModal {
     color: #e8eaed;
 }
 
+.theme-platinum-black #ble-error-content,
+.theme-platinum-black Collapsible,
+.theme-platinum-black #commands-tables-scroll,
+.theme-platinum-black #telemetry-sections-scroll,
+.theme-platinum-black #settings-footer-bar,
+.theme-platinum-black #edit-theme-footer-bar {
+    background: #000000;
+    color: #e8eaed;
+}
+
+.theme-platinum-black Collapsible {
+    border-top: solid #191b22;
+}
+
+.theme-platinum-black CollapsibleTitle {
+    background: #0c0d10;
+    color: #c5cad3;
+}
+
+.theme-platinum-black CollapsibleTitle:hover,
+.theme-platinum-black CollapsibleTitle:focus {
+    background: #17191f;
+    color: #ffffff;
+}
+
+.theme-platinum-black Toast {
+    background: #111216;
+    color: #e8eaed;
+    border-left: outer #242730;
+}
+
+.theme-platinum-black Switch {
+    background: #0c0d10;
+    border: tall #242730;
+}
+
 .theme-platinum-black #home-dashboard,
 .theme-platinum-black #connection-dialog,
 .theme-platinum-black #settings-dialog,
 .theme-platinum-black #edit-theme-dialog,
 .theme-platinum-black #help-dialog,
 .theme-platinum-black #peer-info-dialog,
+.theme-platinum-black #ble-error-dialog,
+.theme-platinum-black #unsaved-changes-dialog,
 .theme-platinum-black #fw-confirm-dialog,
 .theme-platinum-black .telemetry-card,
 .theme-platinum-black PeerSidebar,
@@ -1909,6 +2001,8 @@ FirewallRepairConfirmModal {
 .accent-blue #edit-theme-title,
 .accent-blue #peers-title,
 .accent-blue #commands-title,
+.accent-blue .table-section-title,
+.accent-blue .safe-ident-display,
 .accent-blue #telemetry-title,
 .accent-blue .telemetry-card .card-header,
 .accent-blue #help-title,
@@ -1952,12 +2046,14 @@ FirewallRepairConfirmModal {
 .accent-blue #commands-footer-buttons Button:focus,
 .accent-blue #telemetry-footer-buttons Button:focus,
 .accent-blue #fw-confirm-footer-buttons Button:focus,
-.accent-blue #unsaved-actions Button:focus {
+.accent-blue #unsaved-actions Button:focus,
+.accent-blue CollapsibleTitle:focus {
     background: #15253d;
     color: #58a6ff;
     text-style: bold;
 }
-.accent-blue #btn-unsaved-stay {
+.accent-blue #btn-unsaved-stay,
+.accent-blue #fw-confirm-footer-buttons #btn-fw-private-only {
     background: #1f4b8f;
     color: #ffffff;
 }
@@ -1993,6 +2089,8 @@ FirewallRepairConfirmModal {
 .accent-cyan #edit-theme-title,
 .accent-cyan #peers-title,
 .accent-cyan #commands-title,
+.accent-cyan .table-section-title,
+.accent-cyan .safe-ident-display,
 .accent-cyan #telemetry-title,
 .accent-cyan .telemetry-card .card-header,
 .accent-cyan #help-title,
@@ -2036,12 +2134,14 @@ FirewallRepairConfirmModal {
 .accent-cyan #commands-footer-buttons Button:focus,
 .accent-cyan #telemetry-footer-buttons Button:focus,
 .accent-cyan #fw-confirm-footer-buttons Button:focus,
-.accent-cyan #unsaved-actions Button:focus {
+.accent-cyan #unsaved-actions Button:focus,
+.accent-cyan CollapsibleTitle:focus {
     background: #11282e;
     color: #39c5cf;
     text-style: bold;
 }
-.accent-cyan #btn-unsaved-stay {
+.accent-cyan #btn-unsaved-stay,
+.accent-cyan #fw-confirm-footer-buttons #btn-fw-private-only {
     background: #175c63;
     color: #ffffff;
 }
@@ -2077,6 +2177,8 @@ FirewallRepairConfirmModal {
 .accent-emerald #edit-theme-title,
 .accent-emerald #peers-title,
 .accent-emerald #commands-title,
+.accent-emerald .table-section-title,
+.accent-emerald .safe-ident-display,
 .accent-emerald #telemetry-title,
 .accent-emerald .telemetry-card .card-header,
 .accent-emerald #help-title,
@@ -2120,12 +2222,14 @@ FirewallRepairConfirmModal {
 .accent-emerald #commands-footer-buttons Button:focus,
 .accent-emerald #telemetry-footer-buttons Button:focus,
 .accent-emerald #fw-confirm-footer-buttons Button:focus,
-.accent-emerald #unsaved-actions Button:focus {
+.accent-emerald #unsaved-actions Button:focus,
+.accent-emerald CollapsibleTitle:focus {
     background: #122b19;
     color: #56d364;
     text-style: bold;
 }
-.accent-emerald #btn-unsaved-stay {
+.accent-emerald #btn-unsaved-stay,
+.accent-emerald #fw-confirm-footer-buttons #btn-fw-private-only {
     background: #1f6b2c;
     color: #ffffff;
 }
@@ -2161,6 +2265,8 @@ FirewallRepairConfirmModal {
 .accent-purple #edit-theme-title,
 .accent-purple #peers-title,
 .accent-purple #commands-title,
+.accent-purple .table-section-title,
+.accent-purple .safe-ident-display,
 .accent-purple #telemetry-title,
 .accent-purple .telemetry-card .card-header,
 .accent-purple #help-title,
@@ -2204,12 +2310,14 @@ FirewallRepairConfirmModal {
 .accent-purple #commands-footer-buttons Button:focus,
 .accent-purple #telemetry-footer-buttons Button:focus,
 .accent-purple #fw-confirm-footer-buttons Button:focus,
-.accent-purple #unsaved-actions Button:focus {
+.accent-purple #unsaved-actions Button:focus,
+.accent-purple CollapsibleTitle:focus {
     background: #221636;
     color: #bc8cff;
     text-style: bold;
 }
-.accent-purple #btn-unsaved-stay {
+.accent-purple #btn-unsaved-stay,
+.accent-purple #fw-confirm-footer-buttons #btn-fw-private-only {
     background: #5c3399;
     color: #ffffff;
 }
@@ -2245,6 +2353,8 @@ FirewallRepairConfirmModal {
 .accent-platinum #edit-theme-title,
 .accent-platinum #peers-title,
 .accent-platinum #commands-title,
+.accent-platinum .table-section-title,
+.accent-platinum .safe-ident-display,
 .accent-platinum #telemetry-title,
 .accent-platinum .telemetry-card .card-header,
 .accent-platinum #help-title,
@@ -2288,12 +2398,14 @@ FirewallRepairConfirmModal {
 .accent-platinum #commands-footer-buttons Button:focus,
 .accent-platinum #telemetry-footer-buttons Button:focus,
 .accent-platinum #fw-confirm-footer-buttons Button:focus,
-.accent-platinum #unsaved-actions Button:focus {
+.accent-platinum #unsaved-actions Button:focus,
+.accent-platinum CollapsibleTitle:focus {
     background: #262932;
     color: #e2e8f0;
     text-style: bold;
 }
-.accent-platinum #btn-unsaved-stay {
+.accent-platinum #btn-unsaved-stay,
+.accent-platinum #fw-confirm-footer-buttons #btn-fw-private-only {
     background: #3a3f4b;
     color: #ffffff;
 }

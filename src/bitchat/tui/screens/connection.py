@@ -99,6 +99,17 @@ class ConnectionModal(ModalScreen[str | None]):
     def on_mount(self) -> None:
         self._render_options()
 
+    def _sync_transport_to_backend_settings(self, transport_name: str) -> None:
+        backend = getattr(self.app, "backend", None)
+        if backend is not None and hasattr(backend, "settings"):
+            import json
+
+            with contextlib.suppress(Exception):
+                backend.settings.update_draft_from_json(
+                    json.dumps({"transport": transport_name})
+                )
+                backend.settings.save(persist_to_disk=False)
+
     def _get_connect_backend(self) -> Any | None:
         backend = getattr(self.app, "backend", None)
         return getattr(backend, "connect", None) if backend is not None else None
@@ -248,6 +259,7 @@ class ConnectionModal(ModalScreen[str | None]):
                         if storage is not None and hasattr(storage, "save_config"):
                             with contextlib.suppress(Exception):
                                 storage.save_config(app_config)
+                    self._sync_transport_to_backend_settings("bluetooth")
                     refresh = getattr(self.app, "_refresh_peer_lists", None)
                     if callable(refresh):
                         refresh()
@@ -346,6 +358,7 @@ class ConnectionModal(ModalScreen[str | None]):
                         if storage is not None and hasattr(storage, "save_config"):
                             with contextlib.suppress(Exception):
                                 storage.save_config(app_config)
+                    self._sync_transport_to_backend_settings("lan")
                     refresh = getattr(self.app, "_refresh_peer_lists", None)
                     if callable(refresh):
                         refresh()
@@ -411,6 +424,7 @@ class ConnectionModal(ModalScreen[str | None]):
                     if storage is not None and hasattr(storage, "save_config"):
                         with contextlib.suppress(Exception):
                             storage.save_config(app_config)
+                self._sync_transport_to_backend_settings("offline")
 
                 refresh = getattr(self.app, "_refresh_peer_lists", None)
                 if callable(refresh):

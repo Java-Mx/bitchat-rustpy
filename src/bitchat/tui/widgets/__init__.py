@@ -1,6 +1,12 @@
 """BitChat TUI widgets package."""
 
-from bitchat.tui.widgets.action_grid import ActionGrid, ActionItem
+from bitchat.tui.widgets.action_grid import (
+    ActionGrid,
+    ActionItem,
+    ResponsiveActionRow,
+    ResponsiveFooterGrid,
+    WrapLayout,
+)
 from bitchat.tui.widgets.autocomplete import AutocompletePalette
 from bitchat.tui.widgets.chat_view import ChatView
 from bitchat.tui.widgets.header import HeaderWidget
@@ -16,5 +22,8 @@ __all__ = [
     "HeaderWidget",
     "MessageInput",
     "PeerSidebar",
+    "ResponsiveActionRow",
+    "ResponsiveFooterGrid",
     "StatusBar",
+    "WrapLayout",
 ]

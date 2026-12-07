@@ -7,7 +7,7 @@ import logging
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from textual.binding import Binding
-from textual.containers import Grid, Horizontal, Vertical
+from textual.containers import Horizontal, Vertical
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import Button, Label, RadioButton, RadioSet, Static
@@ -18,6 +18,7 @@ from bitchat.tui.theme import (
     apply_theme_classes_atomic,
     get_app_theme_tokens,
 )
+from bitchat.tui.widgets.action_grid import ResponsiveFooterGrid
 
 if TYPE_CHECKING:
     from textual import events
@@ -163,7 +164,7 @@ class EditThemeModal(ModalScreen[None]):
             with Vertical(id="edit-theme-footer-bar"):
                 with (
                     Horizontal(id="edit-theme-actions"),
-                    Grid(
+                    ResponsiveFooterGrid(
                         id="edit-theme-footer-buttons",
                         classes="footer-action-grid",
                     ),
@@ -293,8 +294,8 @@ class EditThemeModal(ModalScreen[None]):
         else:
             indicator.set_saved()
             hint.update(
-                "[dim #8b949e]All themes adhere to the high-contrast dark "
-                "midnight design system.[/dim #8b949e]"
+                "[dim #8b949e]Base theme controls surfaces; accent palette "
+                "controls interactive highlights.[/dim #8b949e]"
             )
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -330,7 +331,39 @@ class EditThemeModal(ModalScreen[None]):
             if indicator is not None:
                 indicator.set_saving()
 
-        # 1. Apply visual changes immediately via centralized atomic theme engine
+        # 1. Persist candidate configuration FIRST so disk errors never corrupt live config
+        app_config = getattr(self.app, "config", None)
+        save_success = True
+        persisted = False
+        storage = getattr(self.app, "storage", None)
+        if storage is not None and app_config is not None:
+            from dataclasses import replace
+
+            candidate_cfg = replace(
+                app_config,
+                density=density,
+                show_timestamps=show_ts,
+                base_theme=base_theme,
+                accent=accent,
+            )
+            try:
+                storage.save_config(candidate_cfg)
+                persisted = True
+            except Exception as e:
+                logger.error("Failed saving theme settings: %s", e)
+                save_success = False
+
+        if not save_success:
+            if indicator is not None:
+                indicator.set_error()
+            with contextlib.suppress(Exception):
+                hint = self.query_one("#edit-theme-hint", Static)
+                hint.update(
+                    "[bold #f85149]✕ Failed to persist settings to disk.[/bold #f85149]"
+                )
+            return
+
+        # 2. Persistence confirmed: apply visual theme, update live config & sync Rust backend
         apply_fn = getattr(self.app, "apply_theme_state", None)
         if callable(apply_fn):
             apply_fn(
@@ -346,34 +379,28 @@ class EditThemeModal(ModalScreen[None]):
             if hasattr(app, "current_show_timestamps"):
                 app.current_show_timestamps = show_ts
 
-        # 2. Update config and persist once (without blocking the visual update)
-        app_config = getattr(self.app, "config", None)
         if app_config is not None:
             app_config.density = density
             app_config.show_timestamps = show_ts
             app_config.base_theme = base_theme
             app_config.accent = accent
 
-        save_success = True
-        persisted = False
-        storage = getattr(self.app, "storage", None)
-        if storage is not None and app_config is not None:
-            try:
-                storage.save_config(app_config)
-                persisted = True
-            except Exception as e:
-                logger.error("Failed saving theme settings: %s", e)
-                save_success = False
+        backend = getattr(self.app, "backend", None)
+        if backend is not None and hasattr(backend, "settings"):
+            import json
 
-        if not save_success:
-            if indicator is not None:
-                indicator.set_error()
             with contextlib.suppress(Exception):
-                hint = self.query_one("#edit-theme-hint", Static)
-                hint.update(
-                    "[bold #f85149]✕ Failed to persist settings to disk.[/bold #f85149]"
+                backend.settings.update_draft_from_json(
+                    json.dumps(
+                        {
+                            "density": density,
+                            "show_timestamps": show_ts,
+                            "base_theme": base_theme,
+                            "accent": accent,
+                        }
+                    )
                 )
-            return
+                backend.settings.save(persist_to_disk=False)
 
         # 3. Post ThemeApplied event ONCE
         msg = self.ThemeApplied(

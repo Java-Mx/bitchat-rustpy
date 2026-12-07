@@ -11,7 +11,7 @@ from textual.widget import Widget
 from textual.widgets import OptionList
 from textual.widgets.option_list import Option
 
-from bitchat.tui.theme import get_peer_color
+from bitchat.tui.theme import get_app_theme_tokens, get_peer_color
 
 logger = logging.getLogger(__name__)
 
@@ -81,10 +81,13 @@ class AutocompletePalette(Widget):
 
         self.border_title = title
         self.styles.display = "block"
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
+        muted = tokens["muted_text"]
         options = []
         for i, (val, desc) in enumerate(self._suggestions):
             if val.startswith("/"):
-                val_styled = f"[bold #58a6ff]{val:<16}[/bold #58a6ff]"
+                val_styled = f"[bold {accent}]{val:<16}[/bold {accent}]"
             elif val.startswith("@"):
                 color = get_peer_color(val[1:].strip())
                 val_styled = f"[bold {color}]{val:<16}[/bold {color}]"
@@ -93,7 +96,7 @@ class AutocompletePalette(Widget):
                 val_styled = f"[bold {color}]{val:<16}[/bold {color}]"
             options.append(
                 Option(
-                    f"{val_styled}  [dim #8b949e]{desc}[/dim #8b949e]",
+                    f"{val_styled}  [dim {muted}]{desc}[/dim {muted}]",
                     id=f"opt-{i}",
                 )
             )

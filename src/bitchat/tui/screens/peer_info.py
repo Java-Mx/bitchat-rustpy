@@ -5,13 +5,14 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, ClassVar
 
-from textual.containers import Grid, Horizontal, Vertical
+from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import Button, Label, Static
 
-from bitchat.tui.theme import get_peer_color
+from bitchat.tui.theme import get_app_theme_tokens, get_peer_color
+from bitchat.tui.widgets.action_grid import ResponsiveFooterGrid
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +63,8 @@ class PeerInfoModal(ModalScreen[None]):
         self.cipher_suite = cipher_suite
 
     def compose(self) -> ComposeResult:
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
         peer_color = get_peer_color(self.peer_nickname)
         status_dot = "●" if self.is_connected else "○"
         status_color = "#3fb950" if self.is_connected else "#d29922"
@@ -82,8 +85,7 @@ class PeerInfoModal(ModalScreen[None]):
 
         with Vertical(id="peer-info-dialog"):
             yield Label(
-                "[bold #58a6ff]Peer Identity & Cryptographic Diagnostics"
-                "[/bold #58a6ff]",
+                "Peer Identity & Cryptographic Diagnostics",
                 id="peer-info-title",
             )
 
@@ -108,7 +110,7 @@ class PeerInfoModal(ModalScreen[None]):
                 yield Static(
                     "[bold #8b949e]Identity Public Key Fingerprint (SHA-256)"
                     "[/bold #8b949e]\n"
-                    f"[dim #79c0ff]{self.fingerprint}[/dim #79c0ff]\n"
+                    f"[dim {accent}]{self.fingerprint}[/dim {accent}]\n"
                     "[dim #57606a]Compare this 64-char fingerprint out-of-band "
                     "to verify authenticity.[/dim #57606a]",
                     classes="peer-info-section",
@@ -123,7 +125,7 @@ class PeerInfoModal(ModalScreen[None]):
 
             with (
                 Horizontal(id="peer-info-actions"),
-                Grid(
+                ResponsiveFooterGrid(
                     id="peer-info-footer-buttons",
                     classes="footer-action-grid",
                 ),

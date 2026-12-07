@@ -53,6 +53,7 @@ from bitchat.tui.theme import (
     apply_theme_classes_atomic,
     get_app_theme_tokens,
 )
+from bitchat.tui.widgets.action_grid import ResponsiveActionRow, ResponsiveFooterGrid
 
 logger = logging.getLogger(__name__)
 NETWORK_DIAGNOSTICS_TIMEOUT_SECONDS = 15.0
@@ -231,7 +232,7 @@ class UnsavedChangesModal(ModalScreen[bool]):
             )
             with (
                 Horizontal(id="unsaved-actions"),
-                Grid(
+                ResponsiveFooterGrid(
                     id="unsaved-footer-buttons",
                     classes="footer-action-grid",
                 ),
@@ -309,7 +310,7 @@ class FirewallRepairConfirmModal(ModalScreen[tuple[bool, bool] | None]):
             yield Static("\n".join(lines), id="fw-confirm-desc")
             with (
                 Horizontal(id="fw-confirm-actions"),
-                Grid(
+                ResponsiveFooterGrid(
                     id="fw-confirm-footer-buttons",
                     classes=grid_classes,
                 ),
@@ -663,7 +664,7 @@ class SettingsScreen(ModalScreen[None]):
                             id="settings-static-ble-error",
                             classes="safe-ident-display",
                         )
-                        with Horizontal(classes="settings-inline-actions"):
+                        with ResponsiveActionRow(classes="settings-inline-actions"):
                             yield Button(
                                 "Refresh Bluetooth Information",
                                 id="btn-settings-bluetooth-refresh",
@@ -744,7 +745,7 @@ class SettingsScreen(ModalScreen[None]):
                             id="settings-network-firewall-detail",
                             classes="safe-ident-display",
                         )
-                        with Horizontal(classes="settings-inline-actions"):
+                        with ResponsiveActionRow(classes="settings-inline-actions"):
                             yield Button(
                                 "Refresh Network Information",
                                 id="btn-settings-network-refresh",
@@ -995,6 +996,7 @@ class SettingsScreen(ModalScreen[None]):
         # error would stay on screen. Every Save click must validate current input.
         with contextlib.suppress(NoMatches):
             self.query_one("#btn-settings-save", Button).active_effect_duration = 0
+        self._update_responsive_nav(self.size.width)
         self._apply_category_visibility()
         self._populate_initial_fields()
         self._render_bluetooth_information()
@@ -1005,6 +1007,15 @@ class SettingsScreen(ModalScreen[None]):
             self._schedule_network_information_refresh()
         elif self.active_category == "bluetooth":
             self._schedule_bluetooth_information_refresh()
+
+    def on_resize(self, event: events.Resize) -> None:
+        """Adapt category navigation sidebar width on narrow terminals."""
+        self._update_responsive_nav(event.size.width)
+
+    def _update_responsive_nav(self, width: int) -> None:
+        with contextlib.suppress(NoMatches):
+            nav = self.query_one("#settings-category-nav")
+            nav.set_class(width < 96, "compact-nav")
 
     def on_unmount(self) -> None:
         if self._network_info_worker is not None:
@@ -1352,6 +1363,8 @@ class SettingsScreen(ModalScreen[None]):
         else:
             refresh_str = f"Not refreshed yet | Rust Native BLE: {rust_status_label}"
 
+        tokens = get_app_theme_tokens(getattr(self, "app", None))
+        accent = tokens["accent"]
         values = {
             "#settings-static-ble-backend": f"[dim #e6edf3]{backend_name}[/dim #e6edf3]",
             "#settings-static-ble-runtime": (
@@ -1367,8 +1380,8 @@ class SettingsScreen(ModalScreen[None]):
                 f"Central: {'Supported' if central_sup else 'Not supported'} | "
                 f"Peripheral: {'Supported' if periph_sup else 'Not supported'}[/dim #e6edf3]"
             ),
-            "#settings-static-ble-uuid": f"[dim #58a6ff]{svc_uuid}[/dim #58a6ff]",
-            "#settings-static-ble-char-uuid": f"[dim #58a6ff]{char_uuid}[/dim #58a6ff]",
+            "#settings-static-ble-uuid": f"[dim {accent}]{svc_uuid}[/dim {accent}]",
+            "#settings-static-ble-char-uuid": f"[dim {accent}]{char_uuid}[/dim {accent}]",
             "#settings-static-ble-peripheral": (
                 f"[dim #e6edf3]{peripheral_status}[/dim #e6edf3]"
             ),
@@ -1952,8 +1965,10 @@ class SettingsScreen(ModalScreen[None]):
             if not fp:
                 fp = "Unavailable"
 
+            tokens = get_app_theme_tokens(getattr(self, "app", None))
+            accent = tokens["accent"]
             self.query_one("#settings-static-peer-id", Static).update(
-                f"[dim #58a6ff]{pid}[/dim #58a6ff]"
+                f"[dim {accent}]{pid}[/dim {accent}]"
             )
             self.query_one("#settings-static-fingerprint", Static).update(
                 f"[dim #e6edf3]{fp}[/dim #e6edf3]"
@@ -2401,7 +2416,7 @@ class SettingsScreen(ModalScreen[None]):
             if self.query_one("#radio-security-maximum", RadioButton).value:
                 security_mode = "maximum"
 
-        # Authoritative Rust cross-field validation
+        # Authoritative Rust cross-field validation (do NOT commit before disk persistence succeeds)
         if self._native_settings is not None:
             try:
                 draft_payload = {
@@ -2426,7 +2441,6 @@ class SettingsScreen(ModalScreen[None]):
                     hint.update(f"[bold #f85149]Error: {first_msg}[/bold #f85149]")
                     indicator.set_validation_error()
                     return
-                self._native_settings.save(persist_to_disk=False)
             except ValueError as exc:
                 hint.update(f"[bold #f85149]Error: {exc}[/bold #f85149]")
                 indicator.set_validation_error()
@@ -2434,7 +2448,7 @@ class SettingsScreen(ModalScreen[None]):
 
         indicator.set_saving()
 
-        # Update and atomically persist configuration
+        # Persist candidate copy atomically BEFORE mutating in-memory cfg or committing Rust state
         storage: StorageInterface = (
             self._custom_storage
             or getattr(self.app, "storage", None)
@@ -2443,6 +2457,37 @@ class SettingsScreen(ModalScreen[None]):
         cfg: AppConfig = (
             self._custom_config or getattr(self.app, "config", None) or AppConfig()
         )
+
+        candidate_cfg = AppConfig(
+            nickname=nick,
+            debug=debug,
+            density=density,
+            show_timestamps=timestamps,
+            base_theme=base_theme,
+            accent=accent,
+            transport=selected_transport,
+            security_mode=security_mode,
+            max_hops=hops,
+            inter_fragment_delay_ms=delay,
+            lan_discovery_port=udp_port,
+            lan_tcp_port=tcp_port,
+            schema_version=cfg.schema_version,
+            keybindings=dict(keybindings),
+            contacts=dict(cfg.contacts),
+        )
+
+        try:
+            storage.save_config(candidate_cfg)
+        except Exception as e:
+            logger.error("Failed persisting settings to disk: %s", e)
+            hint.update(f"[bold #f85149]Filesystem Error: {e}[/bold #f85149]")
+            indicator.set_error()
+            return
+
+        # Disk persistence confirmed: now commit Rust backend and live in-memory config
+        if self._native_settings is not None:
+            with contextlib.suppress(Exception):
+                self._native_settings.save(persist_to_disk=False)
 
         cfg.nickname = nick
         cfg.max_hops = hops
@@ -2458,14 +2503,6 @@ class SettingsScreen(ModalScreen[None]):
         cfg.show_timestamps = timestamps
         cfg.debug = debug
         self.current_security_mode = security_mode
-
-        try:
-            storage.save_config(cfg)
-        except Exception as e:
-            logger.error("Failed persisting settings to disk: %s", e)
-            hint.update(f"[bold #f85149]Filesystem Error: {e}[/bold #f85149]")
-            indicator.set_error()
-            return
 
         # Handle startup shortcut on Windows only when the user actually toggled it
         if sys.platform == "win32":

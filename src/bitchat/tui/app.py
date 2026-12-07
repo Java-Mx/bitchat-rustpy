@@ -1645,6 +1645,21 @@ class BitChatApp(App[None]):
                 self.storage.save_config(self.config)
             except Exception as e:
                 logger.warning("Failed to save theme settings to storage: %s", e)
+        if self.backend is not None and hasattr(self.backend, "settings"):
+            import json
+
+            with contextlib.suppress(Exception):
+                self.backend.settings.update_draft_from_json(
+                    json.dumps(
+                        {
+                            "density": self.current_density,
+                            "show_timestamps": self.current_show_timestamps,
+                            "base_theme": self.current_base_theme,
+                            "accent": self.current_accent,
+                        }
+                    )
+                )
+                self.backend.settings.save(persist_to_disk=False)
 
     async def _handle_ble_retry(self) -> None:
         """Attempt to re-initialize BLE services and update dashboard."""
@@ -1957,6 +1972,24 @@ class BitChatApp(App[None]):
 
     def _dispatch_slash_command(self, chat: ChatView, cmd: Command, text: str) -> None:
         """Dispatch a validated slash command whose trimmed input begins with '/'."""
+        # Record & validate through authoritative Rust Command Engine
+        if self.backend is not None and hasattr(self.backend, "commands"):
+            coord = self.coordinator
+            is_offline = bool(
+                coord is not None
+                and (
+                    coord.offline_mode
+                    or getattr(coord, "active_transport_name", "") == "offline"
+                )
+            )
+            with contextlib.suppress(Exception):
+                self.backend.commands.dispatch(
+                    text,
+                    offline_mode=is_offline,
+                    has_coordinator=coord is not None,
+                    slash_only=True,
+                )
+
         match cmd.command_type:
             case CommandType.HELP:
                 self.action_show_help()
@@ -2097,6 +2130,17 @@ class BitChatApp(App[None]):
 
                 target = cmd.args[0]
                 resolved_addr = self._resolve_peer_address(target) or target
+                if self.backend is not None and hasattr(self.backend, "connect"):
+                    try:
+                        self.backend.connect.select_transport(trans_name)
+                        self.backend.connect.validate_connection_request(
+                            resolved_addr, trans_name
+                        )
+                    except ValueError as exc:
+                        chat.add_error_message(
+                            f"Connection rejected for {resolved_addr}: {exc}"
+                        )
+                        return
                 desc = f" ({target})" if resolved_addr != target else ""
                 chat.add_system_message(
                     f"Connecting to peer at {resolved_addr}{desc}..."

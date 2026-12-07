@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from textual.binding import Binding
-from textual.containers import Grid, Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Collapsible, Label, Static
 
@@ -26,6 +26,7 @@ from bitchat.network.adapter import (
 )
 from bitchat.transport.base import TransportError, TransportType
 from bitchat.tui.theme import get_app_theme_tokens
+from bitchat.tui.widgets.action_grid import ResponsiveActionRow, ResponsiveFooterGrid
 
 if TYPE_CHECKING:
     from textual.app import ComposeResult
@@ -212,7 +213,7 @@ class TelemetryScreen(Screen[None]):
                             "[dim #8b949e]Private keys are encrypted and never exposed in the UI or telemetry.[/dim #8b949e]",
                             classes="telem-note",
                         )
-                        with Horizontal(classes="settings-inline-actions"):
+                        with ResponsiveActionRow(classes="settings-inline-actions"):
                             yield Button(
                                 "Export Sanitized Diagnostics [E]",
                                 id="btn-telem-export",
@@ -221,7 +222,7 @@ class TelemetryScreen(Screen[None]):
 
             with (
                 Horizontal(id="telemetry-action-bar"),
-                Grid(
+                ResponsiveFooterGrid(
                     id="telemetry-footer-buttons",
                     classes="footer-action-grid",
                 ),
@@ -1001,13 +1002,15 @@ class TelemetryScreen(Screen[None]):
                 peer_id_summary = (
                     f"{pid[:12]}…{pid[-8:]}" if len(pid) > 24 else pid or "Unavailable"
                 )
+                tokens = get_app_theme_tokens(getattr(self, "app", None))
+                accent = tokens["accent"]
                 self.query_one("#telem-ident-loaded", Static).update(
                     "[dim #8b949e]Identity State     :[/dim #8b949e] "
                     "[bold #3fb950]✓ Loaded & Verified (Ed25519)[/bold #3fb950]"
                 )
                 self.query_one("#telem-ident-peerid", Static).update(
                     f"[dim #8b949e]Local Peer ID      :[/dim #8b949e] "
-                    f"[bold #79c0ff]{pid}[/bold #79c0ff]"
+                    f"[bold {accent}]{pid}[/bold {accent}]"
                 )
                 self.query_one("#telem-ident-fp", Static).update(
                     f"[dim #8b949e]Public Fingerprint :[/dim #8b949e] "
@@ -1060,9 +1063,11 @@ class TelemetryScreen(Screen[None]):
                 f"[bold #e6edf3]{py_ver}[/bold #e6edf3] "
                 f"([dim #8b949e]{sys.platform}[/dim #8b949e])"
             )
+            tokens = get_app_theme_tokens(getattr(self, "app", None))
+            accent = tokens["accent"]
             self.query_one("#telem-app-transport", Static).update(
                 f"[dim #8b949e]Selected / Active :[/dim #8b949e] "
-                f"[bold #39c5cf]{selected_name} / {active_name}[/bold #39c5cf] "
+                f"[bold {accent}]{selected_name} / {active_name}[/bold {accent}] "
                 f"[dim #8b949e](last successful: {last_successful.upper()})[/dim #8b949e]"
             )
             metrics = (

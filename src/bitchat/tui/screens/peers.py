@@ -28,8 +28,8 @@ class PeersScreen(Screen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("escape", "dismiss_screen", "Back", priority=True),
         Binding("r", "refresh_peers", "Refresh"),
-        Binding("c", "handle_connect", "Connect"),
-        Binding("d", "handle_disconnect", "Disconnect"),
+        Binding("c", "connect", "Connect"),
+        Binding("d", "disconnect", "Disconnect"),
         Binding("o", "open_chat", "Open Chat"),
     ]
 
@@ -217,7 +217,27 @@ class PeersScreen(Screen[None]):
                 local_nickname=safe_nick,
                 local_addresses=[local_addr] if local_addr else [],
             )
-            reg.clear_transport(active_transport_name)  # type: ignore[attr-defined]
+            # Reconcile live transport peers against the Rust registry without
+            # wiping blocked peers or first_seen_at metadata on every refresh.
+            conn_lower = {a.lower() for a in connected_peers}
+            disc_lower = {a.lower() for a in discovered_peers}
+            live_addrs = conn_lower | disc_lower
+            for existing in list(reg.list_peers(active_transport_name)):  # type: ignore[attr-defined]
+                ex_addr = str(existing.get("address", ""))
+                ex_addr_low = ex_addr.lower()
+                ex_state = str(existing.get("state", ""))
+                if ex_state == "blocked":
+                    continue
+                if ex_addr_low not in live_addrs:
+                    with contextlib.suppress(Exception):
+                        reg.remove_peer(ex_addr, active_transport_name)  # type: ignore[attr-defined]
+                elif ex_addr_low not in conn_lower and ex_state in (
+                    "connected",
+                    "authenticated",
+                    "connecting",
+                ):
+                    with contextlib.suppress(Exception):
+                        reg.mark_disconnected(ex_addr, active_transport_name)  # type: ignore[attr-defined]
 
             for addr in sorted(connected_peers):
                 pid = coord.address_to_peer_id.get(addr, "")
@@ -412,6 +432,44 @@ class PeersScreen(Screen[None]):
         if target:
             coord = getattr(self.app, "coordinator", None)
             if coord is not None:
+                trans_name = getattr(
+                    coord, "effective_active_transport_name", "bluetooth"
+                )
+                backend = getattr(self.app, "backend", None)
+                if backend is not None:
+                    # Enforce Rust connection eligibility (offline / self-loopback / blocked)
+                    if hasattr(backend, "connect"):
+                        try:
+                            backend.connect.select_transport(trans_name)
+                            backend.connect.validate_connection_request(
+                                target, trans_name
+                            )
+                        except ValueError as exc:
+                            logger.warning(
+                                "Rust connect validation rejected %s: %s", target, exc
+                            )
+                            if hasattr(self.app, "notify"):
+                                self.app.notify(
+                                    str(exc),
+                                    title="Connection Rejected",
+                                    severity="warning",
+                                )
+                            return
+                    if hasattr(backend, "peers") and trans_name in ("bluetooth", "lan"):
+                        try:
+                            backend.peers.mark_connecting(target, trans_name)
+                        except ValueError as exc:
+                            logger.warning(
+                                "Rust peer registry rejected %s: %s", target, exc
+                            )
+                            if hasattr(self.app, "notify"):
+                                self.app.notify(
+                                    str(exc),
+                                    title="Peer Restricted",
+                                    severity="warning",
+                                )
+                            return
+
                 spawn = getattr(self.app, "_spawn_task", None)
                 if callable(spawn):
 
@@ -420,6 +478,13 @@ class PeersScreen(Screen[None]):
                             await coord.connect_peer(target, timeout=10.0)
                         except Exception as e:
                             logger.warning("Peer connect failed: %s", e)
+                            if (
+                                backend is not None
+                                and hasattr(backend, "peers")
+                                and trans_name in ("bluetooth", "lan")
+                            ):
+                                with contextlib.suppress(Exception):
+                                    backend.peers.mark_disconnected(target, trans_name)
                         finally:
                             self.refresh_peer_list()
 

@@ -6,12 +6,13 @@ import contextlib
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from textual.binding import Binding
-from textual.containers import Grid, Horizontal, Vertical
+from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Label, Static
 
 from bitchat._native import HAS_NATIVE_CORE, _core
 from bitchat.tui.theme import get_app_theme_tokens
+from bitchat.tui.widgets.action_grid import ResponsiveFooterGrid
 
 if TYPE_CHECKING:
     from textual.app import ComposeResult
@@ -68,7 +69,7 @@ class CommandsScreen(Screen[None]):
 
             with Vertical(id="commands-tables-scroll"):
                 yield Label(
-                    f"[bold {accent}]Slash Commands & Diagnostic Syntax[/bold {accent}]",
+                    "Slash Commands & Diagnostic Syntax",
                     classes="table-section-title",
                 )
                 cmd_table = DataTable(id="commands-table")
@@ -77,7 +78,7 @@ class CommandsScreen(Screen[None]):
                 yield cmd_table
 
                 yield Label(
-                    f"[bold {accent}]Global Keyboard Navigation Shortcuts[/bold {accent}]",
+                    "Global Keyboard Navigation Shortcuts",
                     classes="table-section-title",
                 )
                 kb_table = DataTable(id="shortcuts-table")
@@ -87,7 +88,7 @@ class CommandsScreen(Screen[None]):
 
             with (
                 Horizontal(id="commands-action-bar"),
-                Grid(
+                ResponsiveFooterGrid(
                     id="commands-footer-buttons",
                     classes="footer-action-grid",
                 ),
@@ -122,6 +123,9 @@ class CommandsScreen(Screen[None]):
 
     def on_screen_resume(self) -> None:
         """Re-apply theme tokens when returning to screen."""
+        sync_fn = getattr(self.app, "sync_screen_theme_if_stale", None)
+        if callable(sync_fn):
+            sync_fn(self)
         tokens = get_app_theme_tokens(getattr(self, "app", None))
         accent = tokens["accent"]
         muted = tokens["muted_text"]
