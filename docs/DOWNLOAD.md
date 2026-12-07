@@ -54,10 +54,10 @@ All official release artifacts are published on the [Official GitHub Release (`v
 | **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.4.2_amd64.deb` | `PENDING_CI_RELEASE_BUILD` |
 | **Linux AppImage (`x86_64`)** | `BitChat-0.4.2-x86_64.AppImage` | `PENDING_CI_RELEASE_BUILD` |
 | **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `PENDING_CI_RELEASE_BUILD` |
-| **Windows Wheel (`cp312-abi3`)** | `bitchat-0.4.2-cp312-abi3-win_amd64.whl` | `8C0E66784CA35906959317A6184F45F32C65EA7A7EE83B06CBD67F26F432F551` |
+| **Windows Wheel (`cp312-abi3`)** | `bitchat-0.4.2-cp312-abi3-win_amd64.whl` | `C65D9ADE8427C9904CF9FD90B9507B35D7D5BB4B5B735271D9752C69F5F1017C` |
 | **Linux Wheel (`cp312-abi3`)** | `bitchat-0.4.2-cp312-abi3-linux_x86_64.whl` | `PENDING_CI_RELEASE_BUILD` |
 | **macOS Apple Silicon Wheel (`cp312-abi3`)** | `bitchat-0.4.2-cp312-abi3-macosx_11_0_arm64.whl` | `PENDING_CI_RELEASE_BUILD` |
-| **Source Archive (`sdist`)** | `bitchat-0.4.2.tar.gz` | `60D0C882CD3DDC6F20F09F949F233A69DF1ABD8876124BDD4786E4F9B8499E44` |
+| **Source Archive (`sdist`)** | `bitchat-0.4.2.tar.gz` | `78ECE3974083B837CAD1770A9F41C647B68E34B10BE88524437BEEFE7E29D1EE` |
 
 ---
 

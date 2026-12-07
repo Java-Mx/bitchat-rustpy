@@ -10,11 +10,11 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BitChat RustPy" />
   <meta property="og:title" content="Development Roadmap — BitChat RustPy" />
-  <meta property="og:description" content="BitChat RustPy 7-stage Rust migration roadmap: Phases 1–4.1 completed through v0.4.1 (native Rust/Tokio LAN), Phases 5–6 planned, and Stage 7 reserved for future discussion." />
+  <meta property="og:description" content="BitChat RustPy Rust migration roadmap: Phases 1–4.2 completed through v0.4.2 (native Rust Tokio LAN + 6 application backend domains, Settings redesign, Platinum Black theme), Phases 5–6 planned, and Stage 7 reserved for future discussion." />
   <meta property="og:url" content="https://java-mx.github.io/bitchat-rustpy/roadmap.html" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Development Roadmap — BitChat RustPy" />
-  <meta name="twitter:description" content="BitChat RustPy 7-stage Rust migration roadmap: Phases 1–4.1 completed through v0.4.1 (native Rust/Tokio LAN), Phases 5–6 planned, and Stage 7 reserved for future discussion." />
+  <meta name="twitter:description" content="BitChat RustPy Rust migration roadmap: Phases 1–4.2 completed through v0.4.2 (native Rust Tokio LAN + 6 application backend domains, Settings redesign, Platinum Black theme), Phases 5–6 planned, and Stage 7 reserved for future discussion." />
 
   <link rel="icon" type="image/svg+xml" href="assets/img/brand/Bitchat-Icon-Framed.svg" />
   <link rel="alternate icon" type="image/x-icon" href="assets/img/brand/bitchat.ico" />
@@ -266,13 +266,13 @@
       </div>
 
       <!-- Phase 4.1: Completed (v0.4.1) -->
-      <div class="roadmap-phase-card active-phase">
+      <div class="roadmap-phase-card">
         <div class="phase-header">
           <div>
             <span class="phase-badge phase-completed">PHASE 4.1: COMPLETED (v0.4.1)</span>
             <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Authoritative Native Rust/Tokio LAN Runtime, Universal Cross-Platform LAN Reliability &amp; Least-Privilege Windows Installer</h2>
           </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Current Release</span>
+          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Shipped</span>
         </div>
         <p style="font-size: 0.925rem; color: var(--text-secondary);">
           Migrated all active UDP peer discovery (<code>41234</code>), per-interface subnet broadcast transmission, and framed TCP peer messaging (<code>41235</code>) into an authoritative Rust/Tokio runtime with zero Python production sockets, native OS interface enumeration, read-only Windows diagnostics, and a zero-unexpected-UAC Windows installer.
@@ -299,6 +299,40 @@
         </div>
       </div>
 
+      <!-- Phase 4.2: Completed (v0.4.2) -->
+      <div class="roadmap-phase-card active-phase">
+        <div class="phase-header">
+          <div>
+            <span class="phase-badge phase-completed">PHASE 4.2: COMPLETED (v0.4.2)</span>
+            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Native Rust Application Logic Migration (6 Domains), Settings Redesign, Platinum Black Theme &amp; Telemetry Improvements</h2>
+          </div>
+          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Current Release</span>
+        </div>
+        <p style="font-size: 0.925rem; color: var(--text-secondary);">
+          Migrated critical application business logic across all six core domains (Connect, Settings, Peers, Commands, System Telemetry, and Quit/Shutdown) into an authoritative Rust backend (<code>NativeApplicationBackend</code>) while retaining Python/Textual as the sole frontend, alongside a full 8-category Settings redesign, the true-black Platinum Black theme, zero hardcoded global blue, and 4.4&times;&ndash;6.6&times; faster theme switching.
+          <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer">Read the v0.4.2 Verification Report &rarr;</a>
+        </p>
+
+        <div class="phase-items-grid">
+          <div class="phase-item">
+            <div class="phase-item-title">&check; Authoritative Rust Application Backend</div>
+            <div class="phase-item-desc"><code>NativeConnectManager</code>, <code>NativeSettingsManager</code>, <code>NativePeerRegistry</code>, <code>NativeCommandEngine</code>, <code>NativeTelemetryEngine</code>, and 7-phase <code>NativeShutdownCoordinator</code> with <code>zeroize</code>.</div>
+          </div>
+          <div class="phase-item">
+            <div class="phase-item-title">&check; 8-Category Settings Redesign &amp; Fixed Footer</div>
+            <div class="phase-item-desc">Uncluttered hierarchy across all 8 categories, fixed centered <code>Save | Cancel | Reset</code> footer with live save-state indicator, and lossless <code>v0.4.1 &rarr; v0.4.2</code> JSON migration (no SQLite).</div>
+          </div>
+          <div class="phase-item">
+            <div class="phase-item-title">&check; Platinum Black Theme &amp; 5 Accent Palettes</div>
+            <div class="phase-item-desc">True-black <code>#000000</code> base theme separated from 5 user-selectable accents (Blue, Cyan, Emerald, Purple, Platinum) with Rust-resolved theme tokens and zero hardcoded global blue.</div>
+          </div>
+          <div class="phase-item">
+            <div class="phase-item-title">&check; Layered BLE Telemetry &amp; Sanitized Export</div>
+            <div class="phase-item-desc">Honest Central-only degraded BLE status, SHA-256 fingerprint error deduplication, secret-redacting JSON diagnostic export, and atomic sub-100ms theme switching with flush chat composer alignment.</div>
+          </div>
+        </div>
+      </div>
+
       <!-- Phases 5-6: Planned -->
       <div class="roadmap-phase-card">
         <div class="phase-header">
@@ -306,10 +340,10 @@
             <span class="phase-badge phase-planned">PHASES 5–6: PLANNED</span>
             <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">macOS CoreBluetooth Native Runtime &amp; Native Session Coordinator</h2>
           </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">Scheduled After v0.4.1</span>
+          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">Scheduled After v0.4.2</span>
         </div>
         <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Next Rust consolidation milestones following Phase 4.1 (<code>v0.4.1</code>). BitChat intentionally uses no SQLite database in any version nor future.
+          Next Rust consolidation milestones following Phase 4.2 (<code>v0.4.2</code>). BitChat intentionally uses no SQLite database in any version nor future.
           <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/ROADMAP.md" target="_blank" rel="noopener noreferrer">View full acceptance criteria in ROADMAP.md &rarr;</a>
         </p>
 

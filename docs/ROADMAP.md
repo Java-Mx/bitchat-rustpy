@@ -1,8 +1,8 @@
 # BitChat Architecture & Rust Migration Roadmap
 
-This document defines the canonical engineering roadmap for **BitChat RustPy**, tracking its progression from a pure-Python application (`v0.1.0`–`v0.2.1`) through the current hybrid Python + single authoritative Rust protocol, cryptography, mesh, and native BLE architecture (`v0.4.0`).
+This document defines the canonical engineering roadmap for **BitChat RustPy**, tracking its progression from a pure-Python application (`v0.1.0`–`v0.2.1`) through the current **Rust Backend + Python/Textual Frontend** architecture (`v0.4.2`).
 
-> **Engineering Policy:** This roadmap tracks architectural milestones and testable acceptance criteria without promising calendar release dates. We strictly distinguish between **(a) Completed & Production-Authoritative**, **(b) Native Foundations Integrated with Python I/O**, and **(c) Deferred Future Work**. BitChat `v0.4.0` (Phase 3.1) is a stabilized hybrid Python + Rust application with **one authoritative Rust engine** across protocol, cryptography, Noise XX, mesh routing, and Windows/Linux BLE drivers (zero runtime Python `cryptography` dependency). BitChat intentionally uses **no SQLite database in any version nor future** (storing only local JSON configuration and identity keys in `~/.bitchat/`).
+> **Engineering Policy:** This roadmap tracks architectural milestones and testable acceptance criteria without promising calendar release dates. We strictly distinguish between **(a) Completed & Production-Authoritative**, **(b) Planned Next Milestones**, and **(c) Reserved Future Work**. In `v0.4.2` (Phase 4.2), **Rust owns the authoritative backend** across protocol, cryptography, Noise XX, mesh routing, Windows/Linux BLE drivers, Tokio LAN networking, and all six primary application-logic domains (**Connect**, **Settings**, **Peers**, **Commands**, **System Telemetry**, and **Quit/Shutdown**), while **Python/Textual remains the sole frontend presentation layer**. BitChat intentionally uses **no SQLite database in any version nor future** (storing only local JSON configuration and identity keys in `~/.bitchat/`).
 
 ---
 
@@ -16,31 +16,33 @@ This document defines the canonical engineering roadmap for **BitChat RustPy**, 
 | **Phase 2.2 / Stage 3 — Authoritative Rust Protocol & Peer State Engine** | Authoritative `NativeNoiseSession`, single-FFI `NativeProtocolEngine`, `NativePeerStateEngine`, authoritative `NativeMeshRouter` / `NativeStoreAndForwardQueue` / `NativeAckTracker`, collision-safe `bitchat-tui` interop, bounded queues, runtime LAN IP limiter & BLE ATT MTU sizing | ✅ **Completed** | `v0.3.3` |
 | **Phase 3 — Native Rust BLE Transport, Noise XX over BLE & UI Stability** | Modular native Rust BLE transport (`rust/bitchat-core/src/ble/`: Windows WinRT, Linux BlueZ `zbus`, macOS CoreBluetooth probe), decoupled Windows GATT/companion advertisement lifecycle, `bitchat-tui` binary DM payload decoding, live Bluetooth Settings diagnostics, and mouse-click navigation jitter elimination | ✅ **Completed** | `v0.3.4`–`v0.3.5` |
 | **Phase 3.1 — Post-Phase-3 Cleanup, Rust Migration Parity & Independent Regression Hardening** | Relocated 40 duplicate pure-Python engines to `tests/support/py_reference/`, enforced fail-closed `require_native_core()`, moved Python `cryptography` to dev-only, added independent Rust `snow` Noise XX oracle, `proptest` suites, 8 libFuzzer harnesses + CI corpus replay, immutable golden vectors, `v0.3.5 → v0.4.0` upgrade fixtures, cross-platform Bluetooth Settings fix, and full Linux desktop icon/launcher integration | ✅ **Completed** | `v0.4.0` |
-| **Phase 4 — Fully Native Rust LAN Transport** | Move full UDP discovery and TCP server/client socket lifecycle & async I/O loops into Rust (Tokio) | ⏸️ **Deferred (Not Started)** | Future |
-| **Phase 5 — Additional Native BLE Architecture (macOS CoreBluetooth)** | Native Rust CoreBluetooth Central/Peripheral runtime to retire macOS Bleak hybrid fallback | ⏸️ **Deferred (Not Started)** | Future |
-| **Phase 6 — Native Rust Session Coordinator & Secure JSON Storage** | Move coordinator lifecycle, `~/.bitchat/config.json` & `identity.json` (no SQLite), logging, and uninstaller into Rust | ⏸️ **Deferred (Not Started)** | Future |
-| **Stage 7 — Native Rust TUI & CLI (Retire Python/PyO3)** | Replace Python Textual UI & CLI with native Rust UI (`ratatui`) and CLI | ⏸️ **Reserved for Future Separate Discussion (Not Scheduled)** | Future |
+| **Phase 4.1 — Authoritative Native Rust/Tokio LAN Transport & Least-Privilege Installer** | Authoritative `NativeLanTransportManager` in Rust/Tokio (UDP `41234` discovery + TCP `41235` framed transport with zero Python production sockets), native OS NIC enumeration (`GetAdaptersAddresses` / `getifaddrs`), exact CIDR broadcast calculation, read-only Windows diagnostics (`scripts/diagnostics/windows-lan.ps1`), opt-in elevated `bitchat-fw-helper`, and zero-unexpected-UAC Windows installer | ✅ **Completed** | `v0.4.1` |
+| **Phase 4.2 — Native Rust Application Logic Migration, Settings Redesign & Platinum Black Theme** | Authoritative `NativeApplicationBackend` migrating all 6 application-logic domains (**Connect**, **Settings**, **Peers**, **Commands**, **System Telemetry**, **Quit/Shutdown**) into Rust while preserving Python/Textual as the sole frontend; 8-category Settings redesign with fixed centered `Save \| Cancel \| Reset` footer; **Platinum Black** `#000000` base theme + 5 accent palettes with zero hardcoded global blue; degraded BLE Central-only telemetry & sanitized JSON export; atomic theme switching & chat composer alignment | ✅ **Completed** | `v0.4.2` |
+| **Phase 5 — Additional Native BLE Architecture (macOS CoreBluetooth)** | Native Rust CoreBluetooth Central/Peripheral runtime to add full macOS BLE Peripheral hosting and retire macOS Bleak hybrid fallback | 📋 **Planned** | Future |
+| **Phase 6 — Full Native Rust Session Coordinator & Encrypted Identity Storage** | Move remaining `SessionCoordinator` transport orchestration & `identity.json` key lifecycle completely into Rust (so private keys never enter Python memory), plus optional passphrase-protected encryption at rest (no SQLite) | 📋 **Planned** | Future |
+| **Stage 7 — Native Rust TUI & CLI (Optional Future Evaluation)** | Evaluate replacing Python/Textual UI & CLI with native Rust UI (`ratatui`) and CLI (`clap`) only after Phases 5–6 reach full parity | ⏸️ **Reserved for Future Separate Discussion (Not Scheduled)** | Future |
 
 ---
 
 ## 2. Historical Note: Why Rust Replaced the Early Nim Prototype
 
-During early `v0.2.x` exploration, a minimal C-ABI prototype was tested in `nim/` (`nim/protocol/packet_codec.nim`) to evaluate FFI overhead for binary header parsing. Profiling demonstrated that moving **stateful, allocation-heavy protocol subsystems** into a zero-copy **Rust + PyO3 (`abi3-py312`) + Maturin** crate (`rust/bitchat-core`) eliminated Python object churn and enabled cohesive single-crossing execution (`NativeProtocolEngine`).
+During early `v0.2.x` exploration, a minimal C-ABI prototype was tested in `nim/` (`nim/protocol/packet_codec.nim`) to evaluate FFI overhead for binary header parsing. Profiling demonstrated that moving **stateful, allocation-heavy protocol and application subsystems** into a zero-copy **Rust + PyO3 (`abi3-py312`) + Maturin** crate (`rust/bitchat-core`) eliminated Python object churn and enabled cohesive single-crossing execution (`NativeProtocolEngine` and `NativeApplicationBackend`).
 
 The legacy `nim/` directory is retained strictly as an archived historical reference and is never compiled, packaged, or loaded at runtime.
 
 ---
 
-## 3. The 7-Stage Python-to-Rust Migration Roadmap
+## 3. The Multi-Stage Python-to-Rust Migration Roadmap
 
 ```mermaid
 flowchart LR
     S1["Stage 1 (v0.3.1 ✅)\nRust Codec, Framing\n& Dedup Core"] --> S2["Stage 2 (v0.3.2 ✅)\nRust Crypto & Noise XX\nFoundations (Zeroize)"]
-    S2 --> S3["Phase 2.2 / Stage 3 (v0.3.3 ✅)\nAuthoritative Noise XX,\nNativeProtocolEngine,\nPeer State & Mesh Router"]
-    S3 --> S4["Stage 4 (In Progress / Next)\nFull Native Rust LAN\n(Tokio UDP + TCP I/O)"]
-    S4 --> S5["Stage 5 (Foundations Ready)\nFull Native Rust BLE\n(WinRT + BlueZ + CoreBT)"]
-    S5 --> S6["Stage 6 (Planned)\nRust Session Coordinator\n& Encrypted Storage"]
-    S6 --> S7["Stage 7 (Final 100% Rust)\nNative Rust TUI & CLI\n(Remove Python/PyO3)"]
+    S2 --> S3["Phase 2.2 / 3.1 (v0.3.3–v0.4.0 ✅)\nAuthoritative Noise XX,\nNativeProtocolEngine,\nNative BLE & Hardening"]
+    S3 --> S41["Phase 4.1 (v0.4.1 ✅)\nFull Native Rust/Tokio LAN\n(UDP + TCP + NIC Scoring)"]
+    S41 --> S42["Phase 4.2 (v0.4.2 ✅)\nNative Rust App Logic\n(6 Domains) + Settings\n& Platinum Black UI"]
+    S42 --> S5["Phase 5 (Planned)\nNative macOS CoreBluetooth\nCentral & Peripheral"]
+    S5 --> S6["Phase 6 (Planned)\nRust Session Coordinator\n& Key Isolation (No SQLite)"]
+    S6 --> S7["Stage 7 (Reserved)\nEvaluate 100% Native Rust\nTUI & CLI"]
 ```
 
 ---
@@ -61,88 +63,93 @@ Implemented in `rust/bitchat-core` (`bitchat._bitchat_core`) and integrated via 
 
 - Implemented `X25519` (low-order point rejection), `Ed25519`, `ChaCha20-Poly1305`, `AES-256-GCM`, `HKDF-SHA256`, and `PBKDF2-HMAC-SHA256` in `rust/bitchat-core/src/crypto.rs` with `zeroize::ZeroizeOnDrop`.
 - Implemented `Noise_XX_25519_ChaChaPoly_SHA256` (`NativeNoiseHandshakeState`, `NativeNoiseSymmetricState`, `NativeNoiseCipherState`, `NativeNoiseSession`) and the 12-phase `NativeHandshakeStateMachine` in `rust/bitchat-core/src/noise.rs`.
-- Implemented native LAN helper foundations (`lan.rs`: interface scoring, subnet broadcast targeting, connection arbitration, discovery codec, IP rate limiter) and BLE helper foundations (`ble.rs`: connection state engine, notification buffering, MTU write chunk calculator, manufacturer payload codec).
+- Implemented native LAN helper foundations and BLE helper foundations (`ble.rs`: connection state engine, notification buffering, MTU write chunk calculator, manufacturer payload codec).
 
 ---
 
-### Phase 2.2 / Stage 3 — Authoritative Rust Protocol Integration, Noise XX Interop & Mesh/Peer State Engine (`v0.3.3` — ✅ Completed)
+### Phase 2.2–3.1 — Authoritative Rust Protocol, Native BLE (Windows/Linux) & Regression Hardening (`v0.3.3`–`v0.4.0` — ✅ Completed)
 
-Completed and verified across `rust/bitchat-core/src/` (`engine.rs`, `noise.rs`, `protocol.rs`, `mesh.rs`, `lan.rs`, `fragmentation.rs`) and `src/bitchat/`:
-
-- **Authoritative `NativeNoiseSession`:** `NoiseSession` delegates handshake, encryption/decryption, replay protection (including nonce `0`), fail-closed `u32::MAX` nonce exhaustion guard, and reconnect `reset_for_rehandshake()` zeroization directly to Rust with zero eager Python key copies.
-- **Cohesive Single-FFI `NativeProtocolEngine`:** Consolidates decode → fragment reassembly → mesh routing/dedup/rate-limiting → dispatch (`0x01`/`0x04`/`0x0A`/`0x10`/`0x11`/`0x12`/`0x13`/`0x25`) → Noise advancement → outbound encode into **1 PyO3 crossing** (measured `7.28x–8.04x` faster inbound DM pipeline and `105.7 KiB → 0.8 KiB` Python `tracemalloc` peak allocation).
-- **Authoritative `NativePeerStateEngine`:** Bounded peer tables, collision-safe `peer_id <-> fingerprint` registry with reverse collision index, anti-spoofing nickname protection, bounded pending DM queues (`32` per peer / `512` global), and distinct `observed` / `authenticated` / `verified` trust levels.
-- **Single-Pass Authoritative Mesh & Store-and-Forward:** Removed dual Python+Rust execution in `MeshRouter` and `StoreAndForwardQueue`; wired `NativeAckTracker` (`0x0A`) and `0x13 NoiseIdentityAnnounce`.
-- **Controlled `bitchat-tui` Interoperability:** Supported legacy 4-byte zero-extended peer IDs (`XXXXXXXX00000000`) bound strictly post-Noise-authentication with impostor collision rejection while preserving strict SHA-256 verification for modern peers.
-- **Runtime Transport Wiring:** Wired `NativeIpRateLimiter` into `LANDiscovery`, wired controller ATT MTU (`client.mtu_size`) into `NativeBleConnectionEngine` + `compute_ble_write_chunk_size`, and replaced `asyncio.sleep(0.04)` polling in `SessionCoordinator` with event-driven `asyncio.Event`.
+- **Authoritative `NativeNoiseSession` & `NativeProtocolEngine`:** Single-crossing inbound/outbound protocol pipeline (`7.28x–8.04x` faster, `105.7 KiB → 0.8 KiB` Python `tracemalloc` peak allocation), collision-safe `NativePeerStateEngine`, single-pass `NativeMeshRouter`, `NativeAckTracker`, and controlled `bitchat-tui` binary DM interop.
+- **Modular Native Rust BLE (`rust/bitchat-core/src/ble/`):** GIL-free Windows WinRT (`windows 0.58`), Linux BlueZ D-Bus (`zbus 5`), and macOS CoreBluetooth probe backends with decoupled Windows GATT/companion advertising lifecycle.
+- **Independent Verification & Consolidation (`v0.4.0`):** Relocated 40 duplicate pure-Python engines to `tests/support/py_reference/`, enforced fail-closed `require_native_core()`, moved Python `cryptography` to dev-only, and added the independent Rust `snow` Noise XX oracle, `proptest` suites, 8 libFuzzer harnesses + CI corpus replay, golden vectors, and Linux desktop icon/launcher integration.
 
 ---
 
-### Stage 4 — Fully Native Rust LAN Transport (🔄 Foundations Wired; Full Async I/O Planned)
+### Phase 4.1 — Authoritative Native Rust/Tokio LAN Transport & Least-Privilege Installer (`v0.4.1` — ✅ Completed)
 
-- **Already Implemented & Integrated (`v0.3.2`–`v0.3.3`):** `NativeStreamFramer`, `select_best_lan_ip`, `compute_subnet_broadcast`, `compute_broadcast_targets`, `arbitrate_simultaneous_connection`, `encode_discovery_packet_raw` / `decode_discovery_packet_raw`, `NativeIpRateLimiter` (wired in `LANDiscovery`), and Tokio framing helper prototypes in `rust/bitchat-core/src/lan.rs`.
-- **Remaining Work to Complete Stage 4:**
-  - Move the active UDP discovery socket loop (bind, multi-subnet directed broadcast scheduling, peer TTL expiry) from `src/bitchat/network/discovery.py` into a native Tokio runtime task.
-  - Move the active TCP server listener, outbound connection manager, `MAX_CONCURRENT_CONNECTIONS = 32` enforcement, and framed read/write loops from `src/bitchat/network/tcp_transport.py` into Rust, feeding frames directly into `NativeProtocolEngine` without crossing Python per frame.
-- **Testable Acceptance Criteria:**
-  - Two-node encrypted DM and multi-hop relay over live loopback TCP + UDP discovery executing entirely inside Tokio with Python handling only UI events.
-  - Connection limit (`32`), max frame size (`65,536` B), and per-IP UDP rate limit (`10` pkts/s) enforced solely in Rust under concurrent stress tests on Windows and Linux.
-  - Zero regression in `tests/network/` and `tests/e2e/` integration suites.
+Completed and verified across `rust/bitchat-core/src/lan/`, `rust/bitchat-fw-helper/`, and `packaging/windows/`:
+
+- **Authoritative `NativeLanTransportManager` (Tokio):** Owns UDP discovery (`41234`, `SO_EXCLUSIVEADDRUSE` on Windows), per-interface exact-CIDR subnet broadcasts, TCP listener & outbound peer sockets (`41235`), `MAX_CONCURRENT_CONNECTIONS = 32`, `65,536` B frame cap, and bounded per-IP UDP rate limiting (`10` pkts/s) with zero Python production sockets.
+- **Native OS Interface Enumeration:** `GetAdaptersAddresses` (Windows) and `getifaddrs` (Linux/macOS) score physical Wi-Fi/Ethernet NICs above VirtualBox/WSL/VPN adapters and compute exact subnet broadcasts without `/24` guessing.
+- **Least-Privilege Windows Installer & Diagnostics:** Preserves `PrivilegesRequired=lowest` with zero unexpected UAC prompts on install/upgrade/WinGet/uninstall, an opt-in elevated `bitchat-fw-helper` repair action, unelevated `scripts/diagnostics/windows-lan.ps1`, and CI version-consistency gating.
 
 ---
 
-### Stage 5 — Fully Native Rust BLE Transport (🔄 State/MTU Foundations Wired; OS Drivers Planned)
+### Phase 4.2 — Native Rust Application Logic Migration, Settings Redesign & Platinum Black Theme (`v0.4.2` — ✅ Completed)
 
-- **Already Implemented & Integrated (`v0.3.2`–`v0.3.3`):** `NativeBleConnectionEngine` (notification buffering during `SUBSCRIBING`, readiness gating), `compute_ble_write_chunk_size` (wired to controller `client.mtu_size`), and `encode_ble_manufacturer_payload` / `decode_ble_manufacturer_payload` in `rust/bitchat-core/src/ble.rs`.
-- **Remaining Work to Complete Stage 5:**
-  - Replace Python `bleak` / `winrt` / `dbus-fast` transport loops with native Rust OS BLE backends:
-    - **Linux:** Native BlueZ D-Bus GATT Central & Peripheral (`zbus` / `bluer`).
-    - **Windows:** Native WinRT Bluetooth LE GATT Central & Peripheral (`windows-rs`), preserving graceful fallback when WinRT GATT advertising returns status 3.
-    - **macOS:** Evaluate and implement CoreBluetooth Central & Peripheral bindings (`objc2` / `btleplug`) where OS permissions permit.
-- **Testable Acceptance Criteria:**
-  - Simulated adapter parity tests and physical two-machine BLE Central ↔ Peripheral Noise XX DM verification across Windows and Linux (and macOS where supported).
-  - ATT MTU negotiation, 20 ms fragment pacing, GATT subscription notification buffering, and adapter retry/fallback verified natively in Rust.
+Completed and verified across `rust/bitchat-core/src/{application,connect,settings,peers,commands,telemetry}/` and `src/bitchat/tui/` (see [`V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md)):
+
+- **Authoritative `NativeApplicationBackend` (6 Rust Domains):**
+  1. **Connect (`connect/mod.rs` — `NativeConnectManager`):** 11 lifecycle states, strict `peer_discovered -> authenticated -> connected` invariant, independent BLE/LAN failure isolation, IPv4/IPv6 loopback & self-peer rejection, timeout/retry backoff, cancellation, and bounded events.
+  2. **Settings (`settings/mod.rs` — `NativeSettingsManager`):** Typed `schema_version = 2` JSON schema (no SQLite), lossless `v0.4.1 → v0.4.2` migration (including automatic recovery from conflicting LAN ports), cross-field validation, dirty-state tracking, atomic JSON persistence, Save/Cancel/Reset preserving contacts and never touching `identity.json`, and authoritative theme token resolution (`resolve_theme_tokens_raw`).
+  3. **Peers (`peers/mod.rs` — `NativePeerRegistry`):** 8 lifecycle states (`discovered_unauthenticated`, `connecting`, `authenticated`, `connected`, `stale`, `disconnected`, `unavailable`, `blocked`), 5 trust states, IPv4/IPv6 loopback & self-peer filtering, BLE/LAN separation without merging unrelated identities, endpoint migration, staleness/expiration, non-destructive reconciliation, and blocking.
+  4. **Commands (`commands/mod.rs` — `NativeCommandEngine`):** Authoritative command registry, parser, argument validation, capability/offline-mode dispatch guards, extended reference, and keyboard shortcuts metadata; `src/bitchat/commands/parser.py` reduced to a thin adapter.
+  5. **System Telemetry (`telemetry/mod.rs` — `NativeTelemetryEngine`):** 9 diagnostic categories, independent BLE Central/Peripheral status evaluation (`BLE: Partially Available` / `Central: Active | Peripheral: Unavailable` for Windows GATT advertising error code 3), SHA-256 fingerprint deduplication, and JSON-valid secret-redacting diagnostic export (`sanitize_diagnostic_text_raw`).
+  6. **Quit & Shutdown (`application/lifecycle.rs` — `NativeShutdownCoordinator`):** Deterministic 7-phase shutdown (`cancel_background_tasks` → `disconnect_active_sessions` → `stop_ble_transport` → `stop_lan_transport` → `flush_persistent_state` → `zeroize_sensitive_material` → `close_backend_services`), idempotent `begin_shutdown`, partial-init phase skipping, and `zeroize` buffer scrubbing.
+- **Settings Redesign, Platinum Black & Zero Hardcoded Global Blue:**
+  - Redesigned all 8 Settings categories with a fixed centered `Save | Cancel | Reset` footer and `SaveStatusIndicator` directly underneath.
+  - Separated **Base Theme** (`Midnight Dark` vs true-black **Platinum Black** `#000000`) from 5 **Accent Palettes** (`Midnight Blue`, `Cyber Cyan`, `Terminal Emerald`, `Amethyst Purple`, `Platinum`) across all screens, modals, wordmark, autocomplete, collapsibles, and notifications.
+  - Eliminated theme-switch UI lag (`1,610 ms → 45–58 ms` sync update via atomic `apply_theme_classes_atomic()` + `batch_update()` + pruned CSS) and aligned `MessageInput` flush with `ChatView` and `PeerSidebar` without a blue focus border.
 
 ---
 
-### Stage 6 — Native Rust Session Coordinator, Secure Local Storage & Uninstaller (📋 Planned)
+### Phase 5 — Native Rust macOS CoreBluetooth Runtime (📋 Planned)
 
 - **Remaining Work:**
-  - Migrate remaining lifecycle orchestration in `src/bitchat/app/session_coordinator.py` (transport switching, reconnect scheduling, pending queue draining, diagnostic metrics) into Rust so `LocalIdentity` private keys never cross into Python memory.
-  - Migrate `src/bitchat/storage/config.py` (`identity.json`, `config.json`, cross-process advisory locking, POSIX `0600` / Windows user DACL enforcement) into Rust and add **optional passphrase-protected encryption at rest** (`Argon2id` / `PBKDF2` + AEAD) or OS keychain integration for `identity.json`.
+  - Implement native Rust CoreBluetooth Central & Peripheral bindings (`objc2` / native macOS backend) inside `rust/bitchat-core/src/ble/` so macOS gains native BLE Peripheral hosting and retires the Bleak hybrid fallback.
+- **Testable Acceptance Criteria:**
+  - Physical macOS ↔ Windows and macOS ↔ Linux BLE Central/Peripheral Noise XX DM verification with honest capability/permission reporting.
+
+---
+
+### Phase 6 — Native Rust Session Coordinator & Encrypted Identity Storage (📋 Planned)
+
+- **Remaining Work:**
+  - Migrate remaining transport-switching and session-orchestration loops in `src/bitchat/app/session_coordinator.py` into Rust so `LocalIdentity` private keys are loaded, used, and zeroized exclusively inside Rust memory.
+  - Migrate `identity.json` persistence, cross-process advisory locking, and POSIX `0600` / Windows user DACL enforcement into Rust, with **optional passphrase-protected encryption at rest** (`Argon2id` / `PBKDF2` + AEAD) or OS keychain integration (no SQLite).
   - Migrate redacted rotating logging (`SensitiveDataFilter`) and cross-platform uninstallation logic into Rust.
 - **Testable Acceptance Criteria:**
-  - Seamless load/migration of existing `~/.bitchat/identity.json` and `config.json` files created by `v0.3.x`.
-  - Unit & integration tests proving private key bytes are loaded, used, and zeroized exclusively inside Rust with zero Python `bytes`/`str` key exposure.
-  - Verified Windows DACL & POSIX `0600` permission enforcement and optional passphrase-encrypted identity round-trip tests.
+  - Seamless load/migration of existing `~/.bitchat/identity.json` and `config.json` files created by `v0.3.x`–`v0.4.x`.
+  - Unit & integration tests proving private key bytes never cross into Python `bytes`/`str` objects.
 
 ---
 
-### Stage 7 — Native Rust Terminal UI & CLI — Final 100% Rust Objective (📋 Planned)
+### Stage 7 — Native Rust Terminal UI & CLI — Optional Future Evaluation (⏸️ Reserved / Not Scheduled)
 
-- **Remaining Work:**
-  - Replace the Python Textual TUI (`src/bitchat/tui/`) and CLI (`src/bitchat/__main__.py`, `commands/`) with a native Rust terminal UI (`ratatui` + `crossterm`) and CLI (`clap`), preserving Home Screen, Peer Sidebar, Chat View, Settings/Theme Editor, Connection Modal, `--configure`, `--startup`, and `--uninstall`.
-  - Retire Python, `PyO3`, `Maturin`, `PyInstaller`, and `pyproject.toml` **only after** Stages 4–6 and UI feature parity are verified.
-- **Testable Acceptance Criteria:**
-  - Feature-complete TUI/CLI parity verified across Windows, Linux, and macOS (including interactive slash commands, keybindings, and `--cli` headless mode).
-  - Standalone zero-dependency native binaries shipped with reproducible SHA-256 checksums across supported architectures.
+- **Scope (Not Scheduled for `v0.4.x`):**
+  - Python/Textual remains the committed frontend for the `v0.4.x` series. Only after Phases 5–6 reach full feature and test parity would a separate evaluation consider replacing Textual/CLI with a standalone native Rust UI (`ratatui` + `crossterm`) and CLI (`clap`).
 
 ---
 
-## 4. Component Migration Ownership Summary (`v0.3.3`)
+## 4. Component Migration Ownership Summary (`v0.4.2`)
 
-| Component | `v0.3.1` | `v0.3.2` | `v0.3.3` (Current) | Target |
-|---|---|---|---|---|
-| Wire Codec, Padding & Framing | Rust | Rust | **Rust** | Rust |
-| Fragmentation & Reassembly | Rust | Rust | **Rust** | Rust |
-| Crypto Primitives (`X25519`, `Ed25519`, AEAD, HKDF, PBKDF2) | Python | Rust | **Rust** | Rust |
-| Noise XX Sessions & Replay Window | Python | Python wrapper + Rust engine | **Rust (`NativeNoiseSession`)** | Rust |
-| Inbound Protocol Dispatch Pipeline | Python (4+ FFI calls) | Python (4+ FFI calls) | **Rust (`NativeProtocolEngine`, 1 FFI call)** | Rust |
-| Mesh Router, Dedup, Store-and-Forward & ACKs | Partial Rust | Duplicate Python + Rust | **Rust (Single Authoritative)** | Rust |
-| Peer State & Identity/Trust Registry | Python | Python | **Rust (`NativePeerStateEngine`)** | Rust |
-| LAN Logic / Socket I/O | Python | Foundations / Python I/O | **Hybrid** (Rust logic + Python `asyncio` I/O) | Rust (Stage 4) |
-| BLE Logic / OS Drivers | Python | Foundations / Python Drivers | **Hybrid** (Rust state/MTU + Python Bleak/WinRT/BlueZ) | Rust (Stage 5) |
-| Session Coordinator & Local Storage | Python | Python | **Hybrid / Python** | Rust (Stage 6) |
-| TUI & CLI | Python | Python | **Python** | Rust (Stage 7) |
+| Component | `v0.3.1` | `v0.3.3`–`v0.4.0` | `v0.4.1` | `v0.4.2` (Current) | Target |
+|---|---|---|---|---|---|
+| Wire Codec, Padding & Framing | Rust | Rust | Rust | **Rust** | Rust |
+| Fragmentation & Reassembly | Rust | Rust | Rust | **Rust** | Rust |
+| Crypto Primitives (`X25519`, `Ed25519`, AEAD, HKDF, PBKDF2) | Python | Rust | Rust | **Rust** | Rust |
+| Noise XX Sessions & Replay Window | Python | Rust (`NativeNoiseSession`) | Rust | **Rust** | Rust |
+| Inbound Protocol Dispatch Pipeline | Python | Rust (`NativeProtocolEngine`) | Rust | **Rust** | Rust |
+| Mesh Router, Dedup, Store-and-Forward & ACKs | Partial Rust | Rust (Authoritative) | Rust | **Rust** | Rust |
+| BLE Logic & Windows/Linux OS Drivers | Python | Rust (WinRT + BlueZ) | Rust (WinRT + BlueZ) | **Rust (WinRT + BlueZ)** | Rust (+ macOS CoreBT, Phase 5) |
+| LAN Discovery, NIC Scoring & Framed TCP I/O | Python | Hybrid | Rust/Tokio (`NativeLanTransportManager`) | **Rust/Tokio** | Rust/Tokio |
+| Connect, Settings, Peers, Commands, Telemetry & Shutdown Logic | Python | Python | Python | **Rust (`NativeApplicationBackend`)** | Rust |
+| Session Coordinator & `identity.json` Key Lifecycle | Python | Python | Hybrid | **Hybrid** | Rust (Phase 6) |
+| TUI Presentation Layer & CLI | Python (Textual) | Python (Textual) | Python (Textual) | **Python (Textual)** | Python (Textual) *(Stage 7 reserved)* |
 
-For measured latency, memory, and security evidence backing `v0.3.3`, see [`docs/release/V0.3.3-RUST-MIGRATION-PERFORMANCE-AND-SECURITY-IMPACT.md`](release/V0.3.3-RUST-MIGRATION-PERFORMANCE-AND-SECURITY-IMPACT.md).
+For detailed verification reports, see:
+- [`docs/release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md)
+- [`docs/release/V0.4.2-RUST-APPLICATION-LOGIC-MIGRATION.md`](release/V0.4.2-RUST-APPLICATION-LOGIC-MIGRATION.md)
+- [`docs/release/V0.4.2-UI-AND-THEME-REDESIGN-REPORT.md`](release/V0.4.2-UI-AND-THEME-REDESIGN-REPORT.md)
+- [`docs/release/V0.4.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/V0.4.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md)
+- [`docs/release/V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md)
