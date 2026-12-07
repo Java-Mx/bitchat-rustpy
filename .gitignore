@@ -10,6 +10,7 @@ __pycache__/
 *.pdb
 /target/
 rust/**/target/
+prototypes/**/target/
 
 # Distribution / packaging
 build/

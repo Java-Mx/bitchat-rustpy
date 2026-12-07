@@ -21,7 +21,7 @@ Transport Abstraction Layer (BaseTransport — bitchat.transport)
 
 ## Native Rust Core (`rust/bitchat-core` / `bitchat._bitchat_core`)
 
-In `v0.3.4` (Phase 2.2), protocol-critical wire codecs, cryptography, Noise XX sessions, mesh routing, peer state management, collision-safe identity binding, and transport state helpers execute authoritatively in compiled Rust (`rust/bitchat-core/src/`) via PyO3 (`abi3-py312`) and Maturin (`src/bitchat/_native.py`):
+In `v0.5.0`, **Rust owns the authoritative backend** across wire codecs, cryptography, Noise XX sessions, mesh routing, Windows/Linux BLE drivers, Rust/Tokio LAN networking, all six application-logic domains (`NativeApplicationBackend`), and pure-Rust Stage 6 session/storage services (`NativeSessionRuntime`, `storage`), while **Python/Textual (`src/bitchat/tui/`) remains the sole production frontend** via PyO3 (`abi3-py312`) and Maturin (`src/bitchat/_native.py`). An isolated experimental Rust TUI prototype is preserved under `prototypes/rust-frontend/` (excluded from the production workspace and release packages); the future Stage 7 official native frontend will be built with **Ratatui + Crossterm**.
 
 - **`protocol.rs`**: `encode_packet_raw`, `decode_packet_raw`, `pad_packet_data`, `unpad_packet_data`, `get_optimal_block_size`, `peer_id_to_hex`, `peer_id_from_hex`, `classify_peer_id_raw`, `normalize_peer_id_raw`.
 - **`fragmentation.rs`**: `should_fragment_bytes`, `split_chunks`, `create_fragment_payload`, `parse_fragment_payload`, `fragment_encoded_packet_raw`, and `NativeFragmentReassembler`.

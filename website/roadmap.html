@@ -300,13 +300,13 @@
       </div>
 
       <!-- Phase 4.2: Completed (v0.4.2) -->
-      <div class="roadmap-phase-card active-phase">
+      <div class="roadmap-phase-card">
         <div class="phase-header">
           <div>
             <span class="phase-badge phase-completed">PHASE 4.2: COMPLETED (v0.4.2)</span>
             <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Native Rust Application Logic Migration (6 Domains), Settings Redesign, Platinum Black Theme &amp; Telemetry Improvements</h2>
           </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Current Release</span>
+          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Shipped</span>
         </div>
         <p style="font-size: 0.925rem; color: var(--text-secondary);">
           Migrated critical application business logic across all six core domains (Connect, Settings, Peers, Commands, System Telemetry, and Quit/Shutdown) into an authoritative Rust backend (<code>NativeApplicationBackend</code>) while retaining Python/Textual as the sole frontend, alongside a full 8-category Settings redesign, the true-black Platinum Black theme, zero hardcoded global blue, and 4.4&times;&ndash;6.6&times; faster theme switching.
@@ -333,65 +333,69 @@
         </div>
       </div>
 
-      <!-- Phases 5-6: Planned -->
-      <div class="roadmap-phase-card">
+      <!-- v0.5.0: Hybrid Rust + Python Stabilization & Stages 5-6 Hardening -->
+      <div class="roadmap-phase-card active-phase">
         <div class="phase-header">
           <div>
-            <span class="phase-badge phase-planned">PHASES 5–6: PLANNED</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">macOS CoreBluetooth Native Runtime &amp; Native Session Coordinator</h2>
+            <span class="phase-badge phase-completed">v0.5.0: HYBRID RUST + PYTHON STABILIZATION</span>
+            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Cross-Platform Bug Remediation, Stage 5/6 Rust Hardening &amp; Release Quality</h2>
           </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">Scheduled After v0.4.2</span>
+          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Current Release</span>
         </div>
         <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Next Rust consolidation milestones following Phase 4.2 (<code>v0.4.2</code>). BitChat intentionally uses no SQLite database in any version nor future.
-          <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/ROADMAP.md" target="_blank" rel="noopener noreferrer">View full acceptance criteria in ROADMAP.md &rarr;</a>
+          Production architecture remains <strong>Authoritative Rust Backend + Python/Textual Frontend</strong>. Advances Stage 5 BLE accuracy and Stage 6 pure-Rust backend independence (PyO3 optional feature, native Win32 DACL identity hardening, <code>NativeSessionRuntime</code>, zero SQLite), remediates production defects, isolates the experimental Rust TUI prototype under <code>prototypes/rust-frontend/</code>, and ships complete cross-platform packages with unified <code>SHA256SUMS.txt</code>.
+          <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.5.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer">Read the v0.5.0 Verification Report &rarr;</a>
         </p>
 
         <div class="phase-items-grid">
           <div class="phase-item">
-            <div class="phase-item-title">&bull; Phase 5 (Planned): macOS CoreBluetooth Native Runtime</div>
-            <div class="phase-item-desc">Add native Rust CoreBluetooth Central/Peripheral support so macOS gains full BLE Peripheral hosting without requiring the Bleak hybrid fallback.</div>
+            <div class="phase-item-title">&check; Stage 6 Pure-Rust Core Independence</div>
+            <div class="phase-item-desc">Optional <code>python</code> PyO3 feature, <code>NativeSessionRuntime</code>, native Win32 <code>SetNamedSecurityInfoW</code> DACL + POSIX <code>0600</code> JSON identity storage, and redacted rotating logging while preserving the production Python/Textual frontend.</div>
           </div>
           <div class="phase-item">
-            <div class="phase-item-title">&bull; Phase 6 (Planned): Native Session Coordinator &amp; Secure JSON Storage</div>
-            <div class="phase-item-desc">Move remaining coordinator orchestration, <code>~/.bitchat/config.json</code> &amp; <code>identity.json</code> persistence, and optional passphrase protection into Rust (no SQLite).</div>
+            <div class="phase-item-title">&check; Stage 5 Cross-Platform BLE Hardening</div>
+            <div class="phase-item-desc">Windows WinRT and Linux BlueZ D-Bus native backends verified; macOS CoreBluetooth probe fixed to avoid false-positive adapter presence while documenting macOS GATT Peripheral as pending.</div>
           </div>
           <div class="phase-item">
-            <div class="phase-item-title">&bull; Physical Multi-Machine Over-the-Air Hardware Testing</div>
-            <div class="phase-item-desc">Validate live BLE and LAN sessions across physical Windows, Linux, macOS, and bitchat-tui hosts.</div>
+            <div class="phase-item-title">&check; Production Defect &amp; Trust Integrity Fixes</div>
+            <div class="phase-item-desc">Fixed PeersScreen trust/fingerprint propagation, AppConfig LAN port conflict guards, modal theme sync, and isolated the experimental frontend outside the production Cargo workspace.</div>
+          </div>
+          <div class="phase-item">
+            <div class="phase-item-title">&check; Universal v0.5.0 Packages &amp; SHA256SUMS</div>
+            <div class="phase-item-desc">Synchronized Windows Inno Setup/WinGet, Linux (.deb, AppImage, Flatpak, RPM, Arch, Snap), and macOS ABI3 wheels with unified <code>SHA256SUMS.txt</code> and strict CI version gating.</div>
           </div>
         </div>
       </div>
 
-      <!-- Stage 7: Custom Rust Frontend Prototype & v0.5.0 Native Migration -->
+      <!-- Stage 7: Future Official Native Rust Frontend (Ratatui + Crossterm) -->
       <div class="roadmap-phase-card">
         <div class="phase-header">
           <div>
-            <span class="phase-badge phase-planned">STAGE 7: PROTOTYPE &rarr; OWNER APPROVAL GATE &rarr; v0.5.0</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Custom Native Rust Frontend (No Ratatui) &amp; Standalone v0.5.0 Release</h2>
+            <span class="phase-badge phase-planned">STAGE 7: FUTURE MILESTONE (UNASSIGNED VERSION)</span>
+            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Official Native Rust Frontend (Ratatui + Crossterm) &amp; Future Python Cutover</h2>
           </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">Gated by Owner Review</span>
+          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">Future Release Track</span>
         </div>
         <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Developed in an isolated crate (<code>rust/bitchat-frontend/</code>, binary <code>bitchat-rust-ui</code>) directly on top of the PyO3-free shared Rust backend. Python/Textual remains the production application until the project owner explicitly inspects and approves feature parity, visual parity, and benchmarks before authorizing Python removal for <code>v0.5.0</code>.
+          Deliberately separated from <code>v0.5.0</code>. The future official native Rust frontend will be engineered with <strong>Ratatui + Crossterm</strong> on top of the Stage 6 pure-Rust backend to achieve complete visual and functional parity before retiring Python/Textual after explicit project-owner approval. The earlier custom Crossterm-only experiment is preserved under <code>prototypes/rust-frontend/</code> as a standalone engineering reference.
         </p>
 
         <div class="phase-items-grid">
           <div class="phase-item">
-            <div class="phase-item-title">&bull; Custom Crossterm Differential Renderer (No Ratatui)</div>
-            <div class="phase-item-desc">Ratatui is explicitly rejected; a custom double-buffered cell renderer reproduces BitChat's exact Textual layout, Platinum Black theme, 5 accents, and centered Settings footer.</div>
+            <div class="phase-item-title">&bull; Official Ratatui + Crossterm Architecture</div>
+            <div class="phase-item-desc">Proper native Rust terminal UI reproducing the approved BitChat layout, Platinum Black &amp; Midnight themes, 5 accents, 8-category Settings, and layered Telemetry.</div>
           </div>
           <div class="phase-item">
-            <div class="phase-item-title">&bull; Zero CPython Runtime Dependency (v0.5.0)</div>
-            <div class="phase-item-desc">After approval: remove Python, Textual, PyO3, Maturin, and PyInstaller to ship standalone native binaries across Windows/WinGet, Linux, and macOS while preserving <code>~/.bitchat/</code> data.</div>
+            <div class="phase-item-title">&bull; Full Feature Parity &amp; Native CLI</div>
+            <div class="phase-item-desc">Complete keyboard/mouse ergonomics, terminal escape sanitization, and cross-platform CLI parity across Windows, Linux, and macOS.</div>
           </div>
           <div class="phase-item">
-            <div class="phase-item-title">&bull; Native macOS CoreBluetooth &amp; Installers</div>
-            <div class="phase-item-desc">Continue Stage 5 native macOS BLE parity and cross-platform native distribution packages with verified SHA-256 checksums.</div>
+            <div class="phase-item-title">&bull; Native macOS CoreBluetooth Parity</div>
+            <div class="phase-item-desc">Continue Stage 5 native macOS BLE Central/Peripheral parity and physical multi-machine over-the-air testing.</div>
           </div>
           <div class="phase-item">
-            <div class="phase-item-title">&bull; Terminal Security &amp; Escape-Sequence Sanitization</div>
-            <div class="phase-item-desc">Strict sanitization of untrusted peer nicknames and messages to prevent terminal control-sequence injection, plus severity-based security audit before v0.5.0.</div>
+            <div class="phase-item-title">&bull; Approval-Gated Production Cutover</div>
+            <div class="phase-item-desc">Python/Textual, PyO3, Maturin, and PyInstaller will be retired only after full Stage 7 acceptance, lossless <code>~/.bitchat/</code> migration testing, and explicit owner sign-off.</div>
           </div>
         </div>
       </div>

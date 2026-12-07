@@ -1,8 +1,8 @@
 # BitChat Architecture & Rust Migration Roadmap
 
-This document defines the canonical engineering roadmap for **BitChat RustPy**, tracking its progression from a pure-Python application (`v0.1.0`–`v0.2.1`) through the current **Rust Backend + Python/Textual Frontend** architecture (`v0.4.2`).
+This document defines the canonical engineering roadmap for **BitChat RustPy**, tracking its progression from a pure-Python application (`v0.1.0`–`v0.2.1`) through the current **Authoritative Rust Backend + Python/Textual Production Frontend** architecture (`v0.4.2` → `v0.5.0`).
 
-> **Engineering Policy:** This roadmap tracks architectural milestones and testable acceptance criteria without promising calendar release dates. We strictly distinguish between **(a) Completed & Production-Authoritative**, **(b) Planned Next Milestones**, and **(c) Reserved Future Work**. In `v0.4.2` (Phase 4.2), **Rust owns the authoritative backend** across protocol, cryptography, Noise XX, mesh routing, Windows/Linux BLE drivers, Tokio LAN networking, and all six primary application-logic domains (**Connect**, **Settings**, **Peers**, **Commands**, **System Telemetry**, and **Quit/Shutdown**), while **Python/Textual remains the sole frontend presentation layer**. BitChat intentionally uses **no SQLite database in any version nor future** (storing only local JSON configuration and identity keys in `~/.bitchat/`).
+> **Engineering Policy:** This roadmap tracks architectural milestones and testable acceptance criteria without promising calendar release dates. We strictly distinguish between **(a) Implemented**, **(b) Integrated into Production**, **(c) Automated Tests Passing**, **(d) Physical Hardware Verified**, **(e) Blocked**, and **(f) Not Started / Future**. In `v0.5.0`, **Rust owns the authoritative backend** across protocol, cryptography, Noise XX, mesh routing, Windows/Linux BLE drivers, Tokio LAN networking, all six primary application-logic domains, and pure-Rust session/storage services, while **Python/Textual remains the production frontend**. Stage 7 (the future official native Rust frontend built with **Ratatui + Crossterm**) is deliberately separated from `v0.5.0` and will be assigned its own release version only after full feature/visual parity and project-owner approval. BitChat intentionally uses **no SQLite database in any version nor future** (storing only local JSON configuration and identity keys in `~/.bitchat/`).
 
 ---
 
@@ -18,9 +18,10 @@ This document defines the canonical engineering roadmap for **BitChat RustPy**, 
 | **Phase 3.1 — Post-Phase-3 Cleanup, Rust Migration Parity & Independent Regression Hardening** | Relocated 40 duplicate pure-Python engines to `tests/support/py_reference/`, enforced fail-closed `require_native_core()`, moved Python `cryptography` to dev-only, added independent Rust `snow` Noise XX oracle, `proptest` suites, 8 libFuzzer harnesses + CI corpus replay, immutable golden vectors, `v0.3.5 → v0.4.0` upgrade fixtures, cross-platform Bluetooth Settings fix, and full Linux desktop icon/launcher integration | ✅ **Completed** | `v0.4.0` |
 | **Phase 4.1 — Authoritative Native Rust/Tokio LAN Transport & Least-Privilege Installer** | Authoritative `NativeLanTransportManager` in Rust/Tokio (UDP `41234` discovery + TCP `41235` framed transport with zero Python production sockets), native OS NIC enumeration (`GetAdaptersAddresses` / `getifaddrs`), exact CIDR broadcast calculation, read-only Windows diagnostics (`scripts/diagnostics/windows-lan.ps1`), opt-in elevated `bitchat-fw-helper`, and zero-unexpected-UAC Windows installer | ✅ **Completed (Code & CI)** · ⚠️ **Physical multi-machine LAN tests: Blocked** | `v0.4.1` |
 | **Phase 4.2 — Native Rust Application Logic Migration, Settings Redesign & Platinum Black Theme** | Authoritative `NativeApplicationBackend` migrating all 6 application-logic domains (**Connect**, **Settings**, **Peers**, **Commands**, **System Telemetry**, **Quit/Shutdown**) into Rust while preserving Python/Textual as the sole frontend; 8-category Settings redesign with fixed centered `Save \| Cancel \| Reset` footer; **Platinum Black** `#000000` base theme + 5 accent palettes with zero hardcoded global blue; degraded BLE Central-only telemetry & sanitized JSON export; atomic theme switching & chat composer alignment | ✅ **Completed** | `v0.4.2` |
-| **Stage 5 — Native Rust BLE Completion (Windows, Linux & macOS)** | Windows WinRT & Linux BlueZ D-Bus native Rust BLE backends active in production; macOS CoreBluetooth capability probe active, with native macOS Central/Peripheral hardware parity still required to retire macOS Bleak fallback | 🔧 **Partially Implemented (WinRT & BlueZ active; macOS Central/Peripheral pending)** | `v0.3.4`–`v0.5.0` |
-| **Stage 6 — Pure-Rust Backend Independence, Session Coordinator & Secure JSON Storage** | Decouple `bitchat-core` from mandatory PyO3 (`default-features = false` pure-Rust library mode), implement native Rust `NativeSessionRuntime`, `identity.json` / `config.json` storage with `0600`/DACL & cross-process advisory locking, redacted logging, and uninstallation (zero SQLite, zero CPython) | 🚧 **In Progress (Foundation for Rust Frontend & v0.5.0)** | Pre-`v0.5.0` |
-| **Stage 7 — Separate Custom Rust Frontend Prototype (No Ratatui) & `v0.5.0` Native Cutover** | Separate `rust/bitchat-frontend` crate (`bitchat-rust-ui`) built on Crossterm + custom differential renderer (Ratatui explicitly rejected) reproducing full v0.4.2 feature & visual parity against the shared Rust backend. **Mandatory Project-Owner Approval Gate:** Python/Textual remains production until explicitly approved; only after approval are Python/Textual/PyO3/Maturin/PyInstaller removed for `v0.5.0` | 🚧 **Prototype Track → Approval Gate → `v0.5.0`** | `v0.5.0` |
+| **Stage 5 — Native Rust BLE Completion (Windows, Linux & macOS)** | Windows WinRT & Linux BlueZ D-Bus native Rust BLE backends active in production; macOS CoreBluetooth truthful adapter probe active (honestly detecting absent/off hardware), while native macOS Central/Peripheral GATT parity remains pending (macOS retains Bleak Central bridge & LAN) | 🔧 **Partially Implemented (WinRT & BlueZ active; macOS Central/Peripheral pending)** | `v0.3.4`–`v0.5.0` |
+| **Stage 6 — Pure-Rust Backend Independence, Session Coordinator & Secure JSON Storage** | Decoupled `bitchat-core` from mandatory PyO3 (`default-features = false` pure-Rust library mode), native Rust `NativeSessionRuntime`, secure JSON `identity.json` / `config.json` storage (POSIX `0600` + native Win32 `SetNamedSecurityInfoW` DACL before key write, advisory locking, corrupt-only backup recovery), redacted rotating logging, and startup/uninstaller services (zero SQLite) — while preserving the production Python/PyO3 extension | ✅ **Implemented & Automated Verified (Core Library)** · 🔧 **Python/Textual remains production frontend in `v0.5.0`** | `v0.5.0` |
+| **`v0.5.0` — Hybrid Rust + Python Stabilization, Bug Remediation & Release Hardening** | Production **Rust Backend + Python/Textual Frontend** stabilization: cross-platform bug remediation, isolated experimental prototype (`prototypes/rust-frontend/`), Stage 5/6 hardening, verified dead/duplicate code cleanup, synchronized Windows/WinGet/Linux/macOS packaging, and unified `SHA256SUMS.txt` release assets | 🚀 **Active Release Milestone (`v0.5.0` — Python/Textual Frontend)** | `v0.5.0` |
+| **Stage 7 — Official Native Rust Frontend (`Ratatui + Crossterm`) & Python Retirement** | Future official native Rust TUI & CLI built with **Ratatui + Crossterm** on top of the pure-Rust `bitchat-core` backend, achieving complete visual & functional parity with the approved BitChat UI. Python/Textual, PyO3, Maturin, and PyInstaller are retired **only after** dedicated Stage 7 acceptance and explicit project-owner approval. *(The earlier custom Crossterm-only experiment is preserved strictly under `prototypes/rust-frontend/` as a historical reference and is not shipped in `v0.5.0`.)* | 📋 **Future Milestone (Unassigned Release Version — Not in `v0.5.0`)** | Future |
 
 ---
 
@@ -40,11 +41,10 @@ flowchart LR
     S2 --> S3["Phase 2.2 / 3.1 (v0.3.3–v0.4.0 ✅)\nAuthoritative Noise XX,\nNativeProtocolEngine,\nNative BLE & Hardening"]
     S3 --> S41["Phase 4.1 (v0.4.1 ✅)\nFull Native Rust/Tokio LAN\n(UDP + TCP + NIC Scoring)"]
     S41 --> S42["Phase 4.2 (v0.4.2 ✅)\nNative Rust App Logic\n(6 Domains) + Settings\n& Platinum Black UI"]
-    S42 --> S5["Stage 5 (Partial)\nNative BLE Completion\n(WinRT/BlueZ ✅, macOS)"]
-    S5 --> S6["Stage 6 (Active)\nPyO3-Free Core, Session\nRuntime & JSON Storage"]
-    S6 --> S7P["Stage 7 Prototype\nCustom Rust Frontend\n(Crossterm, No Ratatui)"]
-    S7P --> GATE{"Owner Approval Gate"}
-    GATE --> V050["v0.5.0 Native Release\nRemove Python & Ship\nNative Packages"]
+    S42 --> V050["v0.5.0 (Active 🚀)\nHybrid Rust + Python\nStabilization, Stage 5/6\nHardening & Cleanup"]
+    V050 --> S7["Stage 7 (Future 📋)\nOfficial Native Rust TUI\n(Ratatui + Crossterm)"]
+    S7 --> GATE{"Owner Approval Gate"}
+    GATE --> NATIVE["Future Native Release\nRetire Python & Ship\nStandalone Native Apps"]
 ```
 
 ---
@@ -115,30 +115,29 @@ Completed and verified across `rust/bitchat-core/src/{application,connect,settin
 
 ---
 
-### Stage 6 — Pure-Rust Backend Independence, Native Session Coordinator & Secure JSON Storage (🚧 Active)
+### Stage 6 — Pure-Rust Backend Independence, Native Session Coordinator & Secure JSON Storage (`v0.5.0` — ✅ Core Implemented & Automated Verified)
 
-- **Remaining & Active Work:**
-  - Decouple `rust/bitchat-core` from mandatory `pyo3` (`features = { default = ["python"], python = ["dep:pyo3"] }`) so the exact same Rust core compiles cleanly both for transitional Python/Maturin (`v0.4.2`) and for pure-Rust binaries with **zero CPython dependency**.
-  - Implement pure-Rust `NativeSessionRuntime` orchestrating live `NativeLanTransportManager`, `NativeBleTransportManager`, `NativeProtocolEngine`, and all six `v0.4.2` application managers.
-  - Implement pure-Rust `storage` module handling `~/.bitchat/identity.json` (`ZeroizeOnDrop` private keys, POSIX `0600` / Windows user DACL), `config.json` (lossless `v0.4.1`/`v0.4.2` migration, zero SQLite), cross-process advisory locking, redacted local logging, and `--uninstall` / `--startup`.
-- **Testable Acceptance Criteria:**
-  - `cargo test -p bitchat-core --no-default-features` compiles and passes with zero PyO3/CPython linkage.
-  - Seamless load/migration of existing `~/.bitchat/identity.json` and `config.json` files created by `v0.3.x`–`v0.4.x`.
+- **Completed in `v0.5.0`:**
+  - Decoupled `rust/bitchat-core` from mandatory `pyo3` (`features = { default = ["python"], python = ["dep:pyo3"] }`) so the exact same Rust core compiles cleanly both for the production Python/Maturin extension (`v0.5.0`) and for pure-Rust consumers (`cargo test -p bitchat-core --no-default-features`).
+  - Implemented pure-Rust `NativeSessionRuntime` (`rust/bitchat-core/src/application/session.rs`) orchestrating live `NativeLanTransportManager`, `NativeBleTransportManager`, `NativeProtocolEngine`, and all six `v0.4.2` application managers.
+  - Implemented pure-Rust `storage` module (`identity.rs`, `logging.rs`, `uninstall.rs`) with Python-compatible `~/.bitchat/identity.json` & `config.json` (zero SQLite), `Zeroize` private keys, POSIX `0600` & native Win32 `SetNamedSecurityInfoW` protected DACL applied before writing secret bytes, cross-process advisory locking, corruption-only backup recovery, redacted rotating logs, and `--startup` / `--uninstall`.
+- **Production Boundary in `v0.5.0`:** Python/Textual remains the production user interface and application entry point (`bitchat`), invoking the authoritative Rust backend via PyO3.
 
 ---
 
-### Stage 7 — Separate Custom Rust Terminal Frontend (No Ratatui) & `v0.5.0` Native Release (🚧 Prototype → Approval Gate → `v0.5.0`)
+### Stage 7 — Official Native Rust Frontend (`Ratatui + Crossterm`) & Future Python Cutover (📋 Future — Not in `v0.5.0`)
 
-- **Technology Decision (No Ratatui):** Ratatui is explicitly rejected because the existing Python/Textual interface is the visual and UX quality reference. Instead, the native frontend is built as a separate crate (`rust/bitchat-frontend/`, binary `bitchat-rust-ui`) using **Crossterm** + a custom double-buffered differential cell renderer and reusable component/layout system that preserves BitChat's exact design language, Platinum Black theme, 5 accent palettes, 8-category Settings with centered `Save | Cancel | Reset` footer, flush Chat composer, and layered System Telemetry.
-- **Mandatory Project-Owner Approval Gate (STOP BEFORE PYTHON REMOVAL):**
-  - The prototype lives exclusively in `rust/bitchat-frontend/` (`cargo run -p bitchat-frontend`) and **never** replaces the production `bitchat` Python/Textual application prior to explicit owner review and sign-off.
-  - Only **after** explicit project-owner approval of feature parity, visual parity, and benchmarks does cutover to `v0.5.0` proceed (severity-based bug remediation, removal of Python/Textual/PyO3/Maturin/PyInstaller, native Windows/WinGet/Linux/macOS packaging, and `v0.5.0` ecosystem synchronization).
+- **Technology Decision (`Ratatui + Crossterm`):** After evaluating the standalone custom Crossterm-only prototype (`prototypes/rust-frontend/`), the project owner decided that:
+  1. **`v0.5.0` will ship the stabilized hybrid Rust backend + Python/Textual production frontend** rather than switching frontends prematurely.
+  2. **The future official Stage 7 native Rust frontend will be engineered with `Ratatui + Crossterm`** directly on top of the pure-Rust `bitchat-core` backend (`Stage 6`), reproducing the approved BitChat UX, visual polish, keyboard/mouse ergonomics, Platinum Black & Midnight themes, 8-category Settings, and layered Telemetry without compromise.
+  3. The earlier custom Crossterm-only experiment is preserved strictly in the isolated standalone crate `prototypes/rust-frontend/` (excluded from the production Cargo workspace, installers, WinGet, and official downloads) as an engineering reference.
+- **Stage 7 Acceptance Scope (Future Release):** Complete feature & visual parity, native Rust CLI, cross-platform automated and hardware verification, secure `~/.bitchat/` migration, native packaging, and Python/Textual/PyO3/Maturin/PyInstaller removal only after explicit project-owner approval.
 
 ---
 
-## 4. Component Migration Ownership Summary (`v0.4.2`)
+## 4. Component Migration Ownership Summary (`v0.5.0`)
 
-| Component | `v0.3.1` | `v0.3.3`–`v0.4.0` | `v0.4.1` | `v0.4.2` (Current) | Target |
+| Component | `v0.3.1` | `v0.3.3`–`v0.4.0` | `v0.4.1` | `v0.4.2`–`v0.5.0` (Production) | Stage 7 (Future) |
 |---|---|---|---|---|---|
 | Wire Codec, Padding & Framing | Rust | Rust | Rust | **Rust** | Rust |
 | Fragmentation & Reassembly | Rust | Rust | Rust | **Rust** | Rust |
@@ -146,11 +145,11 @@ Completed and verified across `rust/bitchat-core/src/{application,connect,settin
 | Noise XX Sessions & Replay Window | Python | Rust (`NativeNoiseSession`) | Rust | **Rust** | Rust |
 | Inbound Protocol Dispatch Pipeline | Python | Rust (`NativeProtocolEngine`) | Rust | **Rust** | Rust |
 | Mesh Router, Dedup, Store-and-Forward & ACKs | Partial Rust | Rust (Authoritative) | Rust | **Rust** | Rust |
-| BLE Logic & Windows/Linux OS Drivers | Python | Rust (WinRT + BlueZ) | Rust (WinRT + BlueZ) | **Rust (WinRT + BlueZ)** | Rust (+ macOS CoreBT, Phase 5) |
+| BLE Logic & Windows/Linux OS Drivers | Python | Rust (WinRT + BlueZ) | Rust (WinRT + BlueZ) | **Rust (WinRT + BlueZ)** | Rust (+ macOS CoreBT) |
 | LAN Discovery, NIC Scoring & Framed TCP I/O | Python | Hybrid | Rust/Tokio (`NativeLanTransportManager`) | **Rust/Tokio** | Rust/Tokio |
 | Connect, Settings, Peers, Commands, Telemetry & Shutdown Logic | Python | Python | Python | **Rust (`NativeApplicationBackend`)** | Rust |
-| Session Coordinator & `identity.json` Key Lifecycle | Python | Python | Hybrid | **Hybrid** | Rust (`NativeSessionRuntime`, Stage 6) |
-| TUI Presentation Layer & CLI | Python (Textual) | Python (Textual) | Python (Textual) | **Python (Textual)** | Custom Rust Frontend (`Crossterm`, No Ratatui — `v0.5.0` after approval) |
+| Session Runtime & Secure JSON Storage | Python | Python | Hybrid | **Rust (`NativeSessionRuntime` + `storage`) & Python Adapter** | Pure Rust |
+| Production TUI Presentation Layer & CLI | Python (Textual) | Python (Textual) | Python (Textual) | **Python (Textual)** | Native Rust (**Ratatui + Crossterm**) |
 
 For detailed verification reports, see:
 - [`docs/release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md)

@@ -21,6 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RUST_BIN = (
     ROOT
+    / "prototypes"
+    / "rust-frontend"
     / "target"
     / "release"
     / ("bitchat-rust-ui.exe" if os.name == "nt" else "bitchat-rust-ui")

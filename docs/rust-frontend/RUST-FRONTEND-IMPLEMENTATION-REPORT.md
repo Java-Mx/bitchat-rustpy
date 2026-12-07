@@ -148,4 +148,10 @@ cargo run --release -p bitchat-frontend -- --cli
 cargo run --release -p bitchat-frontend -- --render-snapshot home --theme platinum_black --accent emerald --format text
 ```
 
-**Mandatory Approval Gate:** Python/Textual `v0.4.2` has **NOT** been removed, `bitchat` has **NOT** been overwritten, and `v0.5.0` has **NOT** been tagged or released. Once you inspect `bitchat-rust-ui` and explicitly approve the migration, we can proceed to the v0.5.0 Python cutover and universal release packaging.
+**Mandatory Approval Gate & v0.5.0 Outcome (Audit Addendum):**
+- Following project-owner testing and Section 3.1 source verification, **`v0.5.0` retains the stabilized Rust backend + Python/Textual production frontend**, and this custom Crossterm-only prototype has been isolated out of the production Cargo workspace into `prototypes/rust-frontend/` (buildable independently via `cargo run --release --manifest-path prototypes/rust-frontend/Cargo.toml`).
+- **Audited Prototype Limitations (Verified Against Source):**
+  1. Settings keybindings panel (`screens/settings.rs`) displays configured keybindings read-only rather than interactive rebinding inputs.
+  2. Mouse handling (`app.rs::handle_mouse`) supports wheel scrolling only (no click hit-testing on buttons, tabs, or peer table rows).
+  3. Settings Network/Bluetooth panels do not include the Windows opt-in elevated firewall repair action (`bitchat-fw-helper`) present in Python/Textual `SettingsScreen`.
+  4. The future official Stage 7 native Rust frontend will be engineered with **Ratatui + Crossterm** (not an automatic cutover of this Crossterm-only prototype) in a future dedicated release.

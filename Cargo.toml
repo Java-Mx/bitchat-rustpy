@@ -1,5 +1,6 @@
 [workspace]
-members = ["rust/bitchat-core", "rust/bitchat-frontend", "rust/bitchat-fw-helper"]
+members = ["rust/bitchat-core", "rust/bitchat-fw-helper"]
+exclude = ["prototypes/rust-frontend"]
 resolver = "2"
 
 [workspace.package]
