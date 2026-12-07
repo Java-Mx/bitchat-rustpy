@@ -190,10 +190,7 @@ fn is_safe_user_data_dir(dir: &Path) -> bool {
             return false;
         }
     }
-    if dir.join(".git").exists() {
-        return false;
-    }
-    true
+    !dir.join(".git").exists()
 }
 
 /// Build a safe, inspectable uninstall plan without mutating disk.
