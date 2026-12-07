@@ -138,26 +138,26 @@ def test_html_parsing_and_internal_references():
 
 
 def test_releases_json_schema_and_checksum_consistency():
-    """Verify that releases.json contains accurate v0.4.1 data and consistent checksums."""
+    """Verify that releases.json contains accurate v0.4.2 data and consistent checksums."""
     data_path = WEBSITE_DIR / "assets" / "data" / "releases.json"
     assert data_path.is_file()
 
     with open(data_path, encoding="utf-8") as f:
         data = json.load(f)
 
-    assert data["version"] == "0.4.1"
-    assert data["release_tag"] == "v0.4.1"
+    assert data["version"] == "0.4.2"
+    assert data["release_tag"] == "v0.4.2"
     assert len(data["packages"]) >= 7
 
     # Ensure windows installer checksum matches the official WinGet manifest hash
-    # and never reuses historical v0.3.5 or v0.4.0 hashes.
+    # and never reuses historical v0.3.5, v0.4.0, or v0.4.1 hashes.
     installer_manifest = (
         REPO_ROOT
         / "manifests"
         / "j"
         / "Java-Mx"
         / "BitChat"
-        / "0.4.1"
+        / "0.4.2"
         / "Java-Mx.BitChat.installer.yaml"
     ).read_text(encoding="utf-8")
     manifest_sha = next(
@@ -167,7 +167,7 @@ def test_releases_json_schema_and_checksum_consistency():
     )
 
     win_pkg = next(p for p in data["packages"] if p["id"] == "win-exe")
-    assert win_pkg["filename"] == "BitChat-0.4.1-windows-x64.exe"
+    assert win_pkg["filename"] == "BitChat-0.4.2-windows-x64.exe"
     assert (
         len(win_pkg["sha256"]) == 64
         or win_pkg["sha256"] == "PENDING_WINDOWS_CI_BUILD_SHA256"
