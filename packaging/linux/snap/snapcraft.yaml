@@ -1,6 +1,6 @@
 name: bitchat
 base: core24
-version: '0.4.1'
+version: '0.4.2'
 icon: packaging/linux/icons/hicolor/256x256/apps/bitchat.png
 summary: Encrypted peer-to-peer BLE and LAN mesh chat built with Python and Rust
 description: |

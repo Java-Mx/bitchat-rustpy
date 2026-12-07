@@ -3,15 +3,16 @@ BITCHAT TERMS OF USE & OPERATIONAL NOTICE
 
 DRAFT — LEGAL REVIEW REQUIRED:
 This document is a draft operational notice and terms disclosure for the
-open-source BitChat project (v0.4.1). It supplements — and does not restrict,
+open-source BitChat project (v0.4.2). It supplements — and does not restrict,
 replace, or override — the permissions granted under the MIT License. Before
 distributing BitChat in a commercial, enterprise, or regulated environment,
 this notice should be reviewed by the project publisher or qualified legal
 counsel.
 
-Effective Date: November 30, 2026
-Applicable Release: BitChat v0.4.1
+Effective Date: December 6, 2026
+Applicable Release: BitChat v0.4.2
 Repository: https://github.com/Java-Mx/bitchat-rustpy
+Website: https://java-mx.github.io/bitchat-rustpy/
 
 
 1. RELATIONSHIP TO THE MIT LICENSE

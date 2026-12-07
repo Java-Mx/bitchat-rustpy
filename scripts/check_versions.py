@@ -233,6 +233,24 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         version,
         "website/index.html brand-badge",
     )
+    _expect_regex(
+        "website/downloads.html",
+        r'<span class="brand-badge">v([^<]+)</span>',
+        version,
+        "website/downloads.html brand-badge",
+    )
+    _expect_regex(
+        "PRIVACY_POLICY.md",
+        r"^\*\*Applicable Release:\*\*\s*BitChat\s*`v([^`]+)`",
+        version,
+        "PRIVACY_POLICY.md Applicable Release",
+    )
+    _expect_regex(
+        "TERMS_OF_USE.md",
+        r"^\*\*Applicable Release:\*\*\s*BitChat\s*`v([^`]+)`",
+        version,
+        "TERMS_OF_USE.md Applicable Release",
+    )
 
     if check_runtime:
         import bitchat
@@ -265,7 +283,9 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate BitChat version consistency.")
+    parser = argparse.ArgumentParser(
+        description="Validate BitChat version consistency."
+    )
     parser.add_argument(
         "--check-runtime",
         action="store_true",

@@ -37,7 +37,7 @@ cd packaging/linux/snap
 snapcraft
 
 # Install locally
-sudo snap install bitchat_0.4.1_amd64.snap --dangerous
+sudo snap install bitchat_0.4.2_amd64.snap --dangerous
 
 # Connect required BlueZ interface
 sudo snap connect bitchat:bluez

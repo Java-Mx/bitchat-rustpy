@@ -51,15 +51,23 @@ OFFICIAL_ASSET_FILES = (
 
 
 def sync_official_assets() -> Path:
-    """Copy official branding assets from D:\\BitChat Logo_SVG if present."""
+    """Copy official branding assets from D:\\BitChat Logo_SVG if readable."""
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-    if OFFICIAL_ASSET_SOURCE_DIR.is_dir():
+    try:
+        has_source = OFFICIAL_ASSET_SOURCE_DIR.is_dir()
+    except OSError:
+        has_source = False
+    if has_source:
         for filename in OFFICIAL_ASSET_FILES:
             src = OFFICIAL_ASSET_SOURCE_DIR / filename
-            if src.is_file():
-                dst = ASSETS_DIR / filename
-                if not dst.is_file() or src.read_bytes() != dst.read_bytes():
-                    shutil.copy2(src, dst)
+            try:
+                if src.is_file():
+                    dst = ASSETS_DIR / filename
+                    if not dst.is_file() or src.read_bytes() != dst.read_bytes():
+                        shutil.copy2(src, dst)
+            except OSError:
+                # Fall back to committed assets when external dir is unreadable
+                continue
     return ASSETS_DIR
 
 
@@ -725,7 +733,7 @@ VSVersionInfo(
     return target
 
 
-def ensure_windows_assets(version: str = "0.4.1") -> dict[str, Path]:
+def ensure_windows_assets(version: str = "0.4.2") -> dict[str, Path]:
     """Sync official BitChat assets and generate Windows installer icons/bitmaps."""
     sync_official_assets()
     ico_path = generate_ico(ASSETS_DIR / "bitchat.ico")
