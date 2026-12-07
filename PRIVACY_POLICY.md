@@ -1,10 +1,12 @@
 # BitChat Privacy Policy
 
-> **DRAFT — LEGAL REVIEW REQUIRED:** This document is a technical privacy disclosure draft prepared for the open-source BitChat project (`v0.4.1`). It describes the actual data-handling behavior of the software as implemented in the repository and must be reviewed by the project publisher or qualified legal counsel before any commercial, enterprise, or regulated deployment.
+> **DRAFT — LEGAL REVIEW REQUIRED:** This document is a technical privacy disclosure draft prepared for the open-source BitChat project (`v0.4.2`). It describes the actual data-handling behavior of the software and official website as implemented in the repository and must be reviewed by the project publisher or qualified legal counsel before any commercial, enterprise, or regulated deployment.
 
-**Effective Date:** November 30, 2026  
-**Applicable Release:** BitChat `v0.4.1`  
-**Repository:** [https://github.com/Java-Mx/bitchat-rustpy](https://github.com/Java-Mx/bitchat-rustpy)
+**Effective Date:** December 6, 2026  
+**Applicable Release:** BitChat `v0.4.2`  
+**Repository:** [https://github.com/Java-Mx/bitchat-rustpy](https://github.com/Java-Mx/bitchat-rustpy)  
+**Official Website:** [https://java-mx.github.io/bitchat-rustpy/](https://java-mx.github.io/bitchat-rustpy/)
+**Publisher Notice:** BitChat RustPy is maintained as an individual/community open-source project (`Java-Mx`). No separate corporate legal entity, physical postal address, or dedicated Data Protection Officer (DPO) contact email is currently designated; see `docs/legal/V0.4.2-TERMS-PRIVACY-THIRD-PARTY-AUDIT.md` for tracked legal disclosure items.
 
 ---
 
@@ -45,14 +47,15 @@ By default, BitChat stores local state inside the `.bitchat` directory in your u
 | `identity.json` | Stores your persistent local cryptographic identity in JSON format: 32-byte X25519 private key (`x25519_private`), 32-byte Ed25519 signing seed (`ed25519_private`), 64-character SHA-256 public key `fingerprint`, and 16-character hex `peer_id`. | Created with `0600` permissions on POSIX (`Linux`/`macOS`) and a protected current-user-only DACL (`SetNamedSecurityInfoW`) on Windows. Keys are stored as hex strings on disk and are **not** encrypted with a user passphrase at rest. |
 | `identity.json.lock` | 1-byte cross-process advisory lock file (`msvcrt` on Windows, `fcntl` on POSIX) used to prevent concurrent processes from generating conflicting identities on first launch. | Remains in `~/.bitchat/` while the application manages identity access. |
 | `identity.json.corrupt.<timestamp>` | Automatic backup copy created only if `identity.json` is detected as unreadable or corrupted prior to generating a replacement keypair. | Retained locally until manually deleted or purged during complete uninstallation. |
-| `config.json` | Stores non-sensitive user preferences: `nickname` (default `"Anonymous"`, max 32 chars), `debug`, `density`, `show_timestamps`, `accent`, `transport` (`"bluetooth"`, `"lan"`, or `"offline"`), `security_mode` (`"normal"` or `"maximum"`), `max_hops` (`1`–`7`), `inter_fragment_delay_ms`, `lan_discovery_port` (default `41234`), `lan_tcp_port` (default `41235`), `keybindings`, and your Trust-On-First-Use (TOFU) `contacts` map (`peer_id` → `fingerprint`). | Standard user file permissions; updated atomically via temporary file replacement. |
+| `config.json` | Stores non-sensitive user preferences (`schema_version`: `2`): `nickname` (default `"Anonymous"`, max 32 chars), `debug`, `density`, `show_timestamps`, `base_theme` (`"midnight"` or `"platinum_black"`), `accent` (`"blue"`, `"cyan"`, `"emerald"`, `"purple"`, or `"platinum"`), `transport` (`"bluetooth"`, `"lan"`, or `"offline"`), `security_mode` (`"normal"` or `"maximum"`), `max_hops` (`1`–`7`), `inter_fragment_delay_ms`, `lan_discovery_port` (default `41234`), `lan_tcp_port` (default `41235`), `keybindings`, and your Trust-On-First-Use (TOFU) `contacts` map (`peer_id` → `fingerprint`). | Standard user file permissions; validated in Rust and updated atomically via temporary file replacement. No SQLite database is used. |
+| `bitchat-diagnostics-sanitized.json` | Optional diagnostic report created **only** when you explicitly press **Export [E]** on the System Telemetry screen. Contains OS/architecture metadata, BLE/LAN capability summaries, deduplicated error categories, and active non-loopback interface names. | Sanitized in Rust (`NativeTelemetryEngine::export_sanitized_report`) to exclude and redact private keys, 64-character hex secrets, credentials, and chat message bodies. Remains local on your device unless you choose to share it. |
 | `bitchat.log` (and `.1`–`.5`) | Rotating diagnostic log files (up to 10 MB per file, max 5 backups) when file logging is active. | Filtered through `SensitiveDataFilter` to redact 64-character hex keys, bearer tokens, and secret key-value patterns before writing to disk. |
 
 ### 3.2 Ephemeral In-Memory Data (Not Written to Disk)
 
 The following runtime structures exist **only in volatile memory (RAM)** while BitChat is running and are discarded when you exit the application:
 
-- **Chat Message History:** Sent and received chat messages displayed in the terminal UI are held in memory only and are **not** saved to disk in `v0.4.0`.
+- **Chat Message History:** Sent and received chat messages displayed in the terminal UI are held in memory only and are **not** saved to disk in `v0.4.2`.
 - **Noise XX Session State:** Ephemeral X25519 handshake keys, HMAC-SHA256 chaining keys, and ChaCha20-Poly1305 / AES-256-GCM symmetric cipher states (`NoiseSession`).
 - **Mesh & Reassembly Buffers:** The `PacketDeduplicator` (`NativePacketDeduplicator`) cache, `FragmentReassembler` (`NativeFragmentReassembler`) state for multi-part packets, and the `StoreAndForwardQueue` (bounded to at most 100 packets / 256 KB total, 20 packets per peer, with a 300-second time-to-live).
 
@@ -104,9 +107,11 @@ See [`docs/UNINSTALLATION.md`](docs/UNINSTALLATION.md) for platform-by-platform 
 
 ---
 
-## 6. Third-Party Services & Distribution Channels
+## 6. Third-Party Services, Website Hosting & Distribution Channels
 
+- **BitChat-Operated Backend Infrastructure:** None. The BitChat project operates no central messaging servers, relay servers, crash collectors, or telemetry endpoints.
 - **Runtime Operation:** BitChat makes no requests to third-party web APIs or cloud services during execution.
+- **Official Website (`https://java-mx.github.io/bitchat-rustpy/`):** The official BitChat static website is hosted on **GitHub Pages** (operated by GitHub, Inc.). The website source contains **zero first-party cookies, zero third-party analytics scripts, zero advertising pixels, and zero tracking SDKs**. However, GitHub Pages automatically processes standard HTTP server access metadata (such as visitor IP address, User-Agent, and requested URL) under [GitHub's Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 - **Software Distribution:** If you download BitChat from GitHub Releases, the Python Package Index (PyPI), Microsoft WinGet, or Flathub, those distribution platforms collect standard network request logs under their respective privacy policies.
 
 ---
