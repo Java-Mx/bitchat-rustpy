@@ -1,6 +1,6 @@
 # BitChat Documentation Index
 
-Welcome to the central documentation index for **BitChat** (`v0.4.0`), a peer-to-peer encrypted terminal messenger powered by a hybrid Python and authoritative Rust (`bitchat._bitchat_core`) architecture over Bluetooth Low Energy (BLE) and Local Area Network (LAN) transports.
+Welcome to the central documentation index for **BitChat** (`v0.5.0`), a peer-to-peer encrypted terminal messenger powered by a hybrid Python/Textual frontend and authoritative Rust (`bitchat._bitchat_core`) backend over Bluetooth Low Energy (BLE) and Local Area Network (LAN) transports.
 
 ---
 
@@ -9,11 +9,11 @@ Welcome to the central documentation index for **BitChat** (`v0.4.0`), a peer-to
 | Document | Description |
 | :--- | :--- |
 | [`README.md`](../README.md) | Project overview, feature highlights, quick-start installation, TUI/CLI usage, and architecture summary. |
-| [`docs/DOWNLOAD.md`](DOWNLOAD.md) | Official download links, SHA-256 verification instructions, and package formats for `v0.4.0`. |
+| [`docs/DOWNLOAD.md`](DOWNLOAD.md) | Official download links, SHA-256 verification instructions, and package formats for `v0.5.0`. |
 | [`docs/UNINSTALLATION.md`](UNINSTALLATION.md) | Complete guide to uninstalling BitChat across Windows, Linux, and Python environments (`pip`, `uv`, `pipx`), including `PATH` cleanup and optional user-data removal. |
 | [`SUPPORT.md`](../SUPPORT.md) | Diagnostic commands (`bitchat --configure`), log file locations, troubleshooting steps, and how to get help. |
 | [`Screenshot.md`](../Screenshot.md) | Visual gallery of the BitChat Textual Terminal UI (Home Screen, Chat Screen, Settings, Connection Modal, Help). |
-| [`CHANGELOG.md`](../CHANGELOG.md) | Chronological release history and detailed changelog through `v0.4.0`. |
+| [`CHANGELOG.md`](../CHANGELOG.md) | Chronological release history and detailed changelog through `v0.5.0`. |
 
 ---
 
@@ -32,8 +32,14 @@ Welcome to the central documentation index for **BitChat** (`v0.4.0`), a peer-to
 | Document | Description |
 | :--- | :--- |
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) | Hybrid Python + authoritative Rust (`bitchat._bitchat_core`) system architecture, layer boundaries, threading/asyncio model, and component design. |
-| [`docs/ROADMAP.md`](ROADMAP.md) | 7-stage engineering roadmap from the consolidated Phase 3.1 hybrid Python/Rust core (`v0.4.0`) through future native transports to a 100% native Rust application. |
-| [`docs/release/V0.4.0-RELEASE-NOTES.md`](release/V0.4.0-RELEASE-NOTES.md) | Production release notes for `v0.4.0` (Phase 3.1) with verified Linux SHA-256 checksums, upgrade safety notes, and platform artifact matrix. |
+| [`docs/ROADMAP.md`](ROADMAP.md) | Reconciled roadmap from `v0.5.0` hybrid stabilization (Rust backend + Python/Textual frontend) through audited Stages 5–6 and future Stage 7 (`Ratatui + Crossterm` native Rust TUI). |
+| [`docs/release/V0.5.0-RELEASE-NOTES.md`](release/V0.5.0-RELEASE-NOTES.md) | Production release notes for `v0.5.0` covering security/storage hardening, cross-platform fixes, prototype isolation, and unified `SHA256SUMS.txt` releases. |
+| [`docs/release/V0.5.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/V0.5.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md) | Complete `v0.5.0` implementation, benchmark, version sync, and automated verification report. |
+| [`docs/release/V0.5.0-SECURITY-AND-SEVERITY-AUDIT.md`](release/V0.5.0-SECURITY-AND-SEVERITY-AUDIT.md) | Severity-classified defect remediation (`DEF-050-01`..`DEF-050-07`) and cryptographic/privacy invariants audit. |
+| [`docs/release/V0.5.0-ENGINEERING-CLEANUP-REPORT.md`](release/V0.5.0-ENGINEERING-CLEANUP-REPORT.md) | Prototype isolation (`prototypes/rust-frontend/`), dependency hygiene, and static analysis report. |
+| [`docs/release/V0.5.0-CROSS-PLATFORM-VERIFICATION.md`](release/V0.5.0-CROSS-PLATFORM-VERIFICATION.md) | Cross-platform automated vs. physical hardware verification matrix (Windows, Linux, macOS). |
+| [`docs/release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md) | Historical Phase 4.2 native Rust application logic migration and Settings/Platinum Black redesign report. |
+| [`docs/release/V0.4.0-RELEASE-NOTES.md`](release/V0.4.0-RELEASE-NOTES.md) | Historical release notes for `v0.4.0` (Phase 3.1). |
 | [`docs/release/V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md) | Complete Phase 3.1 verification report, test matrix, dependency audit, packaging evidence, and honest blocked/untested disclosure. |
 | [`docs/release/V0.4.0-PRE-CLEANUP-MIGRATION-AUDIT.md`](release/V0.4.0-PRE-CLEANUP-MIGRATION-AUDIT.md) | Pre-cleanup Python vs. Rust migration parity audit inventorying all 40 relocated pure-Python engines. |
 | [`docs/release/V0.4.0-TEST-OWNERSHIP-AND-COVERAGE-MATRIX.md`](release/V0.4.0-TEST-OWNERSHIP-AND-COVERAGE-MATRIX.md) | Authoritative Rust vs. Python test ownership and security/protocol coverage matrix. |

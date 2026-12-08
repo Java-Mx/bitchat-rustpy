@@ -5,6 +5,27 @@ All notable changes to this project will be documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-08
+
+### Architecture & Roadmap Governance
+- **Confirmed Hybrid Production Architecture (`Rust Backend + Python/Textual Frontend`):** `v0.5.0` stabilizes and hardens the production hybrid BitChat application (`bitchat._bitchat_core` in Rust + Python/Textual frontend). CPython, Textual, PyO3, Maturin, and PyInstaller remain intact for production releases.
+- **Canonical Roadmap Reconciled (`docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `website/roadmap.html`):** Decoupled future Stage 7 (official native Rust TUI engineered with `Ratatui + Crossterm`) from `v0.5.0` and audited Stage 5 (BLE) and Stage 6 (storage/session/lifecycle) against verified code and test evidence.
+- **Experimental Rust Frontend Prototype Isolated (`prototypes/rust-frontend/`):** Relocated the experimental Crossterm-only prototype out of `rust/bitchat-frontend/` into `prototypes/rust-frontend/` with its own standalone Cargo workspace, excluded it from the root `Cargo.toml` workspace, and guaranteed zero experimental binaries ship in `v0.5.0` installers, WinGet, Linux packages, or macOS wheels.
+
+### Security & Stability Fixes
+- **Stage 6 Native Win32 Protected DACL for `identity.json` (`DEF-050-01`, `rust/bitchat-core/src/storage/identity.rs`):** Replaced the external `icacls` subprocess and `%USERNAME%` environment trust with native Win32 security APIs (`OpenProcessToken`, `GetTokenInformation(TokenUser)`, `InitializeAcl`, `AddAccessAllowedAceEx`, `SetNamedSecurityInfoW` with `PROTECTED_DACL_SECURITY_INFORMATION`), applied **before** writing private key bytes to eliminate the post-write TOCTOU window and fail closed on ACL errors.
+- **Stage 6 Non-Destructive Identity I/O Error Handling (`DEF-050-02`, `rust/bitchat-core/src/storage/identity.rs`):** Split `IdentityReadFailure::Io` from `IdentityReadFailure::Corrupt` so transient OS I/O or permission errors fail closed and never rename or replace a valid `identity.json` as corrupt.
+- **Stage 5 macOS CoreBluetooth Capability Probe Accuracy (`DEF-050-03`, `rust/bitchat-core/src/ble/macos_corebt.rs`):** Fixed false-positive `adapter_present: true` detection on headless Macs/VMs/CI runners by parsing `system_profiler SPBluetoothDataType -json` (with text fallback) to distinguish absent, powered-off, and powered-on controllers, covered by cross-platform unit tests.
+- **PeersScreen Cryptographic Fingerprint & Trust Verification Integrity (`DEF-050-04`, `src/bitchat/tui/screens/peers.py`):** Stopped passing placeholder `"pending"` strings as fingerprints into `NativePeerRegistry.mark_authenticated_and_connected()`; wired `app.config.get_contact_fingerprint(pid)` so verified contacts display `✓ <fp>...` and mismatched keys display `✕ MISMATCH`.
+- **AppConfig Deterministic LAN Port-Conflict Guard (`DEF-050-05`, `src/bitchat/storage/config.py`):** Added deterministic port-conflict resolution when `lan_tcp_port == lan_discovery_port` inside `AppConfig.__post_init__`, matching Rust `NativeSettingsManager`.
+- **Modal Live Theme Refresh (`DEF-050-06`, `src/bitchat/tui/app.py`):** Extended `apply_theme_state()` so `CommandsScreen` and `ConnectionModal` re-render immediately during live theme changes from modals (`F2`).
+- **Flaky Firewall Confirmation Dialog Test Fixed (`tests/unit/test_windows_firewall.py`):** Eliminated a layout-pass race condition in `FirewallRepairConfirmModal` centering verification.
+
+### Release Engineering & Documentation
+- **Unified Release Checksums & Curated GitHub Release Body (`DEF-050-07`, `.github/workflows/release.yml`):** Added automated `SHA256SUMS.txt` generation covering all published release assets and wired `.github/workflows/release.yml` to publish `docs/release/V{version}-RELEASE-NOTES.md` directly as the GitHub Release body.
+- **Expanded Version Synchronization Gate (`scripts/check_versions.py`):** Added `README.md`, `docs/DOWNLOAD.md`, and `website/roadmap.html` checks and synchronized all active `0.5.0` metadata across Python, Rust, Windows Inno Setup / WinGet, Linux DEB/RPM/Arch/Snap/Flatpak, macOS docs, legal drafts, and website.
+- **Comprehensive v0.5.0 Audit Suite (`docs/release/`):** Published `V0.5.0-RELEASE-NOTES.md`, `V0.5.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`, `V0.5.0-ENGINEERING-CLEANUP-REPORT.md`, `V0.5.0-SECURITY-AND-SEVERITY-AUDIT.md`, and `V0.5.0-CROSS-PLATFORM-VERIFICATION.md`.
+
 ## [0.4.2] - 2026-12-06
 
 ### Added — Native Rust Application Logic Migration, Settings Redesign, Platinum Black Theme & Telemetry Improvements (Phase 4.2)
