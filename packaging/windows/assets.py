@@ -733,7 +733,7 @@ VSVersionInfo(
     return target
 
 
-def ensure_windows_assets(version: str = "0.4.2") -> dict[str, Path]:
+def ensure_windows_assets(version: str = "0.5.0") -> dict[str, Path]:
     """Sync official BitChat assets and generate Windows installer icons/bitmaps."""
     sync_official_assets()
     ico_path = generate_ico(ASSETS_DIR / "bitchat.ico")

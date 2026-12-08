@@ -295,9 +295,15 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
     )
     _expect_regex(
         "README.md",
-        r"release-v([0-9]+\.[0-9]+\.[0-9]+)-blue",
+        r"\*\*What's New in `v(\d+\.\d+\.\d+)`:\*\*",
         version,
-        "README.md active release badge",
+        "README.md What's New release version",
+    )
+    _expect_regex(
+        "README.md",
+        r"WinGet-Java--Mx\.BitChat%20v(\d+\.\d+\.\d+)-",
+        version,
+        "README.md WinGet badge version",
     )
     _expect_regex(
         "docs/DOWNLOAD.md",

@@ -1,5 +1,5 @@
 Name:           bitchat
-Version:        0.4.2
+Version:        0.5.0
 Release:        1%{?dist}
 Summary:        Decentralized encrypted peer-to-peer BLE and LAN mesh terminal chat
 
@@ -83,6 +83,10 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/bitchat.svg
 
 %changelog
+* Tue Dec 08 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.5.0-1
+- Hybrid stabilization release (v0.5.0): hardened Stage 6 Win32 DACL identity storage and fail-closed I/O recovery, accurate macOS Bluetooth capability probe, PeersScreen trust/fingerprint verification integrity, AppConfig LAN port-conflict guard, modal live theme refresh, unified SHA256SUMS.txt releases, and isolated experimental Rust TUI prototype
+* Mon Dec 07 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.4.2-1
+- Phase 4.2 release: authoritative Rust backend for Connect, Settings, Peers, Commands, System Telemetry, and Quit/shutdown, redesigned 8-category Settings, and Platinum Black theme
 * Mon Nov 30 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.4.1-1
 - Phase 4.1 release: native Rust/Tokio LAN transport and discovery runtime, exact subnet broadcast calculation, and standard-user LAN reliability
 * Sun Nov 29 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.3.5-1

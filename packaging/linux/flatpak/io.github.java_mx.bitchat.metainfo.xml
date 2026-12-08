@@ -28,6 +28,11 @@
     <binary>bitchat</binary>
   </provides>
   <releases>
+    <release version="0.5.0" date="2026-12-08">
+      <description>
+        <p>Hybrid Rust + Python stabilization and release-hardening milestone (v0.5.0): Keeps the authoritative Rust backend (_bitchat_core) and production Python/Textual frontend while isolating the experimental Rust TUI prototype outside the production workspace and release packages. Hardened Stage 6 local identity storage with native Win32 protected DACLs applied prior to writing private key bytes and fail-closed I/O error handling, fixed macOS CoreBluetooth capability detection on headless machines, wired verified contact fingerprint trust checks into PeersScreen, added deterministic AppConfig LAN port-conflict prevention, synchronized live theme updates across active modals, and added unified SHA256SUMS.txt generation to cross-platform releases.</p>
+      </description>
+    </release>
     <release version="0.4.2" date="2026-12-06">
       <description>
         <p>Phase 4.2 native Rust application logic migration and UX redesign release: Migrated critical application logic for Connect, Settings, Peers, Commands, System Telemetry, and Quit/shutdown into authoritative Rust modules (NativeApplicationBackend) exposed over PyO3 while keeping Python/Textual as the complete presentation layer. Introduced the Platinum Black true-black base theme, separated base themes from all 5 accent palettes (Midnight Blue, Cyber Cyan, Terminal Emerald, Amethyst Purple, and Platinum) with theme-aware logo/wordmark rendering, redesigned all 8 Settings categories around the centered Save/Cancel/Reset footer, improved BLE degraded-capability telemetry with fingerprint deduplication and sanitized diagnostic report export, and synchronized active metadata across all platforms.</p>

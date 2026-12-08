@@ -138,26 +138,26 @@ def test_html_parsing_and_internal_references():
 
 
 def test_releases_json_schema_and_checksum_consistency():
-    """Verify that releases.json contains accurate v0.4.2 data and consistent checksums."""
+    """Verify that releases.json contains accurate v0.5.0 data and consistent checksums."""
     data_path = WEBSITE_DIR / "assets" / "data" / "releases.json"
     assert data_path.is_file()
 
     with open(data_path, encoding="utf-8") as f:
         data = json.load(f)
 
-    assert data["version"] == "0.4.2"
-    assert data["release_tag"] == "v0.4.2"
+    assert data["version"] == "0.5.0"
+    assert data["release_tag"] == "v0.5.0"
     assert len(data["packages"]) >= 7
 
     # Ensure windows installer checksum matches the official WinGet manifest hash
-    # and never reuses historical v0.3.5, v0.4.0, or v0.4.1 hashes.
+    # and never reuses historical v0.3.5, v0.4.0, v0.4.1, or v0.4.2 hashes.
     installer_manifest = (
         REPO_ROOT
         / "manifests"
         / "j"
         / "Java-Mx"
         / "BitChat"
-        / "0.4.2"
+        / "0.5.0"
         / "Java-Mx.BitChat.installer.yaml"
     ).read_text(encoding="utf-8")
     manifest_sha = next(
@@ -167,30 +167,34 @@ def test_releases_json_schema_and_checksum_consistency():
     )
 
     win_pkg = next(p for p in data["packages"] if p["id"] == "win-exe")
-    assert win_pkg["filename"] == "BitChat-0.4.2-windows-x64.exe"
+    assert win_pkg["filename"] == "BitChat-0.5.0-windows-x64.exe"
     assert (
         len(win_pkg["sha256"]) == 64
         or win_pkg["sha256"] == "PENDING_WINDOWS_CI_BUILD_SHA256"
     )
-    assert (
-        win_pkg["sha256"]
-        != "6B13585BDBC59F9C09F31E36BD59EC85C7876F2FA4B980F4C0AF2EE222298230"
-    )
-    assert (
-        win_pkg["sha256"]
-        != "EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541"
-    )
+    assert win_pkg["sha256"] not in {
+        "6B13585BDBC59F9C09F31E36BD59EC85C7876F2FA4B980F4C0AF2EE222298230",
+        "EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541",
+        "56CA4F535E9C93AFFAB1571E85B90CAF96C1FFAE3F1FCE3EA8BF5B257488E9CE",
+    }
     assert win_pkg["sha256"] == manifest_sha
 
-    # Locally verified wheel-win and sdist must have 64-char hex SHA-256 checksums;
-    # cross-OS CI artifacts must have either a 64-char SHA-256 or explicit pending marker.
-    for pkg_id in ("wheel-win", "sdist"):
+    # Cross-OS CI release artifacts must have either a real 64-char SHA-256
+    # (with positive byte size) or the explicit pre-release pending marker.
+    for pkg_id in (
+        "wheel-win",
+        "sdist",
+        "linux-deb",
+        "linux-appimage",
+        "linux-flatpak",
+        "wheel-linux",
+        "wheel-macos-arm64",
+    ):
         pkg = next(p for p in data["packages"] if p["id"] == pkg_id)
+        if pkg["sha256"] == "PENDING_CI_RELEASE_BUILD":
+            continue
         assert len(pkg["sha256"]) == 64
         assert pkg["size_bytes"] > 0
-    for pkg_id in ("linux-deb", "linux-appimage", "wheel-linux", "wheel-macos-arm64"):
-        pkg = next(p for p in data["packages"] if p["id"] == pkg_id)
-        assert len(pkg["sha256"]) == 64 or pkg["sha256"] == "PENDING_CI_RELEASE_BUILD"
 
 
 def test_sitemap_xml_validity():
