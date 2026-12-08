@@ -1,107 +1,92 @@
 /**
- * BitChat Download Center - Platform Detection & Dynamic Filtering
+ * BitChat Download Center — OS Detection, Platform Filter & Search Filter
  */
-
 (function () {
   'use strict';
 
   function detectOS() {
-    const userAgent = window.navigator.userAgent.toLowerCase();
-    const platform = (window.navigator.userAgentData && window.navigator.userAgentData.platform)
-      ? window.navigator.userAgentData.platform.toLowerCase()
-      : window.navigator.platform.toLowerCase();
+    const ua = (window.navigator.userAgent || '').toLowerCase();
+    const plat = (
+      (window.navigator.userAgentData && window.navigator.userAgentData.platform) ||
+      window.navigator.platform ||
+      ''
+    ).toLowerCase();
 
-    if (platform.includes('win') || userAgent.includes('windows')) {
-      return 'windows';
-    }
-    if (platform.includes('mac') || userAgent.includes('macintosh') || userAgent.includes('mac os')) {
-      return 'macos';
-    }
-    if (platform.includes('linux') || userAgent.includes('linux') || userAgent.includes('x11')) {
-      return 'linux';
-    }
+    if (plat.includes('win') || ua.includes('windows')) return 'windows';
+    if (plat.includes('mac') || ua.includes('macintosh') || ua.includes('mac os')) return 'macos';
+    if (plat.includes('linux') || ua.includes('linux') || ua.includes('x11')) return 'linux';
     return 'unknown';
   }
 
-  function initDownloadExperience() {
+  function initDownloads() {
     const os = detectOS();
     const osBadge = document.getElementById('detected-os-badge');
     const osTitle = document.getElementById('detected-os-title');
-    const osHeroCard = document.getElementById('detected-hero-card');
 
-    // Update detected banner if elements exist
     if (osBadge && osTitle) {
       if (os === 'windows') {
-        osBadge.innerHTML = `
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.901-1.799"/>
-          </svg>
-          Detected Windows (x64)
-        `;
-        osTitle.textContent = 'BitChat RustPy for Windows';
+        osBadge.textContent = 'Detected OS: Windows (x64)';
+        osTitle.textContent = 'BitChat v0.5.0 for Windows';
       } else if (os === 'linux') {
-        osBadge.innerHTML = `
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-            <line x1="8" y1="21" x2="16" y2="21"></line>
-            <line x1="12" y1="17" x2="12" y2="21"></line>
-          </svg>
-          Detected Linux (x86_64)
-        `;
-        osTitle.textContent = 'BitChat RustPy for Linux';
+        osBadge.textContent = 'Detected OS: Linux (x86_64)';
+        osTitle.textContent = 'BitChat v0.5.0 for Linux';
       } else if (os === 'macos') {
-        osBadge.innerHTML = `
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 14.5a2.5 2.5 0 0 1-5 0V8a2.5 2.5 0 0 1 5 0z"/>
-          </svg>
-          Detected macOS
-        `;
-        osTitle.textContent = 'BitChat RustPy for macOS (Source / uv)';
+        osBadge.textContent = 'Detected OS: macOS (Apple Silicon / Source)';
+        osTitle.textContent = 'BitChat v0.5.0 for macOS';
       }
     }
 
-    // Platform Filter Tabs
-    const filterTabs = document.querySelectorAll('.filter-tab');
     const tableRows = document.querySelectorAll('.package-table tbody tr');
+    let activeFilter = 'all';
 
-    filterTabs.forEach(tab => {
-      tab.addEventListener('click', function () {
-        filterTabs.forEach(t => t.classList.remove('active'));
-        this.classList.add('active');
+    let activeQuery = '';
 
-        const filter = this.getAttribute('data-filter');
+    function applyFilters() {
+      const searchInput = document.getElementById('pkg-search');
+      const query = (searchInput ? searchInput.value : activeQuery).toLowerCase().trim();
 
-        tableRows.forEach(row => {
-          const rowPlatform = row.getAttribute('data-platform');
-          if (filter === 'all' || rowPlatform === filter) {
-            row.style.display = '';
-          } else {
-            row.style.display = 'none';
-          }
-        });
+      tableRows.forEach(function (row) {
+        const rowPlatform = row.getAttribute('data-platform') || '';
+        const matchesTab = activeFilter === 'all' || rowPlatform === activeFilter;
+        const matchesQuery = !query || row.textContent.toLowerCase().includes(query);
+        row.style.display = matchesTab && matchesQuery ? '' : 'none';
+      });
+    }
+
+    // Listen to unified Liquid Glass filter buttons & GlassInput search
+    window.addEventListener('bitchat:filter-change', function (event) {
+      const next = event && event.detail && event.detail.filter;
+      if (typeof next === 'string') {
+        activeFilter = next;
+        applyFilters();
+      }
+    });
+
+    window.addEventListener('bitchat:search-change', function (event) {
+      const next = event && event.detail && event.detail.query;
+      if (typeof next === 'string') {
+        activeQuery = next;
+        applyFilters();
+      }
+    });
+
+    // Fallback listener if JS runs before React hydration
+    document.querySelectorAll('[data-glass-filter-group] button[data-filter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        activeFilter = btn.getAttribute('data-filter') || 'all';
+        applyFilters();
       });
     });
 
-    // Quick Search / Filter Input
     const searchInput = document.getElementById('pkg-search');
     if (searchInput) {
-      searchInput.addEventListener('input', function () {
-        const query = this.value.toLowerCase().trim();
-        tableRows.forEach(row => {
-          const text = row.textContent.toLowerCase();
-          if (text.includes(query)) {
-            row.style.display = '';
-          } else {
-            row.style.display = 'none';
-          }
-        });
-      });
+      searchInput.addEventListener('input', applyFilters);
     }
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initDownloadExperience);
+    document.addEventListener('DOMContentLoaded', initDownloads);
   } else {
-    initDownloadExperience();
+    initDownloads();
   }
 })();

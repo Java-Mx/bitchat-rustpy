@@ -253,33 +253,15 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
     )
     _expect_regex(
         "website/index.html",
-        r'<span class="version-pill">Release v([^<]+)</span>',
+        r"Release v(\d+\.\d+\.\d+(?:[a-zA-Z0-9._-]*)?)",
         version,
-        "website/index.html hero Release pill",
+        "website/index.html hero release version",
     )
     _expect_regex(
         "website/index.html",
-        r"grounded in the verified codebase of release v(\d+\.\d+\.\d+(?:[a-zA-Z0-9_-]+)?)\.",
+        r"BitChat-([^\s<\"']+)-windows-x64\.exe",
         version,
-        "website/index.html core capabilities release description",
-    )
-    _expect_all_regex(
-        "website/index.html",
-        r'<span class="feature-badge badge-verified">VERIFIED v([^<]+)</span>',
-        version,
-        "website/index.html VERIFIED feature badges",
-    )
-    _expect_all_regex(
-        "website/index.html",
-        r"<td>(\d+\.\d+\.\d+(?:[a-zA-Z0-9._-]*)?)</td>",
-        version,
-        "website/index.html platform matrix version cells",
-    )
-    _expect_regex(
-        "website/index.html",
-        r"<span>Get BitChat RustPy ([^<]+)</span>",
-        version,
-        "website/index.html bottom CTA version",
+        "website/index.html Windows release installer version",
     )
     _expect_regex(
         "website/downloads.html",
@@ -325,13 +307,13 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
     )
     _expect_regex(
         "website/docs.html",
-        r"<span>v([^<\s]+) Production GitHub Release Notes &amp; Checksums</span>",
+        r'<span class="doc-list-title">v([^<\s]+) Production GitHub Release Notes &amp; Checksums</span>',
         version,
         "website/docs.html Production GitHub Release Notes title",
     )
     _expect_regex(
         "website/docs.html",
-        r'<span class="doc-path">releases/tag/v([^<\s]+) &rarr;</span>',
+        r'<span class="doc-list-path">releases/tag/v([^<\s]+)</span>',
         version,
         "website/docs.html Production GitHub Release path label",
     )

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="BitChat — Decentralised Peer-to-Peer Messaging">
+  <rect width="1200" height="630" fill="#040A14"/>
+  <rect x="48" y="48" width="1104" height="534" rx="12" fill="#02060D" stroke="#B7C7E6" stroke-opacity="0.22"/>
+  <g transform="translate(96, 108) scale(1.9)">
+    <path d="M9.41187 6.80389V17.3725V27.9411H23.8236L16.8236 17.3725L23.8236 6.80389H9.41187Z" stroke="#FFFFFF" stroke-width="1.92" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <rect x="7.49023" y="4.88232" width="3.84314" height="3.84314" rx="0.96" fill="#FFFFFF"/>
+    <rect x="7.49023" y="15.451" width="3.84314" height="3.84314" rx="0.96" fill="#FFFFFF"/>
+    <rect x="7.49023" y="26.0196" width="3.84314" height="3.84314" rx="0.96" fill="#FFFFFF"/>
+    <rect x="22.0393" y="5.01959" width="3.84314" height="3.84314" rx="0.96" fill="#FFFFFF"/>
+    <rect x="22.0393" y="26.1569" width="3.84314" height="3.84314" rx="0.96" fill="#FFFFFF"/>
+    <circle cx="17.5785" cy="17.3039" r="2.55" fill="#B7C7E6"/>
+  </g>
+  <text x="176" y="148" fill="#FFFFFF" font-family="Manrope, Segoe UI, sans-serif" font-size="38" font-weight="700">BitChat</text>
+  <rect x="334" y="118" width="94" height="34" rx="17" fill="#0A2454"/>
+  <text x="381" y="140" text-anchor="middle" fill="#FFFFFF" font-family="ui-monospace, Consolas, monospace" font-size="15" font-weight="700">v0.5.0</text>
+  <text x="96" y="266" fill="#FFFFFF" font-family="Manrope, Segoe UI, sans-serif" font-size="60" font-weight="700">Communication,</text>
+  <text x="96" y="338" fill="#FFFFFF" font-family="Manrope, Segoe UI, sans-serif" font-size="60" font-weight="700">without the middleman.</text>
+  <text x="96" y="408" fill="#B7C7E6" font-family="Manrope, Segoe UI, sans-serif" font-size="25" font-weight="500">Open-source decentralised peer-to-peer messaging built with Python and Rust</text>
+  <text x="96" y="444" fill="#B7C7E6" font-family="Manrope, Segoe UI, sans-serif" font-size="25" font-weight="500">over Bluetooth Low Energy and local networks.</text>
+  <text x="96" y="530" fill="#88A2D1" font-family="ui-monospace, Consolas, monospace" font-size="18">Noise XX  |  Native Rust Core  |  Python/Textual TUI  |  MIT License</text>
+</svg>

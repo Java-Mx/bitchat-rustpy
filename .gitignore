@@ -73,6 +73,10 @@ ENV/
 env/
 env.bak/
 venv.bak/
+website-src/node_modules/
+website-src/*.tsbuildinfo
+!website-src/src/lib/
+!website-src/src/lib/**
 
 # Environment variables and secrets
 .env

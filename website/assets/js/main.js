@@ -1,131 +1,348 @@
 /**
- * BitChat Official Website - Core Interactivity
- * Accessible, lightweight vanilla JavaScript. Zero framework overhead.
+ * BitChat Official Website — Technical Documentation Interactions
+ * Owns only the 5-stage BLE/LAN protocol documentation viewer and
+ * 4-layer architecture inspector. Zero simulations, zero mock nodes.
  */
-
 (function () {
   'use strict';
 
-  // Mobile Navigation Toggle
-  const menuBtn = document.querySelector('.mobile-menu-btn');
-  const mobileNav = document.querySelector('.mobile-nav');
+  /* --------------------------------------------------------------------------
+     1. How BitChat Works — 5-Stage Technical Reference (BLE / LAN)
+     -------------------------------------------------------------------------- */
+  const WORKFLOW_DATA = {
+    ble: [
+      {
+        num: '01',
+        title: 'Device Discovery',
+        badge: 'BLE Advertising & Scanning',
+        desc: 'Nearby devices broadcast connectable Bluetooth Low Energy advertisements carrying the canonical BitChat GATT Service UUID. Active Central scanners filter strictly on that service UUID so unrelated Bluetooth devices are ignored.',
+        wire:
+          'Service UUID : F47B5E2D-4A9E-4C5A-9B3F-8E1D2C3A4B5C\n' +
+          'Role Engine  : Windows WinRT and Linux BlueZ D-Bus (Central + Peripheral)\n' +
+          'macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimplemented)',
+        specs: [
+          ['Transport Driver', 'rust/bitchat-core/src/ble/'],
+          ['Degraded Mode', 'Central scanning stays active if GATT hosting fails'],
+        ],
+      },
+      {
+        num: '02',
+        title: 'Peer Identification',
+        badge: 'Identity & NativePeerRegistry',
+        desc: 'Each node derives a persistent 64-character SHA-256 fingerprint from its X25519 public key and uses the first 8 bytes (16 lowercase hex characters) as its peer_id. Self-peer advertisements are filtered out before entering the peer table.',
+        wire:
+          'peer_id     : SHA-256(x25519_public)[:8].hex()  (16 lowercase hex chars)\n' +
+          'fingerprint : SHA-256(x25519_public).hex()      (64 lowercase hex chars)\n' +
+          'Storage     : ~/.bitchat/identity.json (POSIX 0600 or Win32 protected DACL)',
+        specs: [
+          ['Peer State Engine', 'NativePeerRegistry (8 explicit lifecycle states)'],
+          ['Discovery Invariant', 'Discovered never implies trusted'],
+        ],
+      },
+      {
+        num: '03',
+        title: 'Connection Establishment',
+        badge: 'GATT Characteristic & MTU Chunking',
+        desc: 'Central connects to the peer peripheral, resolves the BitChat GATT characteristic, subscribes to notifications, and negotiates ATT MTU. Payloads exceeding 500 bytes are split into 150-byte maximum paced fragments with 13-byte headers.',
+        wire:
+          'GATT Char UUID : A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D\n' +
+          'Properties     : write-without-response + notify\n' +
+          'Fragmentation  : Payloads over 500 B split into 13 B header + up to 150 B chunks (20 ms pacing)',
+        specs: [
+          ['Reassembly Cap', 'MAX_REASSEMBLED_BYTES = 150,000'],
+          ['Pre-Ready Buffer', 'NativeBleConnectionEngine'],
+        ],
+      },
+      {
+        num: '04',
+        title: 'Noise XX Handshake',
+        badge: 'Noise_XX_25519_ChaChaPoly_SHA256',
+        desc: 'Peers execute a 3-message mutually authenticated Noise XX handshake inside Rust (_bitchat_core). Role assignment is deterministic by peer_id comparison. Static public keys are verified against TOFU contacts or explicit /verify fingerprints.',
+        wire:
+          'Message 1 (Initiator to Responder) : e\n' +
+          'Message 2 (Responder to Initiator) : e, ee, s, es\n' +
+          'Message 3 (Initiator to Responder) : s, se\n' +
+          'Result                             : Split send and receive ChaCha20-Poly1305 cipher states',
+        specs: [
+          ['Oracle Tested', 'Independent Rust snow oracle (4/4 vectors)'],
+          ['Replay Protection', '1,024-entry sliding nonce window'],
+        ],
+      },
+      {
+        num: '05',
+        title: 'Message Communication',
+        badge: 'Direct Encrypted DM & Multi-Hop Mesh',
+        desc: 'Direct messages travel encrypted end-to-end under the established Noise XX transport keys. Public broadcasts and relayed frames traverse multi-hop peers with bounded TTL (1 to 7), SHA-256 deduplication, per-peer rate limiting, and RAM-only Store-and-Forward.',
+        wire:
+          'Packet Header : 14-byte big-endian fixed header (22 B minimum padded)\n' +
+          'Mesh Relay    : TTL 1 to 7, 10 to 50 ms collision jitter, SHA-256[:16] dedup\n' +
+          'Store-Forward : Up to 100 packets / 256 KB RAM, 300 s TTL (zero disk chat history)',
+        specs: [
+          ['Wire Codec', 'rust/bitchat-core/src/protocol.rs'],
+          ['Chat Persistence', 'Ephemeral RAM only (no SQLite)'],
+        ],
+      },
+    ],
+    lan: [
+      {
+        num: '01',
+        title: 'Device Discovery',
+        badge: 'LAN Rust/Tokio UDP 41234',
+        desc: 'NativeLanTransportManager enumerates OS network interfaces via Win32 GetAdaptersAddresses and POSIX getifaddrs, computes exact CIDR subnet broadcast addresses, and broadcasts BC_DISCOVER_V1 UDP beacons on port 41234.',
+        wire:
+          'UDP Port    : 41234 (exact-CIDR per-interface broadcast)\n' +
+          'Beacon Type : BC_DISCOVER_V1 (peer_id, nickname, tcp_port, Wi-Fi SSID)\n' +
+          'Rate Guard  : NativeIpRateLimiter (10 packets/sec per source IP)',
+        specs: [
+          ['Transport Driver', 'rust/bitchat-core/src/lan/'],
+          ['NIC Scoring', 'Prioritizes physical Wi-Fi and Ethernet interfaces'],
+        ],
+      },
+      {
+        num: '02',
+        title: 'Peer Identification',
+        badge: 'Loopback & Self-Peer Guards',
+        desc: 'Incoming LAN beacons are validated in Rust against the local peer_id and local interface IPv4/IPv6 addresses so a node never connects to itself or loopback addresses. Distinct BLE and LAN records are tracked independently.',
+        wire:
+          'Validation   : Reject 127.0.0.0/8, ::1, and local interface IP addresses\n' +
+          'Identity Key : X25519 + Ed25519 stored in ~/.bitchat/identity.json\n' +
+          'Trust Model  : TOFU (Normal mode) or mandatory /verify (Maximum mode)',
+        specs: [
+          ['Port Guard', 'Distinct UDP discovery and TCP transport ports'],
+          ['Identity ACL', 'Win32 protected DACL / POSIX 0600'],
+        ],
+      },
+      {
+        num: '03',
+        title: 'Connection Establishment',
+        badge: 'Framed Tokio TCP 41235',
+        desc: 'BitChat opens direct framed TCP sessions on port 41235 (up to 32 concurrent links). Simultaneous connection attempts between two peers are deterministically arbitrated so only one canonical socket survives.',
+        wire:
+          'TCP Port     : 41235 (MAX_CONCURRENT_CONNECTIONS = 32)\n' +
+          'Stream Frame : 4-byte magic BC\\x01\\x00 + 4-byte uint32 payload length\n' +
+          'Frame Cap    : 65,536 bytes maximum per frame (fail-closed rejection)',
+        specs: [
+          ['Framing Engine', 'NativeStreamFramer (Rust)'],
+          ['Firewall Helper', 'Opt-in Windows bitchat-fw-helper'],
+        ],
+      },
+      {
+        num: '04',
+        title: 'Noise XX Handshake',
+        badge: 'Noise_XX_25519_ChaChaPoly_SHA256',
+        desc: 'Over the framed TCP stream, both peers run the exact same Rust Noise XX 3-message handshake used on BLE. Ephemeral Diffie-Hellman keys are zeroized on drop and session teardown.',
+        wire:
+          'Handshake      : M1 (e), M2 (e, ee, s, es), M3 (s, se)\n' +
+          'Key Scrubbing  : zeroize::ZeroizeOnDrop on secrets and session state\n' +
+          'Nonce Guard    : Fail-closed on u32::MAX exhaustion and nonce-0 replay',
+        specs: [
+          ['Protocol Parity', 'Identical cryptography over BLE and LAN'],
+          ['Audit Status', 'No formal third-party audit yet'],
+        ],
+      },
+      {
+        num: '05',
+        title: 'Message Communication',
+        badge: 'Direct Encrypted DM & Local Broadcast',
+        desc: 'Encrypted direct messages and #public channel messages flow directly between LAN peers through NativeProtocolEngine in a single PyO3 boundary crossing per inbound frame, with zero central server involvement.',
+        wire:
+          'Pipeline : Tokio TCP frames decoded, routed, and decrypted in NativeProtocolEngine\n' +
+          'UI Layer : Python/Textual renders events without duplicating crypto logic\n' +
+          'Shutdown : 7-phase coordinated teardown with key zeroization',
+        specs: [
+          ['Cross-OS LAN', 'Active on Windows, Linux, and macOS'],
+          ['Server Required', 'None (100% local peer-to-peer)'],
+        ],
+      },
+    ],
+  };
 
-  if (menuBtn && mobileNav) {
-    menuBtn.addEventListener('click', function () {
-      const isExpanded = menuBtn.getAttribute('aria-expanded') === 'true';
-      menuBtn.setAttribute('aria-expanded', !isExpanded);
-      mobileNav.classList.toggle('open');
-      menuBtn.setAttribute('aria-label', isExpanded ? 'Open navigation menu' : 'Close navigation menu');
+  let currentTransport = 'ble';
+  let currentStepIdx = 0;
+
+  const stepBtns = document.querySelectorAll('.workflow-step-btn');
+
+  function renderWorkflow() {
+    const items = WORKFLOW_DATA[currentTransport];
+    if (!items) return;
+    const item = items[currentStepIdx] || items[0];
+
+    stepBtns.forEach(function (btn, idx) {
+      btn.classList.toggle('active', idx === currentStepIdx);
+      btn.setAttribute('aria-selected', String(idx === currentStepIdx));
     });
 
-    // Close on Escape key
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && mobileNav.classList.contains('open')) {
-        mobileNav.classList.remove('open');
-        menuBtn.setAttribute('aria-expanded', 'false');
-        menuBtn.focus();
-      }
-    });
+    const badge = document.getElementById('wf-badge');
+    const title = document.getElementById('wf-title');
+    const desc = document.getElementById('wf-desc');
+    const wire = document.getElementById('wf-wire');
+    const spec1k = document.getElementById('wf-spec1-k');
+    const spec1v = document.getElementById('wf-spec1-v');
+    const spec2k = document.getElementById('wf-spec2-k');
+    const spec2v = document.getElementById('wf-spec2-v');
+
+    if (badge) badge.textContent = item.num + ' / ' + item.badge;
+    if (title) title.textContent = item.title;
+    if (desc) desc.textContent = item.desc;
+    if (wire) wire.textContent = item.wire;
+    if (spec1k) spec1k.textContent = item.specs[0][0];
+    if (spec1v) spec1v.textContent = item.specs[0][1];
+    if (spec2k) spec2k.textContent = item.specs[1][0];
+    if (spec2v) spec2v.textContent = item.specs[1][1];
   }
 
-  // Active Link Highlighting
-  const currentPath = window.location.pathname.split('/').pop() || 'index.html';
-  const navLinks = document.querySelectorAll('.nav-links a, .mobile-nav a');
-
-  navLinks.forEach(link => {
-    const href = link.getAttribute('href');
-    if (href === currentPath || (currentPath === '' && href === 'index.html')) {
-      link.classList.add('active');
+  window.addEventListener('bitchat:transport-change', function (event) {
+    const next = event && event.detail && event.detail.transport;
+    if (next === 'ble' || next === 'lan') {
+      currentTransport = next;
+      renderWorkflow();
     }
   });
 
-  // Universal Checksum & Code Copy functionality
-  document.addEventListener('click', function (e) {
-    const copyBtn = e.target.closest('.btn-copy, .btn-copy-code');
-    if (!copyBtn) return;
-
-    const targetText = copyBtn.getAttribute('data-copy');
-    if (!targetText) return;
-
-    const originalHtml = copyBtn.innerHTML;
-
-    function reportSuccess() {
-      copyBtn.classList.add('copied');
-      copyBtn.innerHTML = `
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="20 6 9 17 4 12"></polyline>
-        </svg>
-        <span>Copied!</span>
-      `;
-      setTimeout(() => {
-        copyBtn.classList.remove('copied');
-        copyBtn.innerHTML = originalHtml;
-      }, 2000);
-    }
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(targetText).then(reportSuccess).catch(() => {
-        fallbackCopy(targetText, reportSuccess);
-      });
-    } else {
-      fallbackCopy(targetText, reportSuccess);
-    }
+  stepBtns.forEach(function (btn, idx) {
+    btn.addEventListener('click', function () {
+      currentStepIdx = idx;
+      renderWorkflow();
+    });
   });
 
-  function fallbackCopy(text, callback) {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    try {
-      document.execCommand('copy');
-      if (callback) callback();
-    } catch (err) {
-      console.warn('Fallback copy failed:', err);
+  if (stepBtns.length > 0) {
+    renderWorkflow();
+  }
+
+  /* --------------------------------------------------------------------------
+     2. Technical Architecture Layer Inspector
+     -------------------------------------------------------------------------- */
+  const ARCH_LAYERS = {
+    presentation: {
+      code: 'LAYER 01 / PRESENTATION FRONTEND',
+      title: 'Python 3.12+ & Textual TUI',
+      summary:
+        'In v0.5.0, Python/Textual remains the production user-facing presentation layer and CLI entry point. It owns layout, widgets, keyboard navigation, dialogs, and theme rendering while delegating application state, validation, protocol, and transport work to Rust.',
+      modules: [
+        [
+          'src/bitchat/tui/app.py',
+          'BitChatApp screen stack, Midnight Dark and Platinum Black theme switching, and Rust event polling',
+        ],
+        [
+          'src/bitchat/tui/screens/{home,chat,peers,settings,commands,telemetry}.py',
+          'Thin presentation screens consuming NativeApplicationBackend snapshots',
+        ],
+        [
+          'src/bitchat/__main__.py',
+          'CLI entry point: --tui, --cli, --configure, --startup, --repair-firewall, --uninstall',
+        ],
+      ],
+    },
+    ffi: {
+      code: 'LAYER 02 / NATIVE EXTENSION BOUNDARY',
+      title: 'PyO3 0.29 (abi3-py312) & Maturin',
+      summary:
+        'A single compiled Rust extension module (bitchat._bitchat_core) bridges Python and Rust with fail-closed startup verification. Inbound packet handling, Noise XX transitions, and application state changes cross FFI in cohesive calls rather than chatty per-field loops.',
+      modules: [
+        [
+          'src/bitchat/_native.py',
+          'Fail-closed require_native_core() loader and version parity check (bitchat 0.5.0 matches _bitchat_core 0.5.0)',
+        ],
+        [
+          'rust/bitchat-core/Cargo.toml',
+          'Optional python feature (default-features = false compiles pure Rust with zero CPython symbols)',
+        ],
+        [
+          'pyproject.toml',
+          'Maturin build backend targeting cp312-abi3 binary wheels across Windows, Linux, and macOS arm64',
+        ],
+      ],
+    },
+    core: {
+      code: 'LAYER 03 / AUTHORITATIVE RUST BACKEND',
+      title: 'rust/bitchat-core (Protocol, Crypto & App Logic)',
+      summary:
+        'Rust is the sole production owner of binary wire codecs, cryptography, Noise XX sessions, mesh routing, application domains (Connect, Settings, Peers, Commands, System Telemetry, Shutdown), and hardened local JSON storage.',
+      modules: [
+        [
+          'rust/bitchat-core/src/{connect,settings,peers,commands,telemetry,application}/',
+          'NativeApplicationBackend: 11-state Connect FSM, schema v2 Settings, TOFU Peers, Telemetry redaction, 7-phase Shutdown',
+        ],
+        [
+          'rust/bitchat-core/src/{protocol,fragmentation,framing,crypto,noise,mesh,engine}.rs',
+          'Noise_XX_25519_ChaChaPoly_SHA256, X25519/Ed25519 with ZeroizeOnDrop, MTU reassembly, and multi-hop mesh router',
+        ],
+        [
+          'rust/bitchat-core/src/storage/identity.rs',
+          'JSON-only ~/.bitchat/identity.json secured pre-write with Win32 protected DACL (Windows) or 0600 (POSIX); zero SQLite',
+        ],
+      ],
+    },
+    transports: {
+      code: 'LAYER 04 / PLATFORM TRANSPORTS & ISOLATION',
+      title: 'Native BLE, Rust/Tokio LAN & Offline Mode',
+      summary:
+        'Transport implementations are isolated behind clear platform boundaries. BLE and LAN failures never disable each other, and Offline Mode runs with zero radio or socket activity.',
+      modules: [
+        [
+          'rust/bitchat-core/src/ble/{windows_winrt,linux_bluez,macos_corebt}.rs',
+          'Native WinRT (Windows) and BlueZ D-Bus (Linux) Central+Peripheral; truthful macOS CoreBluetooth probe (Peripheral unimplemented)',
+        ],
+        [
+          'rust/bitchat-core/src/lan/',
+          'Rust/Tokio UDP 41234 discovery + TCP 41235 framed sessions + native OS NIC enumeration (GetAdaptersAddresses / getifaddrs)',
+        ],
+        [
+          'rust/bitchat-fw-helper/ & prototypes/rust-frontend/',
+          'Opt-in elevated Windows firewall helper (main app stays unelevated); experimental Rust TUI isolated outside production builds',
+        ],
+      ],
+    },
+  };
+
+  const archBtns = document.querySelectorAll('.arch-layer');
+
+  function renderArchLayer(key) {
+    const data = ARCH_LAYERS[key];
+    if (!data) return;
+    archBtns.forEach(function (btn) {
+      const isSelected = btn.getAttribute('data-layer') === key;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-pressed', String(isSelected));
+    });
+    const codeEl = document.getElementById('arch-detail-code');
+    const titleEl = document.getElementById('arch-detail-title');
+    const sumEl = document.getElementById('arch-detail-summary');
+    const listEl = document.getElementById('arch-detail-modules');
+    if (codeEl) codeEl.textContent = data.code;
+    if (titleEl) titleEl.textContent = data.title;
+    if (sumEl) sumEl.textContent = data.summary;
+    if (listEl) {
+      listEl.innerHTML = data.modules
+        .map(function (m) {
+          return (
+            '<li><span class="arch-mod-path">' +
+            escapeHtml(m[0]) +
+            '</span><span class="arch-mod-desc">' +
+            escapeHtml(m[1]) +
+            '</span></li>'
+          );
+        })
+        .join('');
     }
-    document.body.removeChild(textarea);
   }
 
-  // Hero Screenshot Tab Switcher
-  const tabButtons = document.querySelectorAll('.terminal-tab-btn');
-  const screenshotImg = document.querySelector('.terminal-screenshot');
-  const screenshotCaption = document.querySelector('.screenshot-caption-text');
-
-  if (tabButtons.length > 0 && screenshotImg) {
-    tabButtons.forEach(btn => {
-      btn.addEventListener('click', function () {
-        tabButtons.forEach(b => b.classList.remove('active'));
-        this.classList.add('active');
-
-        const newSrc = this.getAttribute('data-img');
-        const newCaption = this.getAttribute('data-caption');
-
-        if (newSrc) {
-          screenshotImg.setAttribute('src', newSrc);
-          screenshotImg.setAttribute('alt', newCaption || 'BitChat Terminal UI');
-        }
-        if (screenshotCaption && newCaption) {
-          screenshotCaption.textContent = newCaption;
-        }
-      });
+  archBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      renderArchLayer(btn.getAttribute('data-layer'));
     });
+  });
+
+  if (archBtns.length > 0) {
+    renderArchLayer('core');
   }
 
-  // Back to Top Button
-  const backToTopBtn = document.querySelector('.back-to-top');
-  if (backToTopBtn) {
-    window.addEventListener('scroll', function () {
-      if (window.scrollY > 400) {
-        backToTopBtn.classList.add('visible');
-      } else {
-        backToTopBtn.classList.remove('visible');
-      }
-    });
-
-    backToTopBtn.addEventListener('click', function () {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 })();

@@ -61,9 +61,12 @@ REQUIRED_ASSETS = [
     "robots.txt",
     "sitemap.xml",
     "assets/css/style.css",
+    "assets/liquid-glass/bitchat-glass.css",
+    "assets/liquid-glass/bitchat-glass.js",
     "assets/js/main.js",
     "assets/js/downloads.js",
     "assets/data/releases.json",
+    "assets/img/brand/bitchat-mark-white.svg",
     "assets/img/brand/bitchat-icon-32.svg",
     "assets/img/brand/Bitchat-Icon-Framed.svg",
     "assets/img/brand/bitchat.ico",
@@ -228,12 +231,24 @@ def test_sitemap_xml_validity():
 
 
 def test_no_placeholders_in_html():
-    """Ensure no developer placeholders, fake numbers, or lorem ipsum remain in any page."""
-    forbidden = ["LOREM IPSUM", "TODO:", "PLACEHOLDER_TEXT", "FIXME", "[INSERT "]
+    """Ensure no developer placeholders, fake simulators, or lorem ipsum remain in any page."""
+    forbidden = [
+        "LOREM IPSUM",
+        "TODO:",
+        "PLACEHOLDER_TEXT",
+        "FIXME",
+        "[INSERT ",
+        "READY · DEMO",
+        "SIMULATE HOP",
+        "A7521A44DA6675F6",
+        "41E9C02F7B18A904",
+        "BITCHAT-DEPLOY-STATUS",
+        "SELECTED PEER ID",
+    ]
 
     for page in REQUIRED_PAGES:
         content = (WEBSITE_DIR / page).read_text(encoding="utf-8").upper()
         for phrase in forbidden:
             assert phrase not in content, (
-                f"Found forbidden placeholder '{phrase}' in {page}"
+                f"Found forbidden placeholder or simulator artifact '{phrase}' in {page}"
             )

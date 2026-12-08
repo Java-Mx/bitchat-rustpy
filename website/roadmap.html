@@ -1,473 +1,176 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Development Roadmap — BitChat RustPy</title>
-  <meta name="description" content="Development roadmap for BitChat RustPy: completed milestones, in-progress architecture tasks, and the path to a fully native Rust application." />
+  <title>Roadmap — BitChat v0.5.0</title>
+  <meta name="description" content="BitChat engineering roadmap: completed Rust backend milestones through v0.5.0 hybrid stabilization, audited Stage 5 BLE and Stage 6 storage, and future Stage 7 Ratatui + Crossterm native TUI." />
   <link rel="canonical" href="https://java-mx.github.io/bitchat-rustpy/roadmap.html" />
-  
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="BitChat RustPy" />
-  <meta property="og:title" content="Development Roadmap — BitChat RustPy" />
-  <meta property="og:description" content="BitChat RustPy roadmap: v0.5.0 hybrid Rust backend + Python/Textual stabilization, audited Stage 5 BLE & Stage 6 storage/lifecycle hardening, and future Stage 7 Ratatui + Crossterm native Rust TUI." />
-  <meta property="og:url" content="https://java-mx.github.io/bitchat-rustpy/roadmap.html" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Development Roadmap — BitChat RustPy" />
-  <meta name="twitter:description" content="BitChat RustPy roadmap: v0.5.0 hybrid Rust backend + Python/Textual stabilization, audited Stage 5 BLE & Stage 6 storage/lifecycle hardening, and future Stage 7 Ratatui + Crossterm native Rust TUI." />
-
   <link rel="icon" type="image/svg+xml" href="assets/img/brand/Bitchat-Icon-Framed.svg" />
   <link rel="alternate icon" type="image/x-icon" href="assets/img/brand/bitchat.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" />
+  <link rel="stylesheet" href="assets/liquid-glass/bitchat-glass.css" />
   <link rel="stylesheet" href="assets/css/style.css" />
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
-  <!-- Site Header -->
   <header class="site-header">
     <div class="container nav-inner">
-      <a href="index.html" class="brand-link" aria-label="BitChat RustPy Home">
-        <img src="assets/img/brand/bitchat-icon-32.svg" alt="" class="brand-icon" />
-        <span class="brand-title">BitChat RustPy</span>
+      <a href="index.html" class="brand-link" aria-label="BitChat Home">
+        <img src="assets/img/brand/bitchat-mark-white.svg" alt="" width="28" height="28" class="brand-icon" />
+        <span class="brand-title">BitChat</span>
         <span class="brand-badge">v0.5.0</span>
       </a>
-
-      <nav aria-label="Main Navigation">
+      <nav aria-label="Primary Navigation">
         <ul class="nav-links">
-          <li><a href="index.html">Home</a></li>
+          <li><a href="index.html">Overview</a></li>
           <li><a href="downloads.html">Downloads</a></li>
           <li><a href="docs.html">Documentation</a></li>
-          <li><a href="security.html">Security</a></li>
           <li><a href="roadmap.html" class="active">Roadmap</a></li>
+          <li><a href="security.html">Security</a></li>
           <li><a href="about.html">About</a></li>
         </ul>
       </nav>
-
       <div class="nav-actions">
-        <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="btn-github">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
-          </svg>
-          <span>GitHub</span>
-        </a>
-        <button class="mobile-menu-btn" aria-label="Open navigation menu" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-        </button>
+        <div class="nav-desktop-actions">
+          <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
+          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.5.0</a>
+        </div>
+        <div class="mobile-menu-slot" data-glass-menu-toggle>
+          <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary glass-btn--icon" aria-label="Open navigation menu" aria-expanded="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
-
-    <!-- Mobile Drawer -->
-    <div class="mobile-nav">
+    <div class="mobile-nav" aria-label="Mobile Navigation">
       <ul>
-        <li><a href="index.html">Home</a></li>
+        <li><a href="index.html">Overview</a></li>
         <li><a href="downloads.html">Downloads</a></li>
         <li><a href="docs.html">Documentation</a></li>
-        <li><a href="security.html">Security &amp; Cryptography</a></li>
         <li><a href="roadmap.html" class="active">Roadmap</a></li>
-        <li><a href="about.html">About Architecture</a></li>
-        <li><a href="privacy.html">Privacy Policy</a></li>
-        <li><a href="terms.html">Terms of Use</a></li>
-        <li>
-          <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer">View on GitHub &rarr;</a>
-        </li>
+        <li><a href="security.html">Security</a></li>
+        <li><a href="about.html">About</a></li>
       </ul>
+      <div class="mobile-nav-actions">
+        <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
+        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.5.0</a>
+      </div>
     </div>
   </header>
 
-  <main class="container" style="padding-top: 3.5rem; padding-bottom: 5rem;">
-    <!-- Header -->
-    <div class="section-header">
-      <span class="section-tag">Engineering Trajectory</span>
-      <h1 class="section-title">Development Roadmap</h1>
-      <p class="section-description">
-        Our multi-phase engineering trajectory: from a hybrid Python/Rust application to an autonomous, standalone native Rust mesh communication tool.
-      </p>
-    </div>
-
-    <!-- Timeline Phases -->
-    <div class="roadmap-timeline">
-      <!-- Phase 1: Completed -->
-      <div class="roadmap-phase-card">
-        <div class="phase-header">
-          <div>
-            <span class="phase-badge phase-completed">PHASE 1: COMPLETED (v0.3.1)</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Rust Core Migration, Performance &amp; Lifecycle Overhaul</h2>
-          </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">November 2026</span>
-        </div>
-        <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Established the foundational Rust/Python hybrid architecture using PyO3 and Maturin. Eliminated UI jitter, event loop blocking, and redundant serialization overhead while implementing an atomic uninstallation system.
+  <main id="main-content">
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Canonical Engineering Roadmap</p>
+        <h1>Python &amp; Rust Architecture Progression</h1>
+        <p class="statement-lg">
+          Mirrors <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/ROADMAP.md" target="_blank" rel="noopener noreferrer" class="inline-link">docs/ROADMAP.md</a> with no fabricated release dates and clear separation between shipped production work, partial platform coverage, isolated prototypes, and planned future phases.
         </p>
+      </div>
+    </section>
 
-        <div class="phase-items-grid">
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Native Rust Extension (_bitchat_core)</div>
-            <div class="phase-item-desc">Maturin &amp; PyO3 workspace crate providing wire-speed CRC32, framing, and routing.</div>
+    <section class="band band--void">
+      <div class="container">
+        <div class="roadmap-list">
+          <div class="roadmap-row">
+            <div><span class="roadmap-stage">Stage 1</span><span class="roadmap-version">v0.3.1</span></div>
+            <div><span class="roadmap-status">Completed</span></div>
+            <div class="roadmap-body">
+              <h3>Rust Wire Codec, Framing, Fragmentation &amp; Deduplication</h3>
+              <p>Introduced <code>rust/bitchat-core</code> compiled via PyO3/Maturin owning binary packet encode/decode, block padding, MTU fragmentation/reassembly, TCP stream framing, SHA-256 deduplication, and cross-platform uninstallation.</p>
+            </div>
           </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; NativeStreamFramer &amp; Packet Router</div>
-            <div class="phase-item-desc">8-byte binary framing (BC\x01\x00) with memory-bounded replay deduplication.</div>
+
+          <div class="roadmap-row">
+            <div><span class="roadmap-stage">Stages 2 to 3.1</span><span class="roadmap-version">v0.3.2 to v0.4.0</span></div>
+            <div><span class="roadmap-status">Completed</span></div>
+            <div class="roadmap-body">
+              <h3>Authoritative Rust Cryptography, Noise XX &amp; Independent Oracle Hardening</h3>
+              <p>Migrated X25519, Ed25519, ChaCha20-Poly1305, AES-256-GCM, HKDF, PBKDF2, and <code>Noise_XX_25519_ChaChaPoly_SHA256</code> into Rust with <code>ZeroizeOnDrop</code>, independent Rust <code>snow</code> oracle parity tests, <code>proptest</code> suites, and 8 libFuzzer corpora.</p>
+            </div>
           </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Dual Transport (BLE + LAN)</div>
-            <div class="phase-item-desc">Linux BlueZ D-Bus and Windows WinRT peripheral/central plus LAN UDP/TCP sockets.</div>
+
+          <div class="roadmap-row">
+            <div><span class="roadmap-stage">Phase 4.1</span><span class="roadmap-version">v0.4.1</span></div>
+            <div><span class="roadmap-status">Completed</span></div>
+            <div class="roadmap-body">
+              <h3>Authoritative Native Rust/Tokio LAN Transport &amp; Least-Privilege Installer</h3>
+              <p>Moved UDP 41234 discovery, exact CIDR subnet broadcast computation (<code>GetAdaptersAddresses</code> / <code>getifaddrs</code>), and TCP 41235 framed transport into Rust/Tokio with opt-in Windows firewall elevation. Multi-machine physical router testing remains tracked honestly as blocked in single-host CI.</p>
+            </div>
           </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Complete Uninstaller System</div>
-            <div class="phase-item-desc">CLI uninstallation via <code>bitchat --uninstall</code> with optional <code>--remove-user-data</code>.</div>
+
+          <div class="roadmap-row">
+            <div><span class="roadmap-stage">Phase 4.2</span><span class="roadmap-version">v0.4.2</span></div>
+            <div><span class="roadmap-status">Completed</span></div>
+            <div class="roadmap-body">
+              <h3>Native Rust Application Logic (6 Domains), Settings Redesign &amp; Platinum Black</h3>
+              <p>Migrated Connect, Settings (schema v2 JSON, no SQLite), Peers, Commands, System Telemetry, and 7-phase Quit/Shutdown into <code>NativeApplicationBackend</code> while keeping Python/Textual as the production frontend.</p>
+            </div>
           </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Inno Setup &amp; WinGet Distribution</div>
-            <div class="phase-item-desc">Windows standalone installer and automated package manager submission manifest.</div>
+
+          <div class="roadmap-row">
+            <div><span class="roadmap-stage">Stage 5</span><span class="roadmap-version">v0.3.4 to v0.5.0</span></div>
+            <div><span class="roadmap-status roadmap-status--partial">Partially Implemented</span></div>
+            <div class="roadmap-body">
+              <h3>Native Rust BLE Across Windows, Linux &amp; macOS</h3>
+              <p>Windows WinRT and Linux BlueZ D-Bus Central + Peripheral drivers are active in production. macOS CoreBluetooth capability detection accurately distinguishes absent, powered-off, and powered-on controllers in v0.5.0, while native macOS Central/Peripheral GATT parity remains pending.</p>
+            </div>
           </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Comprehensive Documentation Overhaul</div>
-            <div class="phase-item-desc">Audited legal, security, architecture, and protocol documentation with unit test suite.</div>
+
+          <div class="roadmap-row">
+            <div><span class="roadmap-stage">Stage 6 &amp; Stabilization</span><span class="roadmap-version">v0.5.0</span></div>
+            <div><span class="roadmap-status roadmap-status--active">Active Release</span></div>
+            <div class="roadmap-body">
+              <h3>Hybrid Rust + Python Stabilization, Stage 6 Storage Hardening &amp; Cleanup</h3>
+              <p>Pure-Rust <code>bitchat-core</code> library mode (<code>default-features = false</code>), pre-write Win32 protected DACLs on <code>identity.json</code>, legacy <code>(R,W)</code> ACL upgrade fix (<code>DEF-050-08</code>), fail-closed identity I/O handling, verified <code>PeersScreen</code> trust checks, unified <code>SHA256SUMS.txt</code> releases, and Python/Textual retained as the production frontend.</p>
+            </div>
+          </div>
+
+          <div class="roadmap-row">
+            <div><span class="roadmap-stage">Prototype Archive</span><span class="roadmap-version">prototypes/rust-frontend/</span></div>
+            <div><span class="roadmap-status roadmap-status--partial">Experimental</span></div>
+            <div class="roadmap-body">
+              <h3>Isolated Crossterm Native TUI Experiment</h3>
+              <p>Preserved outside the production Cargo workspace as a standalone research reference. Explicitly not part of v0.5.0 releases, installers, WinGet, or official downloads.</p>
+            </div>
+          </div>
+
+          <div class="roadmap-row">
+            <div><span class="roadmap-stage">Stage 7</span><span class="roadmap-version">Future / Unassigned</span></div>
+            <div><span class="roadmap-status roadmap-status--planned">Planned</span></div>
+            <div class="roadmap-body">
+              <h3>Official Native Rust TUI (Ratatui + Crossterm) &amp; Future Cutover Gate</h3>
+              <p>Proper native Rust terminal frontend built with Ratatui + Crossterm against <code>bitchat-core</code>, subject to full visual/functional parity verification and explicit project-owner approval before retiring Python/Textual.</p>
+            </div>
           </div>
         </div>
       </div>
-
-      <!-- Phase 2: Completed -->
-      <div class="roadmap-phase-card">
-        <div class="phase-header">
-          <div>
-            <span class="phase-badge phase-completed">PHASE 2: COMPLETED (v0.3.2)</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Native Rust Cryptography, Noise XX Handshake &amp; Wire Foundations</h2>
-          </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">November 2026</span>
-        </div>
-        <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Implemented end-to-end Rust cryptographic primitives (ChaCha20-Poly1305, Ed25519, X25519, HKDF, PBKDF2), the full Noise XX mutual authentication handshake state machine, zeroizing in-memory secret key buffers, and native wire stream framing in <code>_bitchat_core</code>.
-        </p>
-
-        <div class="phase-items-grid">
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Rust Cryptographic Primitives</div>
-            <div class="phase-item-desc">Hardware-accelerated ChaCha20-Poly1305, Ed25519 dalek, X25519, HKDF-SHA256, PBKDF2.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Native Noise XX State Machine</div>
-            <div class="phase-item-desc">Mutual 3-message authentication, ephemeral DH keys, split transport cipher states.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Zeroize Memory Security</div>
-            <div class="phase-item-desc">Automatic zeroing on drop for private keys, ephemeral secrets, and symmetric encryption keys.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Wire Framing &amp; Replay Mitigation</div>
-            <div class="phase-item-desc">Standard 8-byte frame magic (BC\x01\x00) with bounded LRU replay protection.</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Phase 2.2: Completed -->
-      <div class="roadmap-phase-card">
-        <div class="phase-header">
-          <div>
-            <span class="phase-badge phase-completed">PHASE 2.2: COMPLETED (v0.3.3)</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Authoritative Rust Protocol Integration, Noise XX Interop &amp; Stage 3 Mesh Engine</h2>
-          </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">November 2026</span>
-        </div>
-        <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Made Rust the authoritative execution owner for Noise XX sessions, single-pass mesh routing, peer state management, collision-safe identity binding, and cohesive single-FFI protocol dispatch.
-          <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.3.3-RUST-MIGRATION-PERFORMANCE-AND-SECURITY-IMPACT.md" target="_blank" rel="noopener noreferrer">Read the v0.3.3 Rust Migration Impact Report &rarr;</a>
-        </p>
-
-        <div class="phase-items-grid">
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Authoritative NativeNoiseSession &amp; Nonce Safety</div>
-            <div class="phase-item-desc">Single Rust-owned cipher state with embedded 12-phase FSM, zero eager Python key copies, strict nonce-0 replay protection, and u32::MAX exhaustion fail-closed enforcement.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Cohesive Single-Crossing NativeProtocolEngine</div>
-            <div class="phase-item-desc">Decode, fragment reassembly, mesh routing, Noise XX dispatch, and outbound encoding in 1 PyO3 crossing (7.28x faster inbound DM pipeline and ~132x lower Python tracemalloc peak allocation in measured 1,000-frame workloads).</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Stage 3 Peer State Engine &amp; Legacy TUI Interop</div>
-            <div class="phase-item-desc">Controlled legacy bitchat-tui 4-byte-zero-extended peer-ID support with post-auth collision-safe pinning, bounded DM queues (32/peer, 512 global), and distinct observed/authenticated/verified trust levels.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Single-Pass Mesh, LAN Rate Limiter &amp; BLE MTU Sizing</div>
-            <div class="phase-item-desc">Eliminated duplicate Python/Rust mesh execution; wired NativeIpRateLimiter and controller ATT MTU write chunking.</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Phase 3: Completed -->
-      <div class="roadmap-phase-card">
-        <div class="phase-header">
-          <div>
-            <span class="phase-badge phase-completed">PHASE 3: COMPLETED (v0.3.4–v0.3.5)</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Native Rust BLE Transport, Noise XX Interop, Live Bluetooth Diagnostics &amp; UI Stability</h2>
-          </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">November 2026</span>
-        </div>
-        <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Delivered the modular native Rust BLE transport stack across Windows WinRT, Linux BlueZ D-Bus (<code>zbus</code>), and macOS CoreBluetooth probing, decoupled Windows GATT/companion advertisement lifecycle, added <code>bitchat-tui</code> binary DM payload decoding, upgraded Bluetooth Settings diagnostics, and eliminated TUI mouse navigation jitter.
-          <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/PHASE-3-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer">Read the Phase 3 Verification Report &rarr;</a>
-        </p>
-
-        <div class="phase-items-grid">
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Modular Native Rust BLE Backends</div>
-            <div class="phase-item-desc">Implemented <code>rust/bitchat-core/src/ble/</code> with GIL-free Windows WinRT (<code>windows 0.58</code>), Linux BlueZ D-Bus (<code>zbus 5</code>), and macOS CoreBluetooth probe backends.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Decoupled Windows GATT &amp; Strict BLE Validation</div>
-            <div class="phase-item-desc">Companion manufacturer publisher failures no longer tear down active GATT services; enforced 8-byte peer IDs and strict GATT notify/write checks.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; bitchat-tui Binary DM Payload Interop</div>
-            <div class="phase-item-desc">Native Rust decoding for UTF-8, <code>[0x04]+UTF-8</code>, <code>[0x04]+BitchatMessage</code>, bare <code>BitchatMessage</code>, and nested <code>BitchatPacket</code> payloads with strict fail-closed Noise XX security.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Live Bluetooth Diagnostics &amp; Mouse Jitter Fix</div>
-            <div class="phase-item-desc">Live async Bluetooth Settings telemetry with canonical BitChat UUIDs, plus single-dispatch StatusBar mouse clicks and flicker-free DataTable refreshes.</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Phase 3.1: Completed (v0.4.0) -->
-      <div class="roadmap-phase-card">
-        <div class="phase-header">
-          <div>
-            <span class="phase-badge phase-completed">PHASE 3.1: COMPLETED (v0.4.0)</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Post-Phase-3 Cleanup, Rust Migration Parity &amp; Independent Regression Hardening</h2>
-          </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Shipped</span>
-        </div>
-        <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Dedicated consolidation milestone eliminating duplicate Python production engines across protocol, cryptography, Noise XX, and mesh routing, removing Python <code>cryptography</code> from runtime dependencies, adding independent regression oracles, and standardizing Linux desktop icons &amp; cross-platform Bluetooth diagnostics.
-          <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer">Read the v0.4.0 Verification Report &rarr;</a>
-        </p>
-
-        <div class="phase-items-grid">
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Single Authoritative Rust Core (Fail-Closed)</div>
-            <div class="phase-item-desc">Relocated 40 pure-Python reference engines to <code>tests/support/py_reference/</code>, enforced <code>require_native_core()</code>, and moved Python <code>cryptography</code> to dev-only.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Independent <code>snow</code> Noise XX Oracle &amp; Golden Vectors</div>
-            <div class="phase-item-desc">Cross-verified M1/M2/M3 byte-for-byte against dev-only Rust <code>snow</code> and immutable wire/crypto golden vectors under <code>tests/vectors/</code>.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Property-Based Tests &amp; 8 Fuzz Targets</div>
-            <div class="phase-item-desc">Added <code>proptest</code> suites across protocol, fragmentation, BLE, mesh, and Noise plus 8 libFuzzer harnesses with deterministic CI corpus replay.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Cross-Platform Diagnostics &amp; Linux Icons</div>
-            <div class="phase-item-desc">Restored live Bluetooth Settings display across Linux/Windows/macOS and shipped full hicolor PNG/SVG desktop icons across DEB, AppImage, RPM, Arch, Flatpak, and Snap.</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Phase 4.1: Completed (v0.4.1) -->
-      <div class="roadmap-phase-card">
-        <div class="phase-header">
-          <div>
-            <span class="phase-badge phase-completed">PHASE 4.1: COMPLETED (v0.4.1)</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Authoritative Native Rust/Tokio LAN Runtime, Universal Cross-Platform LAN Reliability &amp; Least-Privilege Windows Installer</h2>
-          </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Shipped</span>
-        </div>
-        <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Migrated all active UDP peer discovery (<code>41234</code>), per-interface subnet broadcast transmission, and framed TCP peer messaging (<code>41235</code>) into an authoritative Rust/Tokio runtime with zero Python production sockets, native OS interface enumeration, read-only Windows diagnostics, and a zero-unexpected-UAC Windows installer.
-          <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.4.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer">Read the v0.4.1 Verification Report &rarr;</a>
-        </p>
-
-        <div class="phase-items-grid">
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Native Rust/Tokio LAN Runtime</div>
-            <div class="phase-item-desc"><code>NativeLanTransportManager</code> owns UDP discovery (<code>SO_EXCLUSIVEADDRUSE</code> on Windows), per-NIC subnet broadcasts, and framed TCP messaging (<code>&le; 64 KiB</code>, <code>max_connections=32</code>).</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Native Cross-Platform NIC Scoring</div>
-            <div class="phase-item-desc"><code>GetAdaptersAddresses</code> (Windows) and <code>getifaddrs</code> (Linux/macOS) filter VirtualBox/VPN/WSL adapters and compute exact CIDR broadcasts with zero <code>/24</code> guessing.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Read-Only Windows Diagnostics &amp; Capture Guide</div>
-            <div class="phase-item-desc">Shipped unelevated <code>scripts/diagnostics/windows-lan.ps1</code> COM firewall inspector and Wireshark packet-capture troubleshooting guide.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Least-Privilege Installer &amp; CI Version Gate</div>
-            <div class="phase-item-desc">Opt-in Windows firewall task with zero automatic UAC on install/upgrade/WinGet/uninstall, plus automated cross-OS CI verification across Windows, Linux, and macOS.</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Phase 4.2: Completed (v0.4.2) -->
-      <div class="roadmap-phase-card">
-        <div class="phase-header">
-          <div>
-            <span class="phase-badge phase-completed">PHASE 4.2: COMPLETED (v0.4.2)</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Native Rust Application Logic Migration (6 Domains), Settings Redesign, Platinum Black Theme &amp; Telemetry Improvements</h2>
-          </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Shipped</span>
-        </div>
-        <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Migrated critical application business logic across all six core domains (Connect, Settings, Peers, Commands, System Telemetry, and Quit/Shutdown) into an authoritative Rust backend (<code>NativeApplicationBackend</code>) while retaining Python/Textual as the sole frontend, alongside a full 8-category Settings redesign, the true-black Platinum Black theme, zero hardcoded global blue, and 4.4&times;&ndash;6.6&times; faster theme switching.
-          <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer">Read the v0.4.2 Verification Report &rarr;</a>
-        </p>
-
-        <div class="phase-items-grid">
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Authoritative Rust Application Backend</div>
-            <div class="phase-item-desc"><code>NativeConnectManager</code>, <code>NativeSettingsManager</code>, <code>NativePeerRegistry</code>, <code>NativeCommandEngine</code>, <code>NativeTelemetryEngine</code>, and 7-phase <code>NativeShutdownCoordinator</code> with <code>zeroize</code>.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; 8-Category Settings Redesign &amp; Fixed Footer</div>
-            <div class="phase-item-desc">Uncluttered hierarchy across all 8 categories, fixed centered <code>Save | Cancel | Reset</code> footer with live save-state indicator, and lossless <code>v0.4.1 &rarr; v0.4.2</code> JSON migration (no SQLite).</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Platinum Black Theme &amp; 5 Accent Palettes</div>
-            <div class="phase-item-desc">True-black <code>#000000</code> base theme separated from 5 user-selectable accents (Blue, Cyan, Emerald, Purple, Platinum) with Rust-resolved theme tokens and zero hardcoded global blue.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Layered BLE Telemetry &amp; Sanitized Export</div>
-            <div class="phase-item-desc">Honest Central-only degraded BLE status, SHA-256 fingerprint error deduplication, secret-redacting JSON diagnostic export, and atomic sub-100ms theme switching with flush chat composer alignment.</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- v0.5.0: Hybrid Rust + Python Stabilization & Stages 5-6 Hardening -->
-      <div class="roadmap-phase-card active-phase">
-        <div class="phase-header">
-          <div>
-            <span class="phase-badge phase-completed">v0.5.0: HYBRID RUST + PYTHON STABILIZATION</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Cross-Platform Bug Remediation, Stage 5/6 Rust Hardening &amp; Release Quality</h2>
-          </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--status-ok);">Current Release</span>
-        </div>
-        <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Production architecture remains <strong>Authoritative Rust Backend + Python/Textual Frontend</strong>. Advances Stage 5 BLE accuracy and Stage 6 pure-Rust backend independence (PyO3 optional feature, native Win32 DACL identity hardening, <code>NativeSessionRuntime</code>, zero SQLite), remediates production defects, isolates the experimental Rust TUI prototype under <code>prototypes/rust-frontend/</code>, and ships complete cross-platform packages with unified <code>SHA256SUMS.txt</code>.
-          <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.5.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer">Read the v0.5.0 Verification Report &rarr;</a>
-        </p>
-
-        <div class="phase-items-grid">
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Stage 6 Pure-Rust Core Independence</div>
-            <div class="phase-item-desc">Optional <code>python</code> PyO3 feature, <code>NativeSessionRuntime</code>, native Win32 <code>SetNamedSecurityInfoW</code> DACL + POSIX <code>0600</code> JSON identity storage, and redacted rotating logging while preserving the production Python/Textual frontend.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Stage 5 Cross-Platform BLE Hardening</div>
-            <div class="phase-item-desc">Windows WinRT and Linux BlueZ D-Bus native backends verified; macOS CoreBluetooth probe fixed to avoid false-positive adapter presence while documenting macOS GATT Peripheral as pending.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Production Defect &amp; Trust Integrity Fixes</div>
-            <div class="phase-item-desc">Fixed PeersScreen trust/fingerprint propagation, AppConfig LAN port conflict guards, modal theme sync, and isolated the experimental frontend outside the production Cargo workspace.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&check; Universal v0.5.0 Packages &amp; SHA256SUMS</div>
-            <div class="phase-item-desc">Synchronized Windows Inno Setup/WinGet, Linux (.deb, AppImage, Flatpak, RPM, Arch, Snap), and macOS ABI3 wheels with unified <code>SHA256SUMS.txt</code> and strict CI version gating.</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Stage 7: Future Official Native Rust Frontend (Ratatui + Crossterm) -->
-      <div class="roadmap-phase-card">
-        <div class="phase-header">
-          <div>
-            <span class="phase-badge phase-planned">STAGE 7: FUTURE MILESTONE (UNASSIGNED VERSION)</span>
-            <h2 style="font-size: 1.35rem; color: #ffffff; margin-top: 0.4rem;">Official Native Rust Frontend (Ratatui + Crossterm) &amp; Future Python Cutover</h2>
-          </div>
-          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">Future Release Track</span>
-        </div>
-        <p style="font-size: 0.925rem; color: var(--text-secondary);">
-          Deliberately separated from <code>v0.5.0</code>. The future official native Rust frontend will be engineered with <strong>Ratatui + Crossterm</strong> on top of the Stage 6 pure-Rust backend to achieve complete visual and functional parity before retiring Python/Textual after explicit project-owner approval. The earlier custom Crossterm-only experiment is preserved under <code>prototypes/rust-frontend/</code> as a standalone engineering reference.
-        </p>
-
-        <div class="phase-items-grid">
-          <div class="phase-item">
-            <div class="phase-item-title">&bull; Official Ratatui + Crossterm Architecture</div>
-            <div class="phase-item-desc">Proper native Rust terminal UI reproducing the approved BitChat layout, Platinum Black &amp; Midnight themes, 5 accents, 8-category Settings, and layered Telemetry.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&bull; Full Feature Parity &amp; Native CLI</div>
-            <div class="phase-item-desc">Complete keyboard/mouse ergonomics, terminal escape sanitization, and cross-platform CLI parity across Windows, Linux, and macOS.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&bull; Native macOS CoreBluetooth Parity</div>
-            <div class="phase-item-desc">Continue Stage 5 native macOS BLE Central/Peripheral parity and physical multi-machine over-the-air testing.</div>
-          </div>
-          <div class="phase-item">
-            <div class="phase-item-title">&bull; Approval-Gated Production Cutover</div>
-            <div class="phase-item-desc">Python/Textual, PyO3, Maturin, and PyInstaller will be retired only after full Stage 7 acceptance, lossless <code>~/.bitchat/</code> migration testing, and explicit owner sign-off.</div>
-          </div>
-        </div>
-      </div>
-    </div>
+    </section>
   </main>
 
-  <!-- Site Footer -->
   <footer class="site-footer">
     <div class="container">
-      <div class="footer-grid">
-        <div class="footer-brand-col">
-          <div style="display: flex; align-items: center; gap: 0.6rem;">
-            <img src="assets/img/brand/bitchat-icon-32.svg" alt="" width="22" height="22" />
-            <span style="font-weight: 700; color: #ffffff;">BitChat RustPy</span>
-          </div>
-          <p>
-            An independent, open-source encrypted peer-to-peer mesh chat application. Published under the MIT License.
-          </p>
-        </div>
-
-        <div>
-          <div class="footer-col-title">Downloads</div>
-          <ul class="footer-links">
-            <li><a href="downloads.html#windows">Windows Installer (.exe)</a></li>
-            <li><a href="downloads.html#linux">Linux Packages (.deb, AppImage)</a></li>
-            <li><a href="downloads.html#wheels">Python Wheels</a></li>
-            <li><a href="downloads.html#source">Source Tarball</a></li>
-            <li><a href="https://github.com/Java-Mx/bitchat-rustpy/releases" target="_blank" rel="noopener noreferrer">All GitHub Releases</a></li>
-          </ul>
-        </div>
-
-        <div>
-          <div class="footer-col-title">Documentation</div>
-          <ul class="footer-links">
-            <li><a href="docs.html#quickstart">Getting Started</a></li>
-            <li><a href="docs.html#architecture">System Architecture</a></li>
-            <li><a href="docs.html#commands">Command Reference</a></li>
-            <li><a href="docs.html#uninstallation">Uninstallation Guide</a></li>
-            <li><a href="roadmap.html">Development Roadmap</a></li>
-          </ul>
-        </div>
-
-        <div>
-          <div class="footer-col-title">Security &amp; Legal</div>
-          <ul class="footer-links">
-            <li><a href="security.html">Security Policy</a></li>
-            <li><a href="security.html#cryptography">Cryptographic Invariants</a></li>
-            <li><a href="privacy.html">Privacy Policy (Draft)</a></li>
-            <li><a href="terms.html">Terms of Use (Draft)</a></li>
-            <li><a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="footer-bottom">
-        <div class="footer-status-indicator">
-          <span class="status-dot"></span>
-          <span>Roadmap v0.5.0 &bull; Open-Source Engineering Milestone Tracking</span>
-        </div>
-        <div>
-          &copy; 2026 Java-Mx &amp; BitChat Contributors.
-        </div>
+      <div class="footer-bottom" style="padding-top:0;">
+        <span>BitChat Roadmap v0.5.0 — Zero SQLite Policy — MIT License</span>
+        <nav class="footer-inline-links" aria-label="Footer navigation">
+          <a href="index.html">Home</a>
+          <a href="downloads.html">Downloads</a>
+          <a href="docs.html">Docs</a>
+          <a href="security.html">Security</a>
+        </nav>
       </div>
     </div>
   </footer>
 
-  <button class="back-to-top" aria-label="Back to top">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <polyline points="18 15 12 9 6 15"></polyline>
-    </svg>
-  </button>
+  <div class="back-to-top-slot" data-glass-back-top></div>
 
+  <script type="module" src="assets/liquid-glass/bitchat-glass.js"></script>
   <script src="assets/js/main.js"></script>
 </body>
 </html>
