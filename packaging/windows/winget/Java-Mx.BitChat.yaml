@@ -36,7 +36,7 @@ Installers:
     InstallerType: inno
     Scope: user
     InstallerUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/BitChat-0.5.0-windows-x64.exe
-    InstallerSha256: PENDING_WINDOWS_CI_BUILD_SHA256
+    InstallerSha256: CF126A9E190F12DFD05E7D7CAACCC482DD409978A840C33A59F4656FD91F9E26
     UpgradeBehavior: install
 ManifestType: singleton
 ManifestVersion: 1.28.0

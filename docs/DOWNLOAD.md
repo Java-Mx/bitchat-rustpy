@@ -13,9 +13,9 @@
 | **Publisher** | `Java-Mx` |
 | **Platform / Architecture** | Windows 10 (1809+) & Windows 11 (`x64`) |
 | **Installer Filename** | `BitChat-0.5.0-windows-x64.exe` |
-| **Installer File Size** | Published via GitHub Actions Release `v0.5.0` |
+| **Installer File Size** | 15.78 MB (16,542,554 bytes) |
 | **Release Date** | `2026-12-08` |
-| **SHA-256 Checksum** | `PENDING_WINDOWS_CI_BUILD_SHA256` *(updated from official `SHA256SUMS.txt` immediately after `v0.5.0` release build)* |
+| **SHA-256 Checksum** | `CF126A9E190F12DFD05E7D7CAACCC482DD409978A840C33A59F4656FD91F9E26` |
 | **Digital Signature Status** | NotSigned — No commercial code-signing certificate configured yet. Do not treat as a Microsoft-verified publisher until a real certificate signature is verified. Always verify the SHA-256 checksum below. |
 | **Official Download URL** | [https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/BitChat-0.5.0-windows-x64.exe](https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/BitChat-0.5.0-windows-x64.exe) |
 | **All Releases** | [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) |
@@ -50,14 +50,14 @@ All official release artifacts and the unified `SHA256SUMS.txt` manifest are pub
 
 | Platform / Format | Asset Filename | SHA-256 Checksum |
 |---|---|---|
-| **Windows x64 Installer** | `BitChat-0.5.0-windows-x64.exe` | `PENDING_WINDOWS_CI_BUILD_SHA256` *(see `SHA256SUMS.txt` on GitHub Release `v0.5.0`)* |
-| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.5.0_amd64.deb` | `PENDING_CI_RELEASE_BUILD` *(see `SHA256SUMS.txt` on GitHub Release `v0.5.0`)* |
-| **Linux AppImage (`x86_64`)** | `BitChat-0.5.0-x86_64.AppImage` | `PENDING_CI_RELEASE_BUILD` *(see `SHA256SUMS.txt` on GitHub Release `v0.5.0`)* |
-| **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `PENDING_CI_RELEASE_BUILD` *(see `SHA256SUMS.txt` on GitHub Release `v0.5.0`)* |
-| **Windows Wheel (`cp312-abi3`)** | `bitchat-0.5.0-cp312-abi3-win_amd64.whl` | `PENDING_CI_RELEASE_BUILD` *(see `SHA256SUMS.txt` on GitHub Release `v0.5.0`)* |
-| **Linux Wheel (`cp312-abi3`)** | `bitchat-0.5.0-cp312-abi3-linux_x86_64.whl` | `PENDING_CI_RELEASE_BUILD` *(see `SHA256SUMS.txt` on GitHub Release `v0.5.0`)* |
-| **macOS Apple Silicon Wheel (`cp312-abi3`)** | `bitchat-0.5.0-cp312-abi3-macosx_11_0_arm64.whl` | `PENDING_CI_RELEASE_BUILD` *(see `SHA256SUMS.txt` on GitHub Release `v0.5.0`)* |
-| **Source Archive (`sdist`)** | `bitchat-0.5.0.tar.gz` | `PENDING_CI_RELEASE_BUILD` *(see `SHA256SUMS.txt` on GitHub Release `v0.5.0`)* |
+| **Windows x64 Installer** | `BitChat-0.5.0-windows-x64.exe` | `CF126A9E190F12DFD05E7D7CAACCC482DD409978A840C33A59F4656FD91F9E26` |
+| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.5.0_amd64.deb` | `446D7A3B424AA58C5F6956073FB2A2D6AA2328E132A4E4F87D62EF6F766873E0` |
+| **Linux AppImage (`x86_64`)** | `BitChat-0.5.0-x86_64.AppImage` | `7E6AC706238BADC0468269757F34C92D715F00D9CC8F8F72FD58FBAAD77C92A4` |
+| **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `AEAED3CC9E047E673B4F876D39BD28DE7B21B40C63D814D5BD0BD3139712FAD3` |
+| **Windows Wheel (`cp312-abi3`)** | `bitchat-0.5.0-cp312-abi3-win_amd64.whl` | `4F432644ACA625C967CB9B17A3996B7B250D5242A48BF6AB738F0B4706BEC780` |
+| **Linux Wheel (`cp312-abi3`)** | `bitchat-0.5.0-cp312-abi3-linux_x86_64.whl` | `3436EE41370C2F1DBA024FF6D7F4AA12B075AB5303BC48D9207E6165902E4B48` |
+| **macOS Apple Silicon Wheel (`cp312-abi3`)** | `bitchat-0.5.0-cp312-abi3-macosx_11_0_arm64.whl` | `BFE38A94D4BFD5861C21293D3014C078D891B1F986BD43387554D69115B703D2` |
+| **Source Archive (`sdist`)** | `bitchat-0.5.0.tar.gz` | `88F5F98377650979DC5F5B6E3F339CC1CD3BF30C3EDC5748FFF069D5D7E19E29` |
 
 ---
 
