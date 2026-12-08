@@ -367,6 +367,12 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         version,
         "docs/download/index.html Highlights heading",
     )
+    _expect_all_regex(
+        "docs/platform/WINDOWS.md",
+        r"BitChat-(\d+\.\d+\.\d+(?:[a-zA-Z0-9._-]*)?)-windows-x64\.exe",
+        version,
+        "docs/platform/WINDOWS.md Windows installer filenames",
+    )
     _expect_regex(
         "docs/platform/LINUX.md",
         r"BitChat `v([^`]+)` operates across two independent local transport stacks",

@@ -444,7 +444,10 @@ def _restrict_windows_file_acl(path: Path) -> None:
     token_user_information = 1
     acl_revision = 2
     file_all_access = 0x001F01FF
-    security_information = 0x00000001 | 0x00000004 | 0x80000000
+    # Do NOT pass OWNER_SECURITY_INFORMATION (0x1): requesting WRITE_OWNER fails
+    # with WinError 5 on legacy identity.json files whose DACL only grants (R,W),
+    # whereas the file owner always has implicit WRITE_DAC to tighten the DACL.
+    security_information = 0x00000004 | 0x80000000
 
     class SidAndAttributes(ctypes.Structure):
         _fields_ = [("sid", wintypes.LPVOID), ("attributes", wintypes.DWORD)]
@@ -551,7 +554,7 @@ def _restrict_windows_file_acl(path: Path) -> None:
             str(path),
             1,
             security_information,
-            sid_buffer,
+            None,
             None,
             acl_buffer,
             None,

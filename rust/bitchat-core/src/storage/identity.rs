@@ -243,7 +243,7 @@ fn restrict_windows_file_acl(path: &Path) -> Result<(), CoreError> {
     use windows::Win32::Security::Authorization::{SetNamedSecurityInfoW, SE_FILE_OBJECT};
     use windows::Win32::Security::{
         AddAccessAllowedAceEx, GetLengthSid, GetTokenInformation, InitializeAcl, TokenUser,
-        ACE_FLAGS, ACE_REVISION, ACL, DACL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION,
+        ACE_FLAGS, ACE_REVISION, ACL, DACL_SECURITY_INFORMATION,
         PROTECTED_DACL_SECURITY_INFORMATION, PSID, TOKEN_QUERY, TOKEN_USER,
     };
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
@@ -316,14 +316,16 @@ fn restrict_windows_file_acl(path: &Path) -> Result<(), CoreError> {
                 .chain(std::iter::once(0))
                 .collect();
 
-            let sec_info = OWNER_SECURITY_INFORMATION
-                | DACL_SECURITY_INFORMATION
-                | PROTECTED_DACL_SECURITY_INFORMATION;
+            // Use DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION without
+            // OWNER_SECURITY_INFORMATION: requesting WRITE_OWNER fails with ERROR_ACCESS_DENIED
+            // on legacy identity.json files whose DACL grants only (R,W), whereas the file owner
+            // always holds implicit WRITE_DAC to apply a protected owner-only DACL.
+            let sec_info = DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION;
             let status = SetNamedSecurityInfoW(
                 PCWSTR(wide_path.as_ptr()),
                 SE_FILE_OBJECT,
                 sec_info,
-                user_sid,
+                PSID::default(),
                 PSID::default(),
                 Some(acl_ptr),
                 None,

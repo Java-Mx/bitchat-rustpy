@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import tomllib
 from pathlib import Path
 from types import SimpleNamespace
@@ -147,3 +148,42 @@ async def test_def_050_06_theme_switch_refreshes_commands_screen() -> None:
         assert app.current_accent == "emerald"
         assert app.has_class("theme-platinum-black")
         assert app.has_class("accent-emerald")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows NTFS ACL regression test")
+def test_def_050_08_windows_legacy_rw_identity_acl_upgrades_without_access_denied(
+    tmp_path: Path,
+) -> None:
+    """DEF-050-08: Loading a legacy (R,W)-only identity.json on Windows must NOT fail with WinError 5."""
+    import os
+    import subprocess
+
+    from bitchat.storage.config import FileConfigStorage
+
+    storage = FileConfigStorage(
+        config_path=tmp_path / "config.json",
+        identity_path=tmp_path / "identity.json",
+    )
+    created = storage.load_or_create_identity()
+    username = os.environ.get("USERNAME", "")
+    assert username, "USERNAME must be populated on Windows"
+
+    # Simulate a legacy identity.json whose protected DACL only grants (R,W) without WRITE_OWNER
+    res = subprocess.run(
+        [
+            "icacls",
+            str(storage.identity_path),
+            "/inheritance:r",
+            "/grant:r",
+            f"{username}:(R,W)",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, f"icacls setup failed: {res.stdout} {res.stderr}"
+
+    # Must tighten to owner-only protected DACL without raising WinError 5 (Access is denied)
+    reloaded = storage.load_or_create_identity()
+    assert reloaded.peer_id_hex == created.peer_id_hex
+    assert reloaded.fingerprint == created.fingerprint
