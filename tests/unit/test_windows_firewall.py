@@ -757,6 +757,10 @@ async def test_settings_network_ui_displays_firewall_and_requires_consent_on_con
         # Verify modal is centered with transparent backdrop and unclipped buttons
         modal_screen = app.screen
         dialog = modal_screen.query_one("#fw-confirm-dialog")
+        for _ in range(20):
+            if dialog.region.width > 0:
+                break
+            await pilot.pause(0.05)
         assert dialog.region.x > 0
         assert dialog.region.y > 0
         assert dialog.region.right <= app.size.width

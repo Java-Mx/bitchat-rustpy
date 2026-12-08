@@ -494,6 +494,12 @@ class BitChatApp(App[None]):
                     elif isinstance(screen, TelemetryScreen):
                         with contextlib.suppress(Exception):
                             screen.refresh_theme_header()
+                    elif isinstance(screen, CommandsScreen):
+                        with contextlib.suppress(Exception):
+                            screen.on_screen_resume()
+                    elif hasattr(screen, "_render_options"):
+                        with contextlib.suppress(Exception):
+                            screen._render_options()  # type: ignore[attr-defined]
                     if not (screen.is_modal and screen.styles.background.a < 1):
                         break
 

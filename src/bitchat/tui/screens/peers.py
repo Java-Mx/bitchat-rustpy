@@ -252,13 +252,28 @@ class PeersScreen(Screen[None]):
                     session.is_established if session else False
                 )
                 with contextlib.suppress(Exception):
-                    if is_auth and pid:
+                    if is_auth and pid and fp:
+                        cfg = getattr(self.app, "config", None)
+                        stored_fp = (
+                            cfg.get_contact_fingerprint(pid)
+                            if cfg is not None
+                            and hasattr(cfg, "get_contact_fingerprint")
+                            else None
+                        )
+                        trust_verified = bool(
+                            stored_fp and stored_fp.lower() == fp.lower()
+                        )
+                        fp_mismatch = bool(
+                            stored_fp and stored_fp.lower() != fp.lower()
+                        )
                         reg.mark_authenticated_and_connected(  # type: ignore[attr-defined]
                             addr,
                             active_transport_name,
                             pid,
-                            fp or "pending",
+                            fp,
                             nickname=nick,
+                            trust_verified=trust_verified,
+                            fingerprint_mismatch=fp_mismatch,
                         )
                     else:
                         reg.mark_connecting(addr, active_transport_name)  # type: ignore[attr-defined]
@@ -298,11 +313,15 @@ class PeersScreen(Screen[None]):
                     conn_state = f"[{muted}]Discovered (Unauth)[/{muted}]"
 
                 raw_fp = rec.get("fingerprint")
-                fp_disp = (
-                    f"{raw_fp[:16]}..."
-                    if raw_fp
-                    else ("Pending" if st == "connecting" else "-")
-                )
+                trust_st = str(rec.get("trust_state", ""))
+                if trust_st == "fingerprint_mismatch":
+                    fp_disp = f"[{error}]✕ MISMATCH[/{error}]"
+                elif raw_fp and trust_st == "verified":
+                    fp_disp = f"[{success}]✓ {raw_fp[:12]}...[/{success}]"
+                elif raw_fp:
+                    fp_disp = f"{raw_fp[:16]}..."
+                else:
+                    fp_disp = "Pending" if st == "connecting" else "-"
                 rssi_val = rec.get("rssi")
                 signal_disp = (
                     "Strong"

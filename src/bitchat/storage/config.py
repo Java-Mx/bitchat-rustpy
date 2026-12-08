@@ -140,6 +140,12 @@ class AppConfig:
                 setattr(self, attr, port)
             except (ValueError, TypeError):
                 setattr(self, attr, default)
+        if self.lan_tcp_port == self.lan_discovery_port:
+            self.lan_tcp_port = (
+                DEFAULT_LAN_DISCOVERY_PORT
+                if self.lan_discovery_port == DEFAULT_LAN_TCP_PORT
+                else DEFAULT_LAN_TCP_PORT
+            )
         if not isinstance(self.nickname, str) or not self.nickname.strip():
             self.nickname = "Anonymous"
         else:
