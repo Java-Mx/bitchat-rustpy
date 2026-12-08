@@ -288,6 +288,24 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         "website/downloads.html brand-badge",
     )
     _expect_regex(
+        "website/roadmap.html",
+        r'<span class="brand-badge">v([^<]+)</span>',
+        version,
+        "website/roadmap.html brand-badge",
+    )
+    _expect_regex(
+        "README.md",
+        r"release-v([0-9]+\.[0-9]+\.[0-9]+)-blue",
+        version,
+        "README.md active release badge",
+    )
+    _expect_regex(
+        "docs/DOWNLOAD.md",
+        r"releases/download/v([^/]+)/BitChat-",
+        version,
+        "docs/DOWNLOAD.md latest installer tag URL",
+    )
+    _expect_regex(
         "website/docs.html",
         r'<span class="brand-badge">v([^<]+)</span>',
         version,
