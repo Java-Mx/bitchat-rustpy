@@ -17,6 +17,8 @@ import { GlassActionButton } from '@/components/liquid-glass/glass-action-button
 import { GlassButton, type GlassButtonSize } from '@/components/liquid-glass/glass-button'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
+import Antigravity from '@/components/Antigravity.jsx'
+import CrystalizedBall from '@/components/CrystalizedBall.jsx'
 import { LiquidGlass } from '@/components/ui/liquid-glass'
 
 type ButtonVariant = 'primary' | 'secondary'
@@ -573,7 +575,55 @@ function upgradeBackToTop() {
   )
 }
 
+function upgradeAmbientBackground() {
+  if (document.getElementById('bitchat-antigravity-bg')) return
+  const host = document.createElement('div')
+  host.id = 'bitchat-antigravity-bg'
+  host.setAttribute('aria-hidden', 'true')
+  document.body.prepend(host)
+  createRoot(host).render(
+    <StrictMode>
+      <Antigravity
+        colors={['#0A2454', '#2F5FBF', '#B7C7E6']}
+        count={650}
+        magnetRadius={8}
+        ringRadius={7}
+        particleSize={0.8}
+        waveAmplitude={0.8}
+        ambient={0.2}
+        opacity={0.6}
+        autoAnimate
+        interactive
+        clickBurst={false}
+        maxDevicePixelRatio={1.25}
+      />
+    </StrictMode>
+  )
+}
+
+function upgradeHeroBall() {
+  const old = document.querySelector<HTMLElement>('.hero-schematic')
+  if (!old) return
+  const host = document.createElement('div')
+  host.className = 'hero-ball'
+  host.setAttribute('aria-label', 'Decorative interactive crystal sphere')
+  old.replaceWith(host)
+  createRoot(host).render(
+    <StrictMode>
+      <CrystalizedBall
+        preset="nebula"
+        color="#2F5FBF"
+        size={0.8}
+        particleCount={9000}
+        hoverStrength={0.7}
+      />
+    </StrictMode>
+  )
+}
+
 function mountAll() {
+  upgradeAmbientBackground()
+  upgradeHeroBall()
   // 1. Mount single-pass Aceternity LiquidGlass on scroll-reactive floating header
   upgradeStickyHeaderLiquidGlass()
 

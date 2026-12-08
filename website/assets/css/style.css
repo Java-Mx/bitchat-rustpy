@@ -167,15 +167,28 @@
   }
 
   .band--navy {
-    background-color: rgba(4, 10, 20, 0.62);
+    background-color: rgba(4, 10, 20, 0.5);
   }
 
   .band--void {
-    background-color: rgba(2, 6, 13, 0.72);
+    background-color: rgba(2, 6, 13, 0.58);
   }
 
   .band--surface {
-    background-color: rgba(7, 17, 32, 0.58);
+    background-color: rgba(7, 17, 32, 0.5);
+  }
+
+  #bitchat-antigravity-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .hero-ball {
+    width: 100%;
+    height: clamp(340px, 42vw, 540px);
+    position: relative;
   }
 
   .bitchat-glass-card-shell {
