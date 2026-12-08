@@ -279,4 +279,41 @@ mod tests {
         assert_eq!(p4, "Bluetooth disabled");
         assert_eq!(o4, "Bluetooth disabled");
     }
+
+    #[test]
+    fn test_macos_bluetooth_profiler_parsing_distinguishes_absent_off_and_on() {
+        use crate::ble::macos_corebt::{parse_macos_bluetooth_json, parse_macos_bluetooth_text};
+
+        // 1. Headless Mac / VM with no Bluetooth controller -> adapter_present MUST be false
+        let no_hw_json = r#"{"SPBluetoothDataType": [{}]}"#;
+        let snap_none = parse_macos_bluetooth_json(no_hw_json).unwrap();
+        assert!(!snap_none.adapter_present);
+        assert!(!snap_none.ble_supported);
+        assert!(!snap_none.peripheral_supported);
+
+        let snap_none_txt = parse_macos_bluetooth_text("Bluetooth:\n\n");
+        assert!(!snap_none_txt.adapter_present);
+
+        // 2. Powered-on Apple Silicon controller -> central=true, peripheral=false (honest)
+        let on_json = r#"{"SPBluetoothDataType": [{"controller_properties": {
+            "controller_state": "attrib_on",
+            "controller_address": "AA:BB:CC:DD:EE:FF",
+            "controller_chipset": "BCM_4387"
+        }}]}"#;
+        let snap_on = parse_macos_bluetooth_json(on_json).unwrap();
+        assert!(snap_on.adapter_present);
+        assert_eq!(snap_on.radio_state, "On");
+        assert!(snap_on.central_supported);
+        assert!(!snap_on.peripheral_supported);
+        assert!(snap_on.adapter_name.contains("BCM_4387"));
+
+        // 3. Powered-off controller
+        let off_json = r#"{"SPBluetoothDataType": [{"controller_properties": {
+            "controller_state": "attrib_off"
+        }}]}"#;
+        let snap_off = parse_macos_bluetooth_json(off_json).unwrap();
+        assert!(snap_off.adapter_present);
+        assert_eq!(snap_off.radio_state, "Off");
+        assert!(snap_off.error_message.is_some());
+    }
 }

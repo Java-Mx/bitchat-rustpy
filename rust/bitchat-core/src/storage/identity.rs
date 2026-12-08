@@ -14,9 +14,15 @@
 //! - Private key bytes are zeroized on drop (`Zeroize`).
 //! - `Debug` never prints private key material.
 //! - Atomic write (same-directory temp file + `sync_all` + rename).
-//! - Restrictive permissions (`0o600` on Unix; best-effort user-only ACL on Windows).
+//! - Restrictive permissions applied **BEFORE** writing private key bytes:
+//!   - POSIX: `0o600` at file creation (`OpenOptionsExt::mode(0o600)` + `set_permissions`).
+//!   - Windows: native Win32 protected DACL (`OpenProcessToken`,
+//!     `GetTokenInformation(TokenUser)`, and `SetNamedSecurityInfoW` with
+//!     `PROTECTED_DACL_SECURITY_INFORMATION`) granting access strictly to the
+//!     current user SID (zero external `icacls` subprocesses, zero `%USERNAME%` trust).
 //! - Cross-process advisory lock file (`identity.json.lock`) with stale-lock recovery.
-//! - Corrupt identity files are preserved to `identity.json.corrupt.<unix_ts>` before recovery.
+//! - Only verified JSON/key/fingerprint corruption triggers backup recovery (`identity.json.corrupt.<unix_ts>`);
+//!   transient OS I/O or permission errors fail closed without overwriting the user's identity.
 //! - Security mode `"maximum"` uses strictly ephemeral in-memory identities without touching disk.
 
 use std::fmt;
@@ -45,6 +51,13 @@ pub enum IdentityLoadOutcome {
     CreatedNew,
     EphemeralMaximumPrivacy,
     RecoveredFromCorruption { backup_path: PathBuf },
+}
+
+enum IdentityReadFailure {
+    /// OS-level I/O error (e.g. PermissionDenied / transient lock) — MUST NOT trigger destructive backup/reset.
+    Io(std::io::Error),
+    /// Verified file content corruption (malformed JSON, invalid key length, or fingerprint tampering).
+    Corrupt(CoreError),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -159,7 +172,6 @@ impl AdvisoryFileLock {
                     return Ok(Self { lock_path });
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    // Check for stale lock file
                     if let Ok(meta) = fs::metadata(&lock_path) {
                         if let Ok(modified) = meta.modified() {
                             if let Ok(age) = SystemTime::now().duration_since(modified) {
@@ -194,26 +206,140 @@ impl Drop for AdvisoryFileLock {
     }
 }
 
-fn apply_restrictive_permissions(path: &Path) {
+/// Apply restrictive owner-only permissions fail-closed.
+///
+/// - On Unix: sets mode `0o600`.
+/// - On Windows: sets a native protected Win32 DACL granting `FILE_ALL_ACCESS`
+///   strictly to the current process token user SID via `SetNamedSecurityInfoW`.
+fn apply_restrictive_permissions(path: &Path) -> Result<(), CoreError> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+        fs::set_permissions(path, fs::Permissions::from_mode(0o600)).map_err(|e| {
+            CoreError::configuration(format!(
+                "Failed setting 0600 permissions on {}: {e}",
+                path.display()
+            ))
+        })?;
+        Ok(())
     }
     #[cfg(target_os = "windows")]
     {
-        if let Ok(user) = std::env::var("USERNAME") {
-            let trimmed = user.trim();
-            if !trimmed.is_empty() {
-                let grant = format!("{trimmed}:(R,W)");
-                let _ = std::process::Command::new("icacls")
-                    .arg(path)
-                    .args(["/inheritance:r", "/grant:r", &grant])
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .status();
+        restrict_windows_file_acl(path)
+    }
+    #[cfg(not(any(unix, target_os = "windows")))]
+    {
+        let _ = path;
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn restrict_windows_file_acl(path: &Path) -> Result<(), CoreError> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE};
+    use windows::Win32::Security::Authorization::{SetNamedSecurityInfoW, SE_FILE_OBJECT};
+    use windows::Win32::Security::{
+        AddAccessAllowedAceEx, GetLengthSid, GetTokenInformation, InitializeAcl, TokenUser,
+        ACE_FLAGS, ACE_REVISION, ACL, DACL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION,
+        PROTECTED_DACL_SECURITY_INFORMATION, PSID, TOKEN_QUERY, TOKEN_USER,
+    };
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    const ACL_REVISION_VAL: ACE_REVISION = ACE_REVISION(2);
+    const FILE_ALL_ACCESS: u32 = 0x001F_01FF;
+
+    unsafe {
+        let mut token = HANDLE::default();
+        OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).map_err(|e| {
+            CoreError::configuration(format!("OpenProcessToken failed while securing key: {e}"))
+        })?;
+
+        let res = (|| -> Result<(), CoreError> {
+            let mut needed = 0u32;
+            let _ = GetTokenInformation(token, TokenUser, None, 0, &mut needed);
+            if needed == 0 {
+                return Err(CoreError::configuration(
+                    "GetTokenInformation returned zero size for TokenUser",
+                ));
             }
-        }
+            let mut token_buf = vec![0u8; needed as usize];
+            GetTokenInformation(
+                token,
+                TokenUser,
+                Some(token_buf.as_mut_ptr().cast()),
+                needed,
+                &mut needed,
+            )
+            .map_err(|e| {
+                CoreError::configuration(format!(
+                    "GetTokenInformation(TokenUser) failed while securing key: {e}"
+                ))
+            })?;
+
+            let user_ptr = token_buf.as_ptr().cast::<TOKEN_USER>();
+            let user_sid: PSID = (*user_ptr).User.Sid;
+            let sid_len = GetLengthSid(user_sid) as usize;
+            if sid_len == 0 {
+                return Err(CoreError::configuration("Current user SID length is zero"));
+            }
+
+            // Allocate a 4-byte aligned buffer large enough for ACL header + ACCESS_ALLOWED_ACE + SID.
+            let acl_size = ((std::mem::size_of::<ACL>() + 12 + sid_len + 3) & !3).max(64);
+            let mut acl_words = vec![0u32; acl_size.div_ceil(4)];
+            let acl_ptr = acl_words.as_mut_ptr().cast::<ACL>();
+
+            InitializeAcl(acl_ptr, (acl_words.len() * 4) as u32, ACL_REVISION_VAL).map_err(
+                |e| {
+                    CoreError::configuration(format!(
+                        "InitializeAcl failed while securing key: {e}"
+                    ))
+                },
+            )?;
+            AddAccessAllowedAceEx(
+                acl_ptr,
+                ACL_REVISION_VAL,
+                ACE_FLAGS(0),
+                FILE_ALL_ACCESS,
+                user_sid,
+            )
+            .map_err(|e| {
+                CoreError::configuration(format!(
+                    "AddAccessAllowedAceEx failed while securing key: {e}"
+                ))
+            })?;
+
+            let wide_path: Vec<u16> = OsStr::new(path)
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+
+            let sec_info = OWNER_SECURITY_INFORMATION
+                | DACL_SECURITY_INFORMATION
+                | PROTECTED_DACL_SECURITY_INFORMATION;
+            let status = SetNamedSecurityInfoW(
+                PCWSTR(wide_path.as_ptr()),
+                SE_FILE_OBJECT,
+                sec_info,
+                user_sid,
+                PSID::default(),
+                Some(acl_ptr),
+                None,
+            );
+            if status != ERROR_SUCCESS {
+                return Err(CoreError::configuration(format!(
+                    "SetNamedSecurityInfoW failed securing {} (Win32 error {})",
+                    path.display(),
+                    status.0
+                )));
+            }
+            Ok(())
+        })();
+
+        let _ = CloseHandle(token);
+        res
     }
 }
 
@@ -252,43 +378,54 @@ impl LocalIdentity {
         })
     }
 
-    /// Load and cryptographically verify an existing `identity.json`.
-    pub fn load_from_file(path: &Path) -> Result<Self, CoreError> {
-        let content = fs::read_to_string(path).map_err(|e| {
-            CoreError::configuration(format!(
-                "Failed reading identity file {}: {e}",
-                path.display()
-            ))
+    fn load_from_file_classified(path: &Path) -> Result<Self, IdentityReadFailure> {
+        let content = fs::read_to_string(path).map_err(IdentityReadFailure::Io)?;
+        let parsed: IdentityFileJson = serde_json::from_str(&content).map_err(|e| {
+            IdentityReadFailure::Corrupt(CoreError::configuration(format!(
+                "Corrupted identity JSON: {e}"
+            )))
         })?;
-        let parsed: IdentityFileJson = serde_json::from_str(&content)
-            .map_err(|e| CoreError::configuration(format!("Corrupted identity JSON: {e}")))?;
-        let mut x25519_priv = decode_hex_32(&parsed.x25519_private, "x25519_private")?;
-        let mut ed25519_priv = decode_hex_32(&parsed.ed25519_private, "ed25519_private")?;
+        let mut x25519_priv = decode_hex_32(&parsed.x25519_private, "x25519_private")
+            .map_err(IdentityReadFailure::Corrupt)?;
+        let mut ed25519_priv = decode_hex_32(&parsed.ed25519_private, "ed25519_private")
+            .map_err(IdentityReadFailure::Corrupt)?;
         let identity = Self::from_private_keys(x25519_priv, ed25519_priv, false);
         x25519_priv.zeroize();
         ed25519_priv.zeroize();
-        let identity = identity?;
+        let identity = identity.map_err(IdentityReadFailure::Corrupt)?;
 
         if let Some(recorded_fp) = parsed.fingerprint.as_deref() {
             let clean = recorded_fp.trim().to_ascii_lowercase();
             if !clean.is_empty() && clean != identity.fingerprint {
-                return Err(CoreError::authentication(
+                return Err(IdentityReadFailure::Corrupt(CoreError::authentication(
                     "Identity file fingerprint does not match derived X25519 public key",
-                ));
+                )));
             }
         }
         if let Some(recorded_pid) = parsed.peer_id.as_deref() {
             let clean = recorded_pid.trim().to_ascii_lowercase();
             if !clean.is_empty() && clean != identity.peer_id {
-                return Err(CoreError::authentication(
+                return Err(IdentityReadFailure::Corrupt(CoreError::authentication(
                     "Identity file peer_id does not match derived X25519 public key",
-                ));
+                )));
             }
         }
         Ok(identity)
     }
 
-    /// Persist this identity atomically to `path` with restrictive permissions.
+    /// Load and cryptographically verify an existing `identity.json`.
+    pub fn load_from_file(path: &Path) -> Result<Self, CoreError> {
+        Self::load_from_file_classified(path).map_err(|err| match err {
+            IdentityReadFailure::Io(e) => CoreError::configuration(format!(
+                "Failed reading identity file {}: {e}",
+                path.display()
+            )),
+            IdentityReadFailure::Corrupt(e) => e,
+        })
+    }
+
+    /// Persist this identity atomically to `path` with restrictive owner-only
+    /// permissions applied BEFORE any private key bytes are written to disk.
     pub fn save_to_file(&self, path: &Path) -> Result<(), CoreError> {
         if self.ephemeral {
             return Err(CoreError::configuration(
@@ -325,21 +462,42 @@ impl LocalIdentity {
             .unwrap_or("identity.json");
         let tmp_path = path.with_file_name(format!(".{file_name}.{pid}.{stamp}.{seq}.tmp"));
 
-        let write_res = (|| -> std::io::Result<()> {
-            let mut opts = OpenOptions::new();
-            opts.write(true).create_new(true);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::OpenOptionsExt;
-                opts.mode(0o600);
+        // 1. Create empty temp file first with 0o600 on Unix
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let create_res = opts.open(&tmp_path);
+        let mut file = match create_res {
+            Ok(f) => f,
+            Err(e) => {
+                serialized.zeroize();
+                return Err(CoreError::configuration(format!(
+                    "Failed creating temporary identity file: {e}"
+                )));
             }
-            let mut f = opts.open(&tmp_path)?;
-            f.write_all(serialized.as_bytes())?;
-            f.write_all(b"\n")?;
-            f.flush()?;
-            f.sync_all()?;
+        };
+
+        // 2. Apply restrictive permissions / Windows protected DACL BEFORE writing any secret key bytes
+        if let Err(err) = apply_restrictive_permissions(&tmp_path) {
+            drop(file);
+            serialized.zeroize();
+            let _ = fs::remove_file(&tmp_path);
+            return Err(err);
+        }
+
+        // 3. Write serialized key material, flush, and fsync
+        let write_res = (|| -> std::io::Result<()> {
+            file.write_all(serialized.as_bytes())?;
+            file.write_all(b"\n")?;
+            file.flush()?;
+            file.sync_all()?;
             Ok(())
         })();
+        drop(file);
         serialized.zeroize();
 
         if let Err(e) = write_res {
@@ -349,8 +507,7 @@ impl LocalIdentity {
             )));
         }
 
-        apply_restrictive_permissions(&tmp_path);
-
+        // 4. Atomically replace target identity.json
         if let Err(first_err) = fs::rename(&tmp_path, path) {
             #[cfg(target_os = "windows")]
             {
@@ -362,7 +519,7 @@ impl LocalIdentity {
                         )));
                     }
                     let _ = fs::remove_file(&tmp_path);
-                    apply_restrictive_permissions(path);
+                    apply_restrictive_permissions(path)?;
                     return Ok(());
                 }
             }
@@ -372,12 +529,14 @@ impl LocalIdentity {
             )));
         }
 
-        apply_restrictive_permissions(path);
         Ok(())
     }
 
     /// Load an existing identity or create a new one with cross-process locking
-    /// and automatic corrupt-file backup recovery.
+    /// and automatic backup recovery on verified file corruption.
+    ///
+    /// Transient OS I/O errors (e.g. PermissionDenied) fail closed and NEVER
+    /// overwrite or rotate the existing identity file.
     ///
     /// When `ephemeral_mode` is `true` (`security_mode == "maximum"`), generates
     /// a fresh in-memory identity per launch and never reads or writes disk.
@@ -392,9 +551,15 @@ impl LocalIdentity {
 
         let _lock = AdvisoryFileLock::acquire(path)?;
         if path.exists() {
-            match Self::load_from_file(path) {
+            match Self::load_from_file_classified(path) {
                 Ok(id) => return Ok((id, IdentityLoadOutcome::LoadedExisting)),
-                Err(_) => {
+                Err(IdentityReadFailure::Io(e)) => {
+                    return Err(CoreError::configuration(format!(
+                        "Failed reading existing identity file {} (refusing to overwrite on I/O error): {e}",
+                        path.display()
+                    )));
+                }
+                Err(IdentityReadFailure::Corrupt(_)) => {
                     let ts = now_unix_secs();
                     let file_name = path
                         .file_name()

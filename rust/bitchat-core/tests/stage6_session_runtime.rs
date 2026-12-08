@@ -94,6 +94,51 @@ fn test_identity_json_python_compatibility_corruption_recovery_and_ephemeral_mod
     }
     assert_eq!(recovered.peer_id().len(), 16);
 
+    // 5. Non-corrupt I/O error (e.g., target path is a directory) MUST fail closed
+    //    and MUST NOT create a .corrupt backup or silently replace identity.json (DEF-050-02).
+    let dir_collision = dir.join("identity_is_dir");
+    fs::create_dir_all(&dir_collision).unwrap();
+    let io_err = LocalIdentity::load_or_create(&dir_collision, false);
+    assert!(
+        io_err.is_err(),
+        "Non-corrupt OS I/O error must fail closed instead of replacing identity"
+    );
+    assert!(
+        dir_collision.is_dir(),
+        "Target directory must remain untouched when I/O fails"
+    );
+    let stray_backups: Vec<_> = fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .filter(|e| {
+            e.file_name()
+                .to_string_lossy()
+                .starts_with("identity_is_dir.corrupt.")
+        })
+        .collect();
+    assert!(
+        stray_backups.is_empty(),
+        "I/O failure must not trigger corruption backup rename"
+    );
+
+    // 6. Verify owner-only file permissions / ACL applied on persisted identity (DEF-050-01)
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(&id_path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "Unix identity.json must be chmod 0600");
+    }
+    #[cfg(windows)]
+    {
+        let meta = fs::metadata(&id_path).unwrap();
+        assert!(meta.is_file() && meta.len() > 0);
+        // Verify the persisted identity remains readable by the current owner after Win32 DACL hardening
+        let (reloaded_after_acl, outcome_after_acl) =
+            LocalIdentity::load_or_create(&id_path, false).unwrap();
+        assert_eq!(outcome_after_acl, IdentityLoadOutcome::LoadedExisting);
+        assert_eq!(reloaded_after_acl.peer_id(), recovered.peer_id());
+    }
+
     let _ = fs::remove_dir_all(&dir);
 }
 
