@@ -1,14 +1,17 @@
 import './index.css'
 
+import { Menu, MenuContent, MenuTrigger } from '@ui-sdk/react/menu'
 import {
   StrictMode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactElement,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
 import CrystalizedBall from '@/components/CrystalizedBall.jsx'
@@ -17,17 +20,16 @@ import ParticleText from '@/components/ParticleText.jsx'
 import { setGlassTempo } from '@/components/liquid-glass/engine'
 import { GlassActionButton } from '@/components/liquid-glass/glass-action-button'
 import { GlassButton, type GlassButtonSize } from '@/components/liquid-glass/glass-button'
+import { GlassCard } from '@/components/liquid-glass/glass-card'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import {
-  GlassMenu,
-  GlassMenuContent,
   GlassMenuItem,
   GlassMenuSeparator,
   GlassMenuSub,
   GlassMenuSubContent,
   GlassMenuSubTrigger,
-  GlassMenuTrigger,
 } from '@/components/liquid-glass/glass-menu'
+import { SURFACE_CARD } from '@/components/liquid-glass/glass-popup'
 import { GlassSelect, type GlassSelectOption } from '@/components/liquid-glass/glass-select'
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
 import {
@@ -52,7 +54,19 @@ const SECONDARY_GLASS_CLASS =
 const INACTIVE_FILTER_CLASS =
   'bg-[#071120]/75 text-[#B7C7E6] border border-[#B7C7E6]/18 hover:text-white hover:bg-[#0C1D38]/85 transition-colors'
 
-const MENU_CONTENT_CLASS = 'z-[350] text-white'
+const NAVBAR_GLASS_OPTICS = {
+  borderColor: '#B7C7E6',
+  borderAlpha: 0.28,
+  borderWidth: 1,
+  dark: {
+    tintColor: '#061124',
+    borderColor: '#B7C7E6',
+    borderAlpha: 0.3,
+  },
+}
+
+const MENU_SURFACE_CLASS =
+  'z-[350] min-w-56 rounded-3xl p-1.5 text-[15px] text-white outline-none overflow-visible! origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] data-[ending-style]:duration-120 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:scale-100! bitchat-glass-menu-surface'
 const SUBMENU_CONTENT_CLASS = 'z-[360] text-white bitchat-glass-submenu'
 
 function isFinePointerDevice(): boolean {
@@ -246,6 +260,26 @@ async function copyTextToClipboard(text: string): Promise<void> {
   }
 }
 
+function NavbarGlassCard({ nodes }: { nodes: ChildNode[] }) {
+  const slotRef = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const slot = slotRef.current
+    if (!slot) return
+    nodes.forEach((node) => slot.appendChild(node))
+  }, [nodes])
+
+  return (
+    <GlassCard
+      material="tinted"
+      optics={NAVBAR_GLASS_OPTICS}
+      className="nav-inner nav-glass-bar rounded-full bg-[#061124]/76"
+    >
+      <div ref={slotRef} style={{ display: 'contents' }} />
+    </GlassCard>
+  )
+}
+
 function CopyGlassAction({ payload, label }: { payload: string; label: string }) {
   const handleCopy = useCallback(async () => {
     await copyTextToClipboard(payload)
@@ -362,68 +396,82 @@ function PackageGlassSearch({ placeholder }: { placeholder: string }) {
 
 function DesktopDocsGlassMenu({ isActive }: { isActive: boolean }) {
   return (
-    <GlassMenu tempo="quick">
-      <GlassMenuTrigger
-        aria-label="Documentation and pages menu"
-        className={`!h-8 !px-3.5 !text-[14px] !font-semibold !border-[#B7C7E6]/18 !bg-[#071120]/55 hover:!bg-[#0A2454]/60 hover:!border-white/25 transition-colors ${
-          isActive ? '!text-white nav-docs-active' : '!text-[#D6E2F7] hover:!text-white'
-        }`}
+    <Menu>
+      <MenuTrigger
+        render={
+          <GlassButton
+            size="md"
+            material="tinted"
+            pull={false}
+            aria-label="Documentation and pages menu"
+            className={`${PRIMARY_GLASS_CLASS} ${isActive ? 'ring-1 ring-white/30' : ''}`.trim()}
+            icon={renderIcon('chevron-down')}
+            iconPosition="end"
+          >
+            Documentation
+          </GlassButton>
+        }
+      />
+      <MenuContent
+        side="bottom"
+        align="end"
+        sideOffset={10}
+        data-glass-skip=""
+        render={<GlassCard {...SURFACE_CARD} className={MENU_SURFACE_CLASS} />}
       >
-        <span>Documentation</span>
-        {renderIcon('chevron-down')}
-      </GlassMenuTrigger>
-      <GlassMenuContent side="bottom" align="end" sideOffset={10} className={MENU_CONTENT_CLASS}>
-        <GlassMenuItem onSelect={() => navigateTo('docs.html')}>
-          Documentation Hub
-        </GlassMenuItem>
-        <GlassMenuItem onSelect={() => navigateTo('downloads.html')}>
-          Downloads &amp; Checksums
-        </GlassMenuItem>
-        <GlassMenuItem onSelect={() => navigateTo('security.html')}>
-          Security &amp; Cryptography
-        </GlassMenuItem>
-        <GlassMenuItem onSelect={() => navigateTo('roadmap.html')}>
-          Engineering Roadmap
-        </GlassMenuItem>
-        <GlassMenuItem onSelect={() => navigateTo('about.html')}>
-          About BitChat
-        </GlassMenuItem>
-        <GlassMenuSeparator />
-        <GlassMenuSub>
-          <GlassMenuSubTrigger>Platform Guides</GlassMenuSubTrigger>
-          <GlassMenuSubContent className={SUBMENU_CONTENT_CLASS}>
-            <GlassMenuItem
-              onSelect={() =>
-                navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/platform/WINDOWS.md', true)
-              }
-            >
-              Windows Guide
-            </GlassMenuItem>
-            <GlassMenuItem
-              onSelect={() =>
-                navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/platform/LINUX.md', true)
-              }
-            >
-              Linux Guide
-            </GlassMenuItem>
-            <GlassMenuItem
-              onSelect={() =>
-                navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/platform/MACOS.md', true)
-              }
-            >
-              macOS Status
-            </GlassMenuItem>
-            <GlassMenuItem
-              onSelect={() =>
-                navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/SUPPORT.md', true)
-              }
-            >
-              Troubleshooting
-            </GlassMenuItem>
-          </GlassMenuSubContent>
-        </GlassMenuSub>
-      </GlassMenuContent>
-    </GlassMenu>
+        <div className="flex flex-col">
+          <GlassMenuItem onSelect={() => navigateTo('docs.html')}>
+            Documentation Hub
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo('downloads.html')}>
+            Downloads &amp; Checksums
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo('security.html')}>
+            Security &amp; Cryptography
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo('roadmap.html')}>
+            Engineering Roadmap
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo('about.html')}>
+            About BitChat
+          </GlassMenuItem>
+          <GlassMenuSeparator />
+          <GlassMenuSub>
+            <GlassMenuSubTrigger>Platform Guides</GlassMenuSubTrigger>
+            <GlassMenuSubContent className={SUBMENU_CONTENT_CLASS}>
+              <GlassMenuItem
+                onSelect={() =>
+                  navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/platform/WINDOWS.md', true)
+                }
+              >
+                Windows Guide
+              </GlassMenuItem>
+              <GlassMenuItem
+                onSelect={() =>
+                  navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/platform/LINUX.md', true)
+                }
+              >
+                Linux Guide
+              </GlassMenuItem>
+              <GlassMenuItem
+                onSelect={() =>
+                  navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/platform/MACOS.md', true)
+                }
+              >
+                macOS Status
+              </GlassMenuItem>
+              <GlassMenuItem
+                onSelect={() =>
+                  navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/SUPPORT.md', true)
+                }
+              >
+                Troubleshooting
+              </GlassMenuItem>
+            </GlassMenuSubContent>
+          </GlassMenuSub>
+        </div>
+      </MenuContent>
+    </Menu>
   )
 }
 
@@ -433,55 +481,69 @@ function MobileNavigationGlassMenu() {
   const sectionHref = (hash: string) => (onHome ? hash : `index.html${hash}`)
 
   return (
-    <GlassMenu tempo="quick">
-      <GlassMenuTrigger
-        aria-label="Open navigation menu"
-        className="!h-9 !w-9 !px-0 !bg-[#071120]/85 !text-white !border-[#B7C7E6]/24"
-      >
-        {renderIcon('menu')}
-      </GlassMenuTrigger>
-      <GlassMenuContent
+    <Menu>
+      <MenuTrigger
+        render={
+          <GlassButton
+            size="sm"
+            material="tinted"
+            pull={false}
+            aria-label="Open navigation menu"
+            className={`${SECONDARY_GLASS_CLASS} !h-9 !w-9 !px-0`}
+            icon={renderIcon('menu')}
+          />
+        }
+      />
+      <MenuContent
         side="bottom"
         align="end"
         sideOffset={10}
-        className={`${MENU_CONTENT_CLASS} max-w-[calc(100vw-2rem)] min-w-56`}
+        data-glass-skip=""
+        render={
+          <GlassCard
+            {...SURFACE_CARD}
+            className={`${MENU_SURFACE_CLASS} max-w-[calc(100vw-2rem)]`}
+          />
+        }
       >
-        <GlassMenuItem onSelect={() => navigateTo(sectionHref('#overview'))}>
-          Overview
-        </GlassMenuItem>
-        <GlassMenuItem onSelect={() => navigateTo(sectionHref('#how-it-works'))}>
-          How It Works
-        </GlassMenuItem>
-        <GlassMenuItem onSelect={() => navigateTo(sectionHref('#features'))}>
-          Features
-        </GlassMenuItem>
-        <GlassMenuItem onSelect={() => navigateTo(sectionHref('#architecture'))}>
-          Architecture
-        </GlassMenuItem>
-        <GlassMenuItem onSelect={() => navigateTo('roadmap.html')}>
-          Roadmap
-        </GlassMenuItem>
-        <GlassMenuSeparator />
-        <GlassMenuItem onSelect={() => navigateTo('downloads.html')}>
-          Downloads &amp; Checksums
-        </GlassMenuItem>
-        <GlassMenuItem onSelect={() => navigateTo('docs.html')}>
-          Documentation Hub
-        </GlassMenuItem>
-        <GlassMenuItem onSelect={() => navigateTo('security.html')}>
-          Security Policy
-        </GlassMenuItem>
-        <GlassMenuItem onSelect={() => navigateTo('about.html')}>
-          About Architecture
-        </GlassMenuItem>
-        <GlassMenuSeparator />
-        <GlassMenuItem
-          onSelect={() => navigateTo('https://github.com/Java-Mx/bitchat-rustpy', true)}
-        >
-          GitHub Repository
-        </GlassMenuItem>
-      </GlassMenuContent>
-    </GlassMenu>
+        <div className="flex flex-col">
+          <GlassMenuItem onSelect={() => navigateTo(sectionHref('#overview'))}>
+            Overview
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo(sectionHref('#how-it-works'))}>
+            How It Works
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo(sectionHref('#features'))}>
+            Features
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo(sectionHref('#architecture'))}>
+            Architecture
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo('roadmap.html')}>
+            Roadmap
+          </GlassMenuItem>
+          <GlassMenuSeparator />
+          <GlassMenuItem onSelect={() => navigateTo('downloads.html')}>
+            Downloads &amp; Checksums
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo('docs.html')}>
+            Documentation Hub
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo('security.html')}>
+            Security Policy
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo('about.html')}>
+            About Architecture
+          </GlassMenuItem>
+          <GlassMenuSeparator />
+          <GlassMenuItem
+            onSelect={() => navigateTo('https://github.com/Java-Mx/bitchat-rustpy', true)}
+          >
+            GitHub Repository
+          </GlassMenuItem>
+        </div>
+      </MenuContent>
+    </Menu>
   )
 }
 
@@ -566,7 +628,7 @@ function DownloadPackageSelector() {
         label: (
           <span className="glass-option-row">
             <span className="glass-option-label">{pkg.label}</span>
-            {pkg.sizeLabel ? <span className="glass-option-size">{pkg.sizeLabel}</span> : null}
+            {pkg.sizeLabel ? <span className="glass-option-size"> · {pkg.sizeLabel}</span> : null}
           </span>
         ),
       })),
@@ -687,21 +749,27 @@ function upgradeStickyHeaderLiquidGlass() {
   const headerBar = document.querySelector<HTMLElement>('.site-header .nav-inner')
   if (!headerBar || headerBar.dataset.glassMounted === 'true') return
   headerBar.dataset.glassMounted = 'true'
-  // Use GPU-native frosted glass styling directly on .nav-inner instead of an SVG
-  // <feDisplacementMap> backdrop-filter which stalls Chromium scroll & pointer FPS.
-  headerBar.classList.add('nav-glass-bar')
+
+  const nodes = Array.from(headerBar.childNodes)
+  const wrapper = document.createElement('div')
+  wrapper.className = 'nav-glass-wrapper'
+  headerBar.replaceWith(wrapper)
+
+  flushSync(() => {
+    createRoot(wrapper).render(<NavbarGlassCard nodes={nodes} />)
+  })
 }
 
 function upgradeDesktopDocsMenu() {
   const docsLinks = Array.from(
-    document.querySelectorAll<HTMLAnchorElement>('.nav-links a[href="docs.html"]')
+    document.querySelectorAll<HTMLAnchorElement>('a[data-glass-docs-menu]')
   )
   docsLinks.forEach((link) => {
     if (link.dataset.glassMounted === 'true') return
     link.dataset.glassMounted = 'true'
     const isActive = link.classList.contains('active')
     const host = document.createElement('span')
-    host.className = 'nav-docs-menu-slot'
+    host.className = 'bitchat-glass-slot'
     link.replaceWith(host)
 
     createRoot(host).render(
@@ -895,14 +963,14 @@ function upgradeGlobalGhostCursor() {
       <GhostCursor
         color="#10367A"
         size={56}
-        trailLength={28}
-        inertia={0.35}
-        turbulence={0.3}
-        drift={0.18}
-        detail={0.55}
-        brightness={1.55}
-        bloomStrength={0.28}
-        bloomRadius={0.7}
+        trailLength={22}
+        inertia={0.32}
+        turbulence={0.28}
+        drift={0.16}
+        detail={0.4}
+        brightness={1.6}
+        bloomStrength={0.25}
+        bloomRadius={0.68}
         grainIntensity={0}
         edgeIntensity={0}
         clickPuff={false}
@@ -910,7 +978,7 @@ function upgradeGlobalGhostCursor() {
         theme="dark"
         mixBlendMode="normal"
         maxDevicePixelRatio={1}
-        targetPixels={160000}
+        targetPixels={65000}
         zIndex={1}
       />
     </StrictMode>
@@ -931,7 +999,7 @@ function upgradeHeroBall() {
         preset="nebula"
         color="#2F5FBF"
         size={0.8}
-        particleCount={6500}
+        particleCount={3200}
         hoverStrength={0.7}
       />
     </StrictMode>
@@ -960,19 +1028,19 @@ function ParticleTextDisplay() {
       highlightMode="motion"
       shape="circle"
       intro="gather"
-      scatter={180}
-      gatherDuration={1400}
-      stagger={320}
+      scatter={160}
+      gatherDuration={1000}
+      stagger={220}
       clickBurst={finePointer}
       burstStrength={1.2}
       pointerRepel={finePointer ? 40 : 0}
       repelRadius={150}
-      idleDrift={0.5}
+      idleDrift={0}
       trigger="mount"
       fontSize="clamp(3.5rem, 11vw, 8.5rem)"
       fontWeight={800}
       fontFamily="inherit"
-      glow
+      glow={false}
     />
   )
 }
