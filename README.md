@@ -12,7 +12,7 @@
   <img
     src="website/assets/branding/bitchat-pixel-wordmark-light.svg"
     alt="BitChat"
-    width="210"
+    width="460"
   />
 </picture>
 
