@@ -671,8 +671,7 @@
   .diagram-figure,
   .release-banner,
   .cli-box,
-  .callout,
-  .contrib-link-item {
+  .callout {
     background-image: linear-gradient(
       165deg,
       rgba(10, 26, 54, 0.56) 0%,
@@ -1669,34 +1668,8 @@
   .contrib-links {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: 22px;
-  }
-
-  .contrib-link-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 16px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-void);
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--color-white);
-    transition: background-color 150ms ease, border-color 150ms ease;
-    min-width: 0;
-  }
-
-  .contrib-link-item:hover {
-    background-color: var(--color-surface);
-    border-color: var(--color-border-strong);
-  }
-
-  .contrib-link-item > span:first-child {
-    overflow-wrap: break-word;
-    min-width: 0;
+    gap: 14px;
+    margin-top: 24px;
   }
 
   /* ============================================================================
