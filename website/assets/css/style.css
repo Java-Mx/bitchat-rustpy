@@ -318,12 +318,17 @@
   .roadmap-body code,
   .feature-ledger-desc code,
   .alpha-checklist code {
-    padding: 1px 6px;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-void);
-    border: 1px solid var(--color-border);
-    color: var(--color-white);
-    font-size: 0.88em;
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 6px;
+    background-color: rgba(10, 36, 84, 0.38);
+    border: 1px solid rgba(183, 199, 230, 0.18);
+    color: #E8F0FF;
+    font-size: 0.85em;
+    line-height: 1.45;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .meta-label {
@@ -1651,17 +1656,25 @@
      K. Contributing & Callouts
      ============================================================================ */
   .callout {
-    padding: 18px 20px;
-    border: 1px solid var(--color-border);
-    border-left: 3px solid var(--color-cobalt);
-    border-radius: var(--radius-md);
+    padding: clamp(1.25rem, 2.2vw, 1.5rem) clamp(1.35rem, 2.4vw, 1.75rem);
+    border: 1px solid rgba(183, 199, 230, 0.16);
+    border-radius: 14px;
     background-color: var(--color-surface);
-    font-size: 14.5px;
-    line-height: 1.6;
+    font-size: 15px;
+    line-height: 1.65;
     color: var(--color-pale);
   }
 
   .callout strong {
+    color: var(--color-white);
+  }
+
+  .callout > strong:first-child {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--color-white);
   }
 
@@ -1967,6 +1980,16 @@
   }
 
   @media (max-width: 480px) {
+    .body-copy code,
+    .statement-lg code,
+    .article-body code,
+    .callout code,
+    .roadmap-body code,
+    .feature-ledger-desc code,
+    .alpha-checklist code {
+      white-space: normal;
+    }
+
     .brand-badge {
       display: none;
     }
