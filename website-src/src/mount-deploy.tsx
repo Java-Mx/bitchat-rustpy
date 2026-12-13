@@ -4,23 +4,44 @@ import {
   StrictMode,
   useCallback,
   useEffect,
-  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type ReactElement,
 } from 'react'
-import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
+import CrystalizedBall from '@/components/CrystalizedBall.jsx'
+import GhostCursor from '@/components/effects/GhostCursor.jsx'
+import ParticleText from '@/components/ParticleText.jsx'
+import { setGlassTempo } from '@/components/liquid-glass/engine'
 import { GlassActionButton } from '@/components/liquid-glass/glass-action-button'
 import { GlassButton, type GlassButtonSize } from '@/components/liquid-glass/glass-button'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
+import {
+  GlassMenu,
+  GlassMenuContent,
+  GlassMenuItem,
+  GlassMenuSeparator,
+  GlassMenuSub,
+  GlassMenuSubContent,
+  GlassMenuSubTrigger,
+  GlassMenuTrigger,
+} from '@/components/liquid-glass/glass-menu'
+import { GlassSelect, type GlassSelectOption } from '@/components/liquid-glass/glass-select'
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
-import Antigravity from '@/components/Antigravity.jsx'
-import CrystalizedBall from '@/components/CrystalizedBall.jsx'
-import ParticleText from '@/components/ParticleText.jsx'
-import { LiquidGlass } from '@/components/ui/liquid-glass'
+import {
+  GITHUB_RELEASES_URL,
+  detectPlatformAsync,
+  detectPlatformSync,
+  fetchLatestReleaseCatalog,
+  getFallbackCatalog,
+  recommendPackage,
+  type DetectedOS,
+  type DetectedPlatform,
+  type ReleaseCatalog,
+  type ReleasePackage,
+} from '@/releases'
 
 type ButtonVariant = 'primary' | 'secondary'
 
@@ -31,11 +52,71 @@ const SECONDARY_GLASS_CLASS =
 const INACTIVE_FILTER_CLASS =
   'bg-[#071120]/75 text-[#B7C7E6] border border-[#B7C7E6]/18 hover:text-white hover:bg-[#0C1D38]/85 transition-colors'
 
-const HEADER_LIQUID_STYLE: CSSProperties = {
-  backgroundColor: 'rgba(3, 9, 20, 0.58)',
-  border: '1px solid rgba(183, 199, 230, 0.22)',
-  boxShadow:
-    'inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 36px rgba(0, 0, 0, 0.42)',
+const MENU_CONTENT_CLASS = 'z-[350] text-white'
+const SUBMENU_CONTENT_CLASS = 'z-[360] text-white bitchat-glass-submenu'
+
+function isFinePointerDevice(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function currentPageName(): string {
+  if (typeof window === 'undefined') return 'index.html'
+  const parts = window.location.pathname.split('/').filter(Boolean)
+  const last = parts[parts.length - 1] || 'index.html'
+  return last.endsWith('.html') ? last : 'index.html'
+}
+
+function navigateTo(href: string, external = false) {
+  if (external) {
+    window.open(href, '_blank', 'noopener,noreferrer')
+    return
+  }
+  if (href.startsWith('#')) {
+    const target = document.querySelector(href)
+    if (target) {
+      target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      return
+    }
+  }
+  window.location.assign(href)
+}
+
+function renderOsIcon(os: DetectedOS): ReactElement {
+  switch (os) {
+    case 'windows':
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M2 3.8 10.6 2.6v8.5H2V3.8zm9.8-1.4L22 1v10.1H11.8V2.4zM2 12.6h8.6v8.6L2 20v-7.4zm9.8 0H22V23l-10.2-1.4v-9z" />
+        </svg>
+      )
+    case 'linux':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="4 17 10 11 4 5" />
+          <line x1="12" y1="19" x2="20" y2="19" />
+        </svg>
+      )
+    case 'macos':
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
+        </svg>
+      )
+    default:
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+      )
+  }
 }
 
 function renderIcon(name: string | undefined): ReactElement | undefined {
@@ -123,19 +204,18 @@ function renderIcon(name: string | undefined): ReactElement | undefined {
           <polyline points="18 15 12 9 6 15" />
         </svg>
       )
+    case 'chevron-down':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      )
     case 'menu':
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <line x1="3" y1="6" x2="21" y2="6" />
           <line x1="3" y1="12" x2="21" y2="12" />
           <line x1="3" y1="18" x2="21" y2="18" />
-        </svg>
-      )
-    case 'close':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18" />
-          <line x1="6" y1="6" x2="18" y2="18" />
         </svg>
       )
     default:
@@ -164,57 +244,6 @@ async function copyTextToClipboard(text: string): Promise<void> {
   if (!ok) {
     throw new Error('Clipboard copy failed')
   }
-}
-
-type AceternitySurfaceProps = {
-  nodes: ChildNode[]
-  className: string
-  radius: number
-  bevelDepth: number
-  scale: number
-  aberration: number
-  frost: number
-  style: CSSProperties
-  ariaLabel?: string
-  ariaLive?: 'off' | 'polite' | 'assertive'
-}
-
-function AceternityGlassSurface({
-  nodes,
-  className,
-  radius,
-  bevelDepth,
-  scale,
-  aberration,
-  frost,
-  style,
-  ariaLabel,
-  ariaLive,
-}: AceternitySurfaceProps) {
-  const slotRef = useRef<HTMLDivElement>(null)
-
-  useLayoutEffect(() => {
-    const slot = slotRef.current
-    if (!slot) return
-    nodes.forEach((node) => slot.appendChild(node))
-  }, [nodes])
-
-  return (
-    <LiquidGlass
-      radius={radius}
-      bevelDepth={bevelDepth}
-      scale={scale}
-      aberration={aberration}
-      frost={frost}
-      tint={0.04}
-      className={className}
-      style={style}
-      aria-label={ariaLabel}
-      aria-live={ariaLive}
-    >
-      <div ref={slotRef} style={{ display: 'contents' }} />
-    </LiquidGlass>
-  )
 }
 
 function CopyGlassAction({ payload, label }: { payload: string; label: string }) {
@@ -290,6 +319,7 @@ function PlatformFilterButtons({ options }: { options: FilterOption[] }) {
             key={opt.value}
             size="sm"
             material="tinted"
+            pull={false}
             aria-pressed={isSelected}
             className={isSelected ? PRIMARY_GLASS_CLASS : INACTIVE_FILTER_CLASS}
             onClick={() => handleSelect(opt.value)}
@@ -315,55 +345,304 @@ function PackageGlassSearch({ placeholder }: { placeholder: string }) {
   return (
     <GlassInput
       size="md"
-      material="tinted"
+      material="clear"
+      tint={0.78}
+      blur={6}
       value={query}
       onValueChange={handleChange}
       placeholder={placeholder}
       aria-label="Filter packages by filename, format, or SHA-256"
       clearLabel="Clear package filter"
       start={renderIcon('search')}
-      className="w-full sm:w-80 bg-[#050D1B]/90 text-white border border-[#B7C7E6]/22"
-      inputClassName="text-white placeholder:text-[#7D93BA]"
+      className="w-full sm:w-80 bg-[#061022]/85 text-white border border-[#B7C7E6]/24"
+      inputClassName="border-0 bg-transparent text-white placeholder:text-[#8BA3CC] outline-none"
     />
   )
 }
 
-function MobileMenuGlassToggle() {
-  const [open, setOpen] = useState(false)
+function DesktopDocsGlassMenu({ isActive }: { isActive: boolean }) {
+  return (
+    <GlassMenu tempo="quick">
+      <GlassMenuTrigger
+        aria-label="Documentation and pages menu"
+        className={`!h-8 !px-3.5 !text-[14px] !font-semibold !border-[#B7C7E6]/18 !bg-[#071120]/55 hover:!bg-[#0A2454]/60 hover:!border-white/25 transition-colors ${
+          isActive ? '!text-white nav-docs-active' : '!text-[#D6E2F7] hover:!text-white'
+        }`}
+      >
+        <span>Documentation</span>
+        {renderIcon('chevron-down')}
+      </GlassMenuTrigger>
+      <GlassMenuContent side="bottom" align="end" sideOffset={10} className={MENU_CONTENT_CLASS}>
+        <GlassMenuItem onSelect={() => navigateTo('docs.html')}>
+          Documentation Hub
+        </GlassMenuItem>
+        <GlassMenuItem onSelect={() => navigateTo('downloads.html')}>
+          Downloads &amp; Checksums
+        </GlassMenuItem>
+        <GlassMenuItem onSelect={() => navigateTo('security.html')}>
+          Security &amp; Cryptography
+        </GlassMenuItem>
+        <GlassMenuItem onSelect={() => navigateTo('roadmap.html')}>
+          Engineering Roadmap
+        </GlassMenuItem>
+        <GlassMenuItem onSelect={() => navigateTo('about.html')}>
+          About BitChat
+        </GlassMenuItem>
+        <GlassMenuSeparator />
+        <GlassMenuSub>
+          <GlassMenuSubTrigger>Platform Guides</GlassMenuSubTrigger>
+          <GlassMenuSubContent className={SUBMENU_CONTENT_CLASS}>
+            <GlassMenuItem
+              onSelect={() =>
+                navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/platform/WINDOWS.md', true)
+              }
+            >
+              Windows Guide
+            </GlassMenuItem>
+            <GlassMenuItem
+              onSelect={() =>
+                navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/platform/LINUX.md', true)
+              }
+            >
+              Linux Guide
+            </GlassMenuItem>
+            <GlassMenuItem
+              onSelect={() =>
+                navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/platform/MACOS.md', true)
+              }
+            >
+              macOS Status
+            </GlassMenuItem>
+            <GlassMenuItem
+              onSelect={() =>
+                navigateTo('https://github.com/Java-Mx/bitchat-rustpy/blob/main/SUPPORT.md', true)
+              }
+            >
+              Troubleshooting
+            </GlassMenuItem>
+          </GlassMenuSubContent>
+        </GlassMenuSub>
+      </GlassMenuContent>
+    </GlassMenu>
+  )
+}
 
-  const syncDom = useCallback((nextOpen: boolean) => {
-    const mobileNav = document.querySelector('.mobile-nav')
-    if (mobileNav) {
-      mobileNav.classList.toggle('open', nextOpen)
-    }
-    setOpen(nextOpen)
-  }, [])
+function MobileNavigationGlassMenu() {
+  const page = currentPageName()
+  const onHome = page === 'index.html'
+  const sectionHref = (hash: string) => (onHome ? hash : `index.html${hash}`)
+
+  return (
+    <GlassMenu tempo="quick">
+      <GlassMenuTrigger
+        aria-label="Open navigation menu"
+        className="!h-9 !w-9 !px-0 !bg-[#071120]/85 !text-white !border-[#B7C7E6]/24"
+      >
+        {renderIcon('menu')}
+      </GlassMenuTrigger>
+      <GlassMenuContent
+        side="bottom"
+        align="end"
+        sideOffset={10}
+        className={`${MENU_CONTENT_CLASS} max-w-[calc(100vw-2rem)] min-w-56`}
+      >
+        <GlassMenuItem onSelect={() => navigateTo(sectionHref('#overview'))}>
+          Overview
+        </GlassMenuItem>
+        <GlassMenuItem onSelect={() => navigateTo(sectionHref('#how-it-works'))}>
+          How It Works
+        </GlassMenuItem>
+        <GlassMenuItem onSelect={() => navigateTo(sectionHref('#features'))}>
+          Features
+        </GlassMenuItem>
+        <GlassMenuItem onSelect={() => navigateTo(sectionHref('#architecture'))}>
+          Architecture
+        </GlassMenuItem>
+        <GlassMenuItem onSelect={() => navigateTo('roadmap.html')}>
+          Roadmap
+        </GlassMenuItem>
+        <GlassMenuSeparator />
+        <GlassMenuItem onSelect={() => navigateTo('downloads.html')}>
+          Downloads &amp; Checksums
+        </GlassMenuItem>
+        <GlassMenuItem onSelect={() => navigateTo('docs.html')}>
+          Documentation Hub
+        </GlassMenuItem>
+        <GlassMenuItem onSelect={() => navigateTo('security.html')}>
+          Security Policy
+        </GlassMenuItem>
+        <GlassMenuItem onSelect={() => navigateTo('about.html')}>
+          About Architecture
+        </GlassMenuItem>
+        <GlassMenuSeparator />
+        <GlassMenuItem
+          onSelect={() => navigateTo('https://github.com/Java-Mx/bitchat-rustpy', true)}
+        >
+          GitHub Repository
+        </GlassMenuItem>
+      </GlassMenuContent>
+    </GlassMenu>
+  )
+}
+
+function useReleaseAndPlatform() {
+  const [catalog, setCatalog] = useState<ReleaseCatalog>(() => getFallbackCatalog())
+  const [platform, setPlatform] = useState<DetectedPlatform>(() => detectPlatformSync())
 
   useEffect(() => {
-    const mobileNav = document.querySelector('.mobile-nav')
-    const onLinkClick = () => syncDom(false)
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') syncDom(false)
-    }
-    const links = mobileNav ? Array.from(mobileNav.querySelectorAll('a')) : []
-    links.forEach((a) => a.addEventListener('click', onLinkClick))
-    document.addEventListener('keydown', onKeyDown)
+    let active = true
+    fetchLatestReleaseCatalog().then((next) => {
+      if (active) setCatalog(next)
+    })
+    detectPlatformAsync().then((next) => {
+      if (active) setPlatform(next)
+    })
     return () => {
-      links.forEach((a) => a.removeEventListener('click', onLinkClick))
-      document.removeEventListener('keydown', onKeyDown)
+      active = false
     }
-  }, [syncDom])
+  }, [])
+
+  return { catalog, platform }
+}
+
+function SmartDownloadGlassButton({
+  size,
+  variant,
+  fallbackHref,
+  fallbackLabel,
+}: {
+  size: GlassButtonSize
+  variant: ButtonVariant
+  fallbackHref: string
+  fallbackLabel: string
+}) {
+  const { catalog, platform } = useReleaseAndPlatform()
+  const rec = useMemo(() => recommendPackage(catalog, platform), [catalog, platform])
+
+  const href = rec ? rec.url : fallbackHref || catalog.releasesFallbackUrl
+  const label = rec
+    ? `Download for ${rec.shortLabel}`
+    : fallbackLabel || `Download ${catalog.tag}`
+  const isPrimary = variant === 'primary'
 
   return (
     <GlassButton
-      size="sm"
+      asChild
+      size={size}
       material="tinted"
-      className={`${SECONDARY_GLASS_CLASS} !px-2.5`}
-      aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
-      aria-expanded={open}
-      icon={renderIcon(open ? 'close' : 'menu')}
-      onClick={() => syncDom(!open)}
-    />
+      pull={size === 'lg'}
+      className={isPrimary ? PRIMARY_GLASS_CLASS : SECONDARY_GLASS_CLASS}
+      icon={renderOsIcon(rec ? platform.os : 'unknown')}
+      iconPosition="start"
+    >
+      <a
+        href={href}
+        title={rec ? `${rec.filename} (${rec.sizeLabel})` : 'View BitChat Releases on GitHub'}
+      >
+        {label}
+      </a>
+    </GlassButton>
+  )
+}
+
+function DownloadPackageSelector() {
+  const { catalog, platform } = useReleaseAndPlatform()
+  const recommended = useMemo(() => recommendPackage(catalog, platform), [catalog, platform])
+  const [selectedId, setSelectedId] = useState<string>('')
+  const userTouchedRef = useRef(false)
+
+  useEffect(() => {
+    if (!userTouchedRef.current && recommended) {
+      setSelectedId(recommended.id)
+    } else if (!selectedId && catalog.packages[0]) {
+      setSelectedId(catalog.packages[0].id)
+    }
+  }, [recommended, catalog.packages, selectedId])
+
+  const options = useMemo<GlassSelectOption[]>(
+    () =>
+      catalog.packages.map((pkg) => ({
+        value: pkg.id,
+        label: (
+          <span className="glass-option-row">
+            <span className="glass-option-label">{pkg.label}</span>
+            {pkg.sizeLabel ? <span className="glass-option-size">{pkg.sizeLabel}</span> : null}
+          </span>
+        ),
+      })),
+    [catalog.packages]
+  )
+
+  const selectedPkg: ReleasePackage | null = useMemo(
+    () => catalog.packages.find((p) => p.id === selectedId) ?? recommended ?? catalog.packages[0] ?? null,
+    [catalog.packages, selectedId, recommended]
+  )
+
+  const handleSelectChange = useCallback((next: string | null) => {
+    if (!next) return
+    userTouchedRef.current = true
+    setSelectedId(next)
+  }, [])
+
+  const downloadHref = selectedPkg ? selectedPkg.url : GITHUB_RELEASES_URL
+  const downloadOs: DetectedOS =
+    selectedPkg?.platform === 'windows' ||
+    selectedPkg?.platform === 'linux' ||
+    selectedPkg?.platform === 'macos'
+      ? selectedPkg.platform
+      : 'unknown'
+
+  return (
+    <div className="download-selector-bar">
+      <div className="download-selector-controls">
+        <GlassSelect
+          label="Choose your download"
+          placeholder="Select a platform and package"
+          options={options}
+          value={selectedPkg?.id ?? ''}
+          onValueChange={handleSelectChange}
+          tempo="quick"
+          className="w-full sm:w-[420px] max-w-full"
+        />
+
+        <div className="download-selector-actions">
+          <GlassButton
+            asChild
+            size="lg"
+            material="tinted"
+            pull={false}
+            className={PRIMARY_GLASS_CLASS}
+            icon={renderOsIcon(downloadOs)}
+            iconPosition="start"
+          >
+            <a href={downloadHref}>
+              {selectedPkg ? `Download ${selectedPkg.shortLabel}` : `Download ${catalog.tag}`}
+            </a>
+          </GlassButton>
+
+          <GlassButton
+            asChild
+            size="lg"
+            material="tinted"
+            pull={false}
+            className={SECONDARY_GLASS_CLASS}
+            icon={renderIcon('arrow-up-right')}
+            iconPosition="end"
+          >
+            <a href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer">
+              All GitHub Releases
+            </a>
+          </GlassButton>
+        </div>
+      </div>
+
+      {selectedPkg && (
+        <div className="download-selector-meta">
+          <span className="mono download-selector-file">{selectedPkg.filename}</span>
+          <span className="download-selector-note">{selectedPkg.note}</span>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -378,60 +657,57 @@ function BackToTopGlassButton() {
   }, [])
 
   const scrollToTop = useCallback(() => {
-    const prefersReduced =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' })
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [])
 
   if (!visible) return null
 
   return (
-    <LiquidGlass
-      radius={999}
-      bevelDepth={10}
-      scale={24}
-      aberration={0}
-      frost={0.6}
-      tint={0.04}
-      style={HEADER_LIQUID_STYLE}
-      className="inline-flex"
-    >
-      <GlassButton
-        size="md"
-        material="tinted"
-        pull={false}
-        className="bg-transparent text-white !px-3"
-        aria-label="Back to top"
-        icon={renderIcon('chevron-up')}
-        onClick={scrollToTop}
-      />
-    </LiquidGlass>
+    <GlassButton
+      size="md"
+      material="tinted"
+      pull={false}
+      className={`${SECONDARY_GLASS_CLASS} !px-3 shadow-lg`}
+      aria-label="Back to top"
+      icon={renderIcon('chevron-up')}
+      onClick={scrollToTop}
+    />
   )
+}
+
+function markHeavySubtreesSkipSnapshot() {
+  // Prevent Liquid Glass's synchronous DOM-to-canvas snapshotter from walking thousands
+  // of static content nodes or reading back WebGL canvases on scroll / menu open.
+  document.querySelectorAll('main, footer').forEach((el) => {
+    el.setAttribute('data-glass-skip', '')
+  })
 }
 
 function upgradeStickyHeaderLiquidGlass() {
   const headerBar = document.querySelector<HTMLElement>('.site-header .nav-inner')
   if (!headerBar || headerBar.dataset.glassMounted === 'true') return
   headerBar.dataset.glassMounted = 'true'
+  // Use GPU-native frosted glass styling directly on .nav-inner instead of an SVG
+  // <feDisplacementMap> backdrop-filter which stalls Chromium scroll & pointer FPS.
+  headerBar.classList.add('nav-glass-bar')
+}
 
-  const nodes = Array.from(headerBar.childNodes)
-  const wrapper = document.createElement('div')
-  wrapper.className = 'nav-glass-wrapper'
-  headerBar.replaceWith(wrapper)
+function upgradeDesktopDocsMenu() {
+  const docsLinks = Array.from(
+    document.querySelectorAll<HTMLAnchorElement>('.nav-links a[href="docs.html"]')
+  )
+  docsLinks.forEach((link) => {
+    if (link.dataset.glassMounted === 'true') return
+    link.dataset.glassMounted = 'true'
+    const isActive = link.classList.contains('active')
+    const host = document.createElement('span')
+    host.className = 'nav-docs-menu-slot'
+    link.replaceWith(host)
 
-  flushSync(() => {
-    createRoot(wrapper).render(
-      <AceternityGlassSurface
-        nodes={nodes}
-        className="nav-inner nav-glass-bar"
-        radius={999}
-        bevelDepth={12}
-        scale={32}
-        aberration={0}
-        frost={0.8}
-        style={HEADER_LIQUID_STYLE}
-      />
+    createRoot(host).render(
+      <StrictMode>
+        <DesktopDocsGlassMenu isActive={isActive} />
+      </StrictMode>
     )
   })
 }
@@ -456,11 +732,26 @@ function upgradeAnchorButtons() {
     const iconPos = (anchor.dataset.glassIconPos as 'start' | 'end') || defaultPos
     const ariaLabel = anchor.getAttribute('aria-label') || undefined
     const extraClass = anchor.dataset.glassFull === 'true' ? 'w-full' : ''
+    const isSmartDownload = anchor.hasAttribute('data-smart-download')
     const isPrimary = variant === 'primary'
 
     const mountHost = document.createElement('span')
     mountHost.className = extraClass ? 'bitchat-glass-slot bitchat-glass-slot--full' : 'bitchat-glass-slot'
     anchor.replaceWith(mountHost)
+
+    if (isSmartDownload) {
+      createRoot(mountHost).render(
+        <StrictMode>
+          <SmartDownloadGlassButton
+            size={size}
+            variant={variant}
+            fallbackHref={href}
+            fallbackLabel={label}
+          />
+        </StrictMode>
+      )
+      return
+    }
 
     createRoot(mountHost).render(
       <StrictMode>
@@ -554,13 +845,26 @@ function upgradePackageSearch() {
   )
 }
 
+function upgradeDownloadSelector() {
+  const hosts = Array.from(document.querySelectorAll<HTMLElement>('[data-glass-download-select]'))
+  hosts.forEach((host) => {
+    if (host.dataset.glassMounted === 'true') return
+    host.dataset.glassMounted = 'true'
+    createRoot(host).render(
+      <StrictMode>
+        <DownloadPackageSelector />
+      </StrictMode>
+    )
+  })
+}
+
 function upgradeMobileMenuToggle() {
   const host = document.querySelector<HTMLElement>('[data-glass-menu-toggle]')
   if (!host || host.dataset.glassMounted === 'true') return
   host.dataset.glassMounted = 'true'
   createRoot(host).render(
     <StrictMode>
-      <MobileMenuGlassToggle />
+      <MobileNavigationGlassMenu />
     </StrictMode>
   )
 }
@@ -576,27 +880,38 @@ function upgradeBackToTop() {
   )
 }
 
-function upgradeAmbientBackground() {
-  if (document.getElementById('bitchat-antigravity-bg')) return
+function upgradeGlobalGhostCursor() {
+  if (!isFinePointerDevice() || prefersReducedMotion()) return
+  if (document.getElementById('bitchat-ghost-cursor')) return
+
   const host = document.createElement('div')
-  host.id = 'bitchat-antigravity-bg'
+  host.id = 'bitchat-ghost-cursor'
   host.setAttribute('aria-hidden', 'true')
-  document.body.prepend(host)
+  host.setAttribute('data-glass-skip', '')
+  document.body.appendChild(host)
+
   createRoot(host).render(
     <StrictMode>
-      <Antigravity
-        colors={['#0A2454', '#2F5FBF', '#B7C7E6']}
-        count={650}
-        magnetRadius={8}
-        ringRadius={7}
-        particleSize={0.8}
-        waveAmplitude={0.8}
-        ambient={0.2}
-        opacity={0.6}
-        autoAnimate
-        interactive
-        clickBurst={false}
-        maxDevicePixelRatio={1.25}
+      <GhostCursor
+        color="#10367A"
+        size={56}
+        trailLength={28}
+        inertia={0.35}
+        turbulence={0.3}
+        drift={0.18}
+        detail={0.55}
+        brightness={1.55}
+        bloomStrength={0.28}
+        bloomRadius={0.7}
+        grainIntensity={0}
+        edgeIntensity={0}
+        clickPuff={false}
+        intro={false}
+        theme="dark"
+        mixBlendMode="normal"
+        maxDevicePixelRatio={1}
+        targetPixels={160000}
+        zIndex={1}
       />
     </StrictMode>
   )
@@ -608,6 +923,7 @@ function upgradeHeroBall() {
   const host = document.createElement('div')
   host.className = 'hero-ball'
   host.setAttribute('aria-label', 'Decorative interactive crystal sphere')
+  host.setAttribute('data-glass-skip', '')
   old.replaceWith(host)
   createRoot(host).render(
     <StrictMode>
@@ -615,10 +931,49 @@ function upgradeHeroBall() {
         preset="nebula"
         color="#2F5FBF"
         size={0.8}
-        particleCount={9000}
+        particleCount={6500}
         hoverStrength={0.7}
       />
     </StrictMode>
+  )
+}
+
+function ParticleTextDisplay() {
+  const reduced = prefersReducedMotion()
+  const finePointer = isFinePointerDevice()
+
+  if (reduced) {
+    return (
+      <div className="particle-text-fallback" aria-label="BitChat Rustpy">
+        <span>BitChat Rustpy</span>
+      </div>
+    )
+  }
+
+  return (
+    <ParticleText
+      text="BitChat Rustpy"
+      particleSize={2}
+      density={2}
+      color="#05CDFF"
+      highlightColor="#05CDFF"
+      highlightMode="motion"
+      shape="circle"
+      intro="gather"
+      scatter={180}
+      gatherDuration={1400}
+      stagger={320}
+      clickBurst={finePointer}
+      burstStrength={1.2}
+      pointerRepel={finePointer ? 40 : 0}
+      repelRadius={150}
+      idleDrift={0.5}
+      trigger="mount"
+      fontSize="clamp(3.5rem, 11vw, 8.5rem)"
+      fontWeight={800}
+      fontFamily="inherit"
+      glow
+    />
   )
 }
 
@@ -626,48 +981,37 @@ function upgradeParticleTextShowcase() {
   const host = document.getElementById('bitchat-particle-text')
   if (!host || host.dataset.glassMounted === 'true') return
   host.dataset.glassMounted = 'true'
+  host.setAttribute('data-glass-skip', '')
   createRoot(host).render(
     <StrictMode>
-      <ParticleText
-        text="BitChat RustPy"
-        particleSize={2}
-        density={2}
-        color="#00e1ff"
-        highlightColor="#ffffff"
-        highlightMode="motion"
-        shape="circle"
-        intro="spiral"
-        scatter={240}
-        gatherDuration={2400}
-        stagger={690}
-        clickBurst
-        burstStrength={1.7}
-        pointerRepel={40}
-        repelRadius={150}
-        idleDrift={1.3}
-        trigger="hover"
-        fontSize="clamp(3.5rem, 11vw, 8.5rem)"
-        fontWeight={800}
-        fontFamily="inherit"
-        glow
-      />
+      <ParticleTextDisplay />
     </StrictMode>
   )
 }
 
 function mountAll() {
-  upgradeAmbientBackground()
-  upgradeHeroBall()
-  upgradeParticleTextShowcase()
-  // 1. Mount single-pass Aceternity LiquidGlass on scroll-reactive floating header
+  // Unify all Liquid Glass controls (menus, selects, buttons, tabs) to crisp 250ms/200ms tempo
+  setGlassTempo('quick')
+
+  // Mark heavy content subtrees so GlassPopup/GlassLayer never stall scroll with DOM walks
+  markHeavySubtreesSkipSnapshot()
+
+  // 1. Style sticky floating header with GPU-composited frosted Liquid Glass
   upgradeStickyHeaderLiquidGlass()
 
-  // 2. Mount unified Liquid Glass interactive controls
+  // 2. Mount single global foreground GhostCursor (desktop fine-pointer only), Hero CrystalizedBall, and ParticleText
+  upgradeGlobalGhostCursor()
+  upgradeHeroBall()
+  upgradeParticleTextShowcase()
+
+  // 3. Mount unified Liquid Glass navigation menus, buttons, tabs, inputs, and download selector
+  upgradeDesktopDocsMenu()
   upgradeAnchorButtons()
   upgradeCopyButtons()
   upgradeTransportTabs()
   upgradeFilterGroups()
   upgradePackageSearch()
+  upgradeDownloadSelector()
   upgradeMobileMenuToggle()
   upgradeBackToTop()
 }

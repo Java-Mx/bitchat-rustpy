@@ -33,11 +33,11 @@
       <nav aria-label="Primary Navigation">
         <ul class="nav-links">
           <li><a href="index.html">Overview</a></li>
-          <li><a href="downloads.html" class="active">Downloads</a></li>
-          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="index.html#how-it-works">How It Works</a></li>
+          <li><a href="index.html#features">Features</a></li>
+          <li><a href="index.html#architecture">Architecture</a></li>
           <li><a href="roadmap.html">Roadmap</a></li>
-          <li><a href="security.html">Security</a></li>
-          <li><a href="about.html">About</a></li>
+          <li><a href="docs.html" class="active">Documentation</a></li>
         </ul>
       </nav>
       <div class="nav-actions">
@@ -75,15 +75,15 @@
   <main id="main-content">
     <section class="page-hero">
       <div class="container">
-        <p class="eyebrow">Official Release Artifacts — v0.5.0</p>
         <h1 id="detected-os-title">BitChat v0.5.0 Downloads &amp; Checksums</h1>
         <p class="statement-lg">
           Every binary below is built by GitHub Actions release workflow <code>47998901186</code> and linked directly to GitHub Releases with verified SHA-256 checksums.
         </p>
         <div class="bitchat-btn-group">
           <span id="detected-os-badge" class="chip chip--cobalt">Release v0.5.0 / 2026-12-08</span>
+          <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.5.0" class="glass-btn glass-btn--sm glass-btn--primary" data-glass-btn data-smart-download data-glass-variant="primary" data-glass-size="sm" data-glass-icon="download">Download v0.5.0</a>
           <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/SHA256SUMS.txt" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="file-check">Download SHA256SUMS.txt</a>
-          <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.5.0" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--sm glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="sm" data-glass-icon="arrow-up-right">Release Notes</a>
+          <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.5.0" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="arrow-up-right">Release Notes</a>
         </div>
       </div>
     </section>
@@ -93,6 +93,8 @@
         <div class="callout" style="margin-bottom: 28px;">
           <strong>Code-Signing &amp; Channel Disclosure:</strong> The Windows installer (<code>BitChat-0.5.0-windows-x64.exe</code>) is an unsigned open-source build (<code>NotSigned</code>). Always verify its SHA-256 hash against <code>SHA256SUMS.txt</code> rather than disabling Windows SmartScreen. WinGet <code>0.5.0</code> is submitted in <a href="https://github.com/microsoft/winget-pkgs/pull/499825" target="_blank" rel="noopener noreferrer" class="inline-link">microsoft/winget-pkgs#499825</a> (pending upstream merge; <code>0.4.2</code> is live via <code>#499291</code>). Experimental prototypes under <code>prototypes/rust-frontend/</code> are not included in any release package.
         </div>
+
+        <div data-glass-download-select></div>
 
         <div class="filter-controls-bar">
           <div data-glass-filter-group>

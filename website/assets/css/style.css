@@ -72,11 +72,8 @@
     background-image:
       radial-gradient(62rem 36rem at 14% 8%, rgba(10, 36, 84, 0.34), transparent 62%),
       radial-gradient(54rem 34rem at 86% 38%, rgba(8, 27, 62, 0.28), transparent 64%),
-      radial-gradient(52rem 32rem at 24% 78%, rgba(10, 36, 84, 0.26), transparent 62%),
-      linear-gradient(to right, rgba(183, 199, 230, 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(183, 199, 230, 0.045) 1px, transparent 1px);
-    background-size: auto, auto, auto, 56px 56px, 56px 56px;
-    background-attachment: scroll, scroll, scroll, scroll, scroll;
+      radial-gradient(52rem 32rem at 24% 78%, rgba(10, 36, 84, 0.26), transparent 62%);
+    background-attachment: scroll;
     color: var(--color-white);
     overflow-x: clip;
   }
@@ -93,15 +90,27 @@
     text-decoration: none;
   }
 
+  [popover] {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+  }
+
   button,
   input {
     font-family: inherit;
-  }
-
-  button {
     background-color: transparent;
     border: 0;
     color: inherit;
+  }
+
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
   }
 
   code,
@@ -178,11 +187,14 @@
     background-color: rgba(7, 17, 32, 0.5);
   }
 
-  #bitchat-antigravity-bg {
+  #bitchat-ghost-cursor {
     position: fixed;
     inset: 0;
-    z-index: -1;
+    width: 100vw;
+    height: 100vh;
+    z-index: 120;
     pointer-events: none;
+    overflow: hidden;
   }
 
   .hero-ball {
@@ -475,8 +487,14 @@
     gap: 16px;
     pointer-events: auto;
     border-radius: var(--radius-full);
-    background-color: rgba(3, 9, 20, 0.82);
-    border: 1px solid var(--color-border);
+    background: linear-gradient(165deg, rgba(6, 15, 32, 0.82) 0%, rgba(3, 9, 20, 0.9) 100%);
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    border: 1px solid rgba(183, 199, 230, 0.22);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 14px 36px rgba(0, 0, 0, 0.42);
+    transform: translateZ(0);
   }
 
   .nav-glass-bar {
@@ -536,6 +554,16 @@
   .nav-links a.active {
     color: var(--color-white);
     border-bottom-color: var(--color-cobalt);
+  }
+
+  .nav-docs-menu-slot {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .nav-docs-active {
+    background-color: rgba(10, 36, 84, 0.55) !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
   }
 
   .nav-actions {
@@ -607,6 +635,7 @@
      B. Hero Section & Static Architecture Blueprint
      ============================================================================ */
   .hero-band {
+    position: relative;
     border-top: none;
     background-color: var(--color-navy);
     padding-block: clamp(3.25rem, 6vw, 5.25rem) clamp(3.75rem, 6.5vw, 5.75rem);
@@ -626,7 +655,7 @@
     margin: 0 0 26px;
   }
 
-  /* Hero Static Technical Architecture Panel (Zero Simulation / Zero Mock) */
+  /* Elevated Dark Cobalt-Navy Content Surfaces (GPU-light, no heavy blur on static cards) */
   .hero-schematic,
   .workflow-panel,
   .editorial-panel,
@@ -638,14 +667,12 @@
   .contrib-link-item {
     background-image: linear-gradient(
       165deg,
-      rgba(10, 26, 54, 0.52) 0%,
-      rgba(4, 10, 22, 0.76) 100%
+      rgba(10, 26, 54, 0.56) 0%,
+      rgba(4, 10, 22, 0.88) 100%
     );
-    backdrop-filter: blur(12px) saturate(1.35);
-    -webkit-backdrop-filter: blur(12px) saturate(1.35);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.1),
-      0 10px 28px rgba(0, 0, 0, 0.32);
+      inset 0 1px 0 rgba(255, 255, 255, 0.09),
+      0 10px 26px rgba(0, 0, 0, 0.32);
   }
 
   .hero-schematic {
@@ -799,9 +826,7 @@
     text-align: left;
     padding: 18px 20px;
     border-radius: 12px;
-    background-color: rgba(5, 13, 27, 0.58);
-    backdrop-filter: blur(12px) saturate(1.4);
-    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    background-color: rgba(5, 13, 27, 0.78);
     border: 1px solid rgba(183, 199, 230, 0.16);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
     color: var(--color-white);
@@ -1057,9 +1082,7 @@
     padding: 18px 20px;
     border-radius: 12px;
     border: 1px solid rgba(183, 199, 230, 0.16);
-    background-color: rgba(5, 13, 27, 0.58);
-    backdrop-filter: blur(12px) saturate(1.4);
-    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    background-color: rgba(5, 13, 27, 0.8);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
     color: var(--color-white);
     cursor: pointer;
@@ -1197,12 +1220,83 @@
 
   .particle-text-showcase {
     width: 100%;
-    height: clamp(300px, 34vw, 440px);
+    height: clamp(260px, 32vw, 420px);
     margin: 40px 0 0;
     background: transparent;
     border: none;
     box-shadow: none;
     border-radius: 0;
+    overflow: hidden;
+  }
+
+  .particle-text-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    text-align: center;
+    font-size: clamp(2.5rem, 9vw, 6.5rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: #05CDFF;
+    line-height: 1.05;
+  }
+
+  .download-selector-bar {
+    margin: 0 0 24px;
+    padding: clamp(1rem, 2.2vw, 1.5rem);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: rgba(4, 10, 22, 0.86);
+    background-image: linear-gradient(
+      165deg,
+      rgba(10, 26, 54, 0.5) 0%,
+      rgba(4, 10, 22, 0.88) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 8px 24px rgba(0, 0, 0, 0.28);
+    max-width: 100%;
+  }
+
+  .download-selector-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 20px;
+    min-width: 0;
+  }
+
+  .download-selector-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .download-selector-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 16px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border);
+    font-size: 13px;
+  }
+
+  .download-selector-file {
+    color: var(--color-white);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .download-selector-note {
+    color: var(--color-muted);
   }
 
   /* ============================================================================
@@ -1940,5 +2034,229 @@
     max-width: var(--container-max);
     margin-inline: auto;
     padding-inline: var(--edge-pad);
+  }
+
+  [data-glass-popup],
+  .bitchat-glass-submenu {
+    z-index: 350;
+    border: 0 !important;
+    padding: 0;
+    outline: none;
+    background: transparent;
+  }
+
+  /* Suppress the bright 79%-opacity white WebGL rim outline drawn by GlassPopupSurface /
+     GlassPopupAnchor / GlassCard during open, settled, and close animations while keeping
+     all Liquid Glass spring positioning, scale, clip-path, and staggered item animations. */
+  [data-glass-popup] > canvas,
+  [data-glass-anchor] > canvas,
+  .bitchat-glass-submenu > canvas {
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+
+  /* Restore clean borderless dark frosted pill styling on triggers whose WebGL rim is hidden */
+  .nav-docs-menu-slot [data-glass-anchor] {
+    background-color: rgba(7, 17, 32, 0.55) !important;
+    border: none !important;
+    box-shadow: none !important;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .nav-docs-menu-slot [data-glass-anchor]:hover,
+  .nav-docs-menu-slot [data-glass-anchor][aria-expanded="true"] {
+    background-color: rgba(10, 36, 84, 0.68) !important;
+    color: #FFFFFF !important;
+  }
+
+  .mobile-menu-slot [data-glass-anchor] {
+    background-color: rgba(7, 17, 32, 0.82) !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Eliminate Tailwind default white ring-offset & stark white outline flashes when focus returns on menu close */
+  [data-glass-host],
+  [data-glass-popup] {
+    --tw-ring-offset-color: transparent;
+    --tw-ring-offset-width: 0px;
+    --tw-ring-color: transparent;
+  }
+
+  [data-glass-host]:focus,
+  [data-glass-host]:focus-visible,
+  [data-glass-popup]:focus,
+  [data-glass-popup]:focus-visible,
+  [data-glass-popup] *:focus,
+  [data-glass-popup] *:focus-visible {
+    outline: none;
+  }
+
+  [data-glass-host]:focus-visible {
+    box-shadow: 0 0 0 2px rgba(16, 54, 122, 0.65);
+  }
+
+  /* Ensure native inputs inside GlassInput have zero browser bevel border or white focus box */
+  [data-glass-host] input {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+    color: #FFFFFF;
+  }
+
+  [data-glass-host] input:focus,
+  [data-glass-host] input:focus-visible {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .bitchat-glass-search-slot [data-glass-host] {
+    background: linear-gradient(165deg, rgba(10, 26, 54, 0.68) 0%, rgba(4, 10, 22, 0.88) 100%);
+    border: none;
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      0 10px 26px rgba(0, 0, 0, 0.36);
+    transition: box-shadow 160ms ease;
+  }
+
+  .bitchat-glass-search-slot [data-glass-host]:focus-within {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 0 0 2px rgba(16, 54, 122, 0.65),
+      0 12px 28px rgba(0, 0, 0, 0.42);
+  }
+
+  /* Clean borderless dark frosted backing applied directly to the animated inner list so it
+     scales, clips, and fades in lockstep with glass-popup spring physics with zero white rim
+     and zero background text bleed-through. */
+  [data-glass-popup] :is([role="listbox"], [role="menu"], [data-glass-list]) {
+    background: linear-gradient(165deg, rgba(6, 15, 32, 0.96) 0%, rgba(3, 8, 18, 0.99) 100%);
+    border: none;
+    border-radius: 20px;
+    padding: 6px;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(18px) saturate(1.35);
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    overscroll-behavior: contain;
+  }
+
+  /* Hide native scrollbar inside dropdown lists while keeping wheel, touch, and
+     keyboard scrolling fully functional. */
+  [data-glass-popup] [role="listbox"],
+  [data-glass-popup] [data-glass-list] {
+    max-height: min(320px, calc(100vh - 140px));
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  [data-glass-popup] [role="listbox"]::-webkit-scrollbar,
+  [data-glass-popup] [data-glass-list]::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  [data-glass-popup] :is([role="option"], [role="menuitem"]) {
+    height: auto;
+    min-height: 40px;
+    padding: 8px 12px;
+    line-height: 1.35;
+    border-radius: 12px;
+    color: #E8F0FF;
+    transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease;
+  }
+
+  [data-glass-popup] :is([role="option"], [role="menuitem"])[data-highlighted] {
+    background-color: rgba(183, 199, 230, 0.14);
+    color: #FFFFFF;
+  }
+
+  [data-glass-popup] [role="option"][data-selected],
+  [data-glass-popup] [role="option"][aria-selected="true"] {
+    background-color: rgba(10, 36, 84, 0.84);
+    color: #FFFFFF;
+    box-shadow: none;
+  }
+
+  .bitchat-glass-submenu {
+    padding: 0;
+  }
+
+  .bitchat-glass-submenu > div {
+    background: linear-gradient(165deg, rgba(6, 15, 32, 0.96) 0%, rgba(3, 8, 18, 0.99) 100%);
+    border: none;
+    border-radius: 20px;
+    padding: 6px;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(18px) saturate(1.35);
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  }
+
+  .bitchat-glass-submenu [role="menuitem"] {
+    height: auto;
+    min-height: 38px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    color: #E8F0FF;
+    transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease;
+  }
+
+  .bitchat-glass-submenu [role="menuitem"][data-highlighted] {
+    background-color: rgba(183, 199, 230, 0.14);
+    color: #FFFFFF;
+  }
+
+  .glass-option-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .glass-option-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .glass-option-size {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-muted);
+    flex-shrink: 0;
+  }
+
+  [data-glass-download-select] [data-glass-host] {
+    background: linear-gradient(165deg, rgba(10, 26, 54, 0.78) 0%, rgba(4, 10, 22, 0.94) 100%) !important;
+    border: none !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      0 8px 22px rgba(0, 0, 0, 0.34) !important;
+    color: #FFFFFF;
+    gap: 10px;
+    min-width: 0;
+    transition: background-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  [data-glass-download-select] [data-glass-host]:hover {
+    background: linear-gradient(165deg, rgba(14, 36, 74, 0.85) 0%, rgba(6, 14, 30, 0.96) 100%) !important;
+  }
+
+  [data-glass-download-select] [data-glass-host] > span {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  [data-glass-download-select] [data-glass-host] .glass-option-size {
+    color: var(--color-pale);
   }
 }

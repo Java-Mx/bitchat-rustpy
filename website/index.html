@@ -106,13 +106,13 @@
       <div class="container">
         <div class="hero-grid">
           <div>
-            <p class="eyebrow">Decentralised Peer-to-Peer Messaging — Release v0.5.0</p>
             <h1 class="hero-title">Communication, without the middleman.</h1>
             <p class="statement-lg">
               BitChat is an open-source, decentralised peer-to-peer messaging application built with Python and Rust that enables nearby devices to discover and communicate directly over Bluetooth Low Energy and local networks.
             </p>
 
             <div class="hero-meta-row" aria-label="Core technologies">
+              <span class="chip chip--cobalt">Release v0.5.0</span>
               <span class="chip">Python + Rust</span>
               <span class="chip">Bluetooth Low Energy</span>
               <span class="chip">Rust / Tokio LAN</span>
@@ -122,7 +122,7 @@
 
             <div class="bitchat-btn-group" aria-label="Primary actions">
               <a href="#how-it-works" class="glass-btn glass-btn--lg glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="lg" data-glass-icon="arrow-down">Explore BitChat</a>
-              <a href="downloads.html" class="glass-btn glass-btn--lg glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="lg" data-glass-icon="download">Download v0.5.0</a>
+              <a href="downloads.html" class="glass-btn glass-btn--lg glass-btn--secondary" data-glass-btn data-smart-download data-glass-variant="secondary" data-glass-size="lg" data-glass-icon="download">Download v0.5.0</a>
               <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--lg glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="lg" data-glass-icon="github">View on GitHub</a>
             </div>
           </div>
@@ -218,7 +218,6 @@
       <div class="container">
         <div class="asymmetric-split">
           <div>
-            <p class="eyebrow">01 / Project Introduction</p>
             <h2 id="intro-heading" class="section-heading">Direct local communication without central infrastructure.</h2>
             <p class="body-copy">
               Conventional messaging applications route every message, directory lookup, and identity check through remote servers. When external connectivity is unavailable, restricted, or unnecessary for local coordination, those tools stop working.
@@ -264,7 +263,6 @@
       <div class="container">
         <div class="section-header-row">
           <div>
-            <p class="eyebrow">02 / Communication Workflow</p>
             <h2 id="how-heading" class="section-heading">How BitChat discovers, authenticates, and routes messages.</h2>
           </div>
 
@@ -349,7 +347,6 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
 
     <section id="features" class="band band--void" aria-labelledby="features-heading">
       <div class="container">
-        <p class="eyebrow">03 / Connectivity &amp; Capabilities</p>
         <h2 id="features-heading" class="section-heading">Built around dual local transports and verifiable code boundaries.</h2>
 
         <div class="transport-duo">
@@ -441,7 +438,6 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
       <div class="container">
         <div class="section-header-row">
           <div>
-            <p class="eyebrow">04 / Technical Architecture</p>
             <h2 id="arch-heading" class="section-heading">Clear implementation boundaries between Python and Rust.</h2>
           </div>
           <p class="body-copy" style="max-width: 44ch;">
@@ -507,7 +503,7 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
         <div
           id="bitchat-particle-text"
           class="particle-text-showcase"
-          aria-label="BitChat RustPy interactive particle display"
+          aria-label="BitChat Rustpy interactive particle display"
         ></div>
       </div>
     </section>
@@ -516,7 +512,6 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
       <div class="container">
         <div class="section-header-row">
           <div>
-            <p class="eyebrow">05 / Development Direction</p>
             <h2 id="roadmap-heading" class="section-heading">Engineering roadmap, grounded in verified repository milestones.</h2>
           </div>
           <a href="roadmap.html" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="arrow-right">Read Full Roadmap</a>
@@ -590,7 +585,6 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
       <div class="container">
         <div class="section-header-row">
           <div>
-            <p class="eyebrow">06 / Releases &amp; Downloads</p>
             <h2 id="releases-heading" class="section-heading">Verified release artifacts for Windows, Linux, and macOS.</h2>
           </div>
           <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="arrow-right">All Packages &amp; Checksums</a>
@@ -608,6 +602,8 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
             <a href="https://github.com/Java-Mx/bitchat-rustpy/archive/refs/tags/v0.5.0.tar.gz" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="download">Source Archive</a>
           </div>
         </div>
+
+        <div data-glass-download-select></div>
 
         <div class="filter-controls-bar">
           <div data-glass-filter-group>
@@ -726,7 +722,6 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
       <div class="container">
         <div class="section-header-row">
           <div>
-            <p class="eyebrow">07 / Documentation &amp; Resources</p>
             <h2 id="docs-heading" class="section-heading">Verified engineering documentation directly from the repository.</h2>
           </div>
           <a href="docs.html" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="book">Browse Documentation</a>
@@ -842,7 +837,6 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
       <div class="container">
         <div class="alpha-grid">
           <div>
-            <p class="eyebrow">08 / Campus Alpha Testing Programme</p>
             <h2 id="alpha-heading" class="section-heading">Test the network. Shape the future.</h2>
             <p class="statement-lg">
               Help put peer-to-peer communication to the test. Join the BitChat campus alpha programme, explore real-world connectivity, and contribute feedback that helps improve the network.
@@ -884,7 +878,6 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
       <div class="container">
         <div class="asymmetric-split">
           <div>
-            <p class="eyebrow">09 / Open-Source Contributing</p>
             <h2 id="contrib-heading" class="section-heading">Built in the open with Rust and Python.</h2>
             <p class="body-copy">
               Contributions are welcome across Rust transport drivers (especially macOS CoreBluetooth Central/Peripheral parity), Windows/Linux BLE edge cases, Textual UX refinements, security review, and Stage 7 planning.

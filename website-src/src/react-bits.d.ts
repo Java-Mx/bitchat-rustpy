@@ -15,3 +15,9 @@ declare module '@/components/ParticleText.jsx' {
   const ParticleText: ComponentType<Record<string, unknown> & { className?: string; style?: CSSProperties }>
   export default ParticleText
 }
+
+declare module '@/components/effects/GhostCursor.jsx' {
+  import type { ComponentType, CSSProperties } from 'react'
+  const GhostCursor: ComponentType<Record<string, unknown> & { className?: string; style?: CSSProperties }>
+  export default GhostCursor
+}
