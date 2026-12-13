@@ -1,6 +1,20 @@
 <div align="center">
 
-<img src="docs/download/assets/bitchat-wordmark-dark.png" alt="BitChat" width="280" />
+<picture>
+  <source
+    media="(prefers-color-scheme: dark)"
+    srcset="website/assets/branding/bitchat-pixel-wordmark-dark.svg"
+  />
+  <source
+    media="(prefers-color-scheme: light)"
+    srcset="website/assets/branding/bitchat-pixel-wordmark-light.svg"
+  />
+  <img
+    src="website/assets/branding/bitchat-pixel-wordmark-light.svg"
+    alt="BitChat"
+    width="210"
+  />
+</picture>
 
 # BitChat RustPy
 
