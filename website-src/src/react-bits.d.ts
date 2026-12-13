@@ -9,3 +9,9 @@ declare module '@/components/CrystalizedBall.jsx' {
   const CrystalizedBall: ComponentType<Record<string, unknown> & { className?: string; style?: CSSProperties }>
   export default CrystalizedBall
 }
+
+declare module '@/components/ParticleText.jsx' {
+  import type { ComponentType, CSSProperties } from 'react'
+  const ParticleText: ComponentType<Record<string, unknown> & { className?: string; style?: CSSProperties }>
+  export default ParticleText
+}

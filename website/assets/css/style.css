@@ -1195,6 +1195,16 @@
     color: var(--color-muted);
   }
 
+  .particle-text-showcase {
+    width: 100%;
+    height: clamp(300px, 34vw, 440px);
+    margin: 40px 0 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
   /* ============================================================================
      G. Development & Roadmap
      ============================================================================ */

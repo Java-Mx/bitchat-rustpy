@@ -19,6 +19,7 @@ import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
 import Antigravity from '@/components/Antigravity.jsx'
 import CrystalizedBall from '@/components/CrystalizedBall.jsx'
+import ParticleText from '@/components/ParticleText.jsx'
 import { LiquidGlass } from '@/components/ui/liquid-glass'
 
 type ButtonVariant = 'primary' | 'secondary'
@@ -621,9 +622,43 @@ function upgradeHeroBall() {
   )
 }
 
+function upgradeParticleTextShowcase() {
+  const host = document.getElementById('bitchat-particle-text')
+  if (!host || host.dataset.glassMounted === 'true') return
+  host.dataset.glassMounted = 'true'
+  createRoot(host).render(
+    <StrictMode>
+      <ParticleText
+        text="BitChat RustPy"
+        particleSize={2}
+        density={2}
+        color="#00e1ff"
+        highlightColor="#ffffff"
+        highlightMode="motion"
+        shape="circle"
+        intro="spiral"
+        scatter={240}
+        gatherDuration={2400}
+        stagger={690}
+        clickBurst
+        burstStrength={1.7}
+        pointerRepel={40}
+        repelRadius={150}
+        idleDrift={1.3}
+        trigger="hover"
+        fontSize="clamp(3.5rem, 11vw, 8.5rem)"
+        fontWeight={800}
+        fontFamily="inherit"
+        glow
+      />
+    </StrictMode>
+  )
+}
+
 function mountAll() {
   upgradeAmbientBackground()
   upgradeHeroBall()
+  upgradeParticleTextShowcase()
   // 1. Mount single-pass Aceternity LiquidGlass on scroll-reactive floating header
   upgradeStickyHeaderLiquidGlass()
 

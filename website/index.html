@@ -23,7 +23,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" />
 
   <link rel="stylesheet" href="assets/liquid-glass/bitchat-glass.css" />
   <link rel="stylesheet" href="assets/css/style.css" />
@@ -504,10 +504,11 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
           </aside>
         </div>
 
-        <figure class="diagram-figure">
-          <img src="assets/img/diagrams/architecture.svg" alt="BitChat v0.5.0 four-layer hybrid Python and Rust architecture diagram" width="960" height="440" />
-          <figcaption>Verified v0.5.0 architecture: Python/Textual presentation frontend bound over PyO3 to rust/bitchat-core and isolated BLE, Tokio LAN, and Offline boundaries.</figcaption>
-        </figure>
+        <div
+          id="bitchat-particle-text"
+          class="particle-text-showcase"
+          aria-label="BitChat RustPy interactive particle display"
+        ></div>
       </div>
     </section>
 
