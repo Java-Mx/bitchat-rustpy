@@ -21,6 +21,8 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    outputs:
+      artifact_name: ${{ steps.artifact_meta.outputs.name }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -56,6 +58,19 @@ jobs:
         run: |
           python3 -c "import json, re, tomllib; pyproject_ver = tomllib.load(open('pyproject.toml', 'rb'))['project']['version']; cargo_ver = tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version']; init_ver = re.search(r'^__version__\s*=\s*\"([^\"]+)\"', open('src/bitchat/__init__.py', encoding='utf-8').read(), re.M).group(1); data = json.load(open('website/assets/data/releases.json')); assert pyproject_ver == cargo_ver == init_ver == data['version'], f'Version mismatch: {pyproject_ver}, {cargo_ver}, {init_ver}, {data[\"version\"]}'; assert data['release_tag'] == f'v{pyproject_ver}'; assert len(data['packages']) >= 7; print(f'Validated releases.json version {pyproject_ver}: {len(data[\"packages\"])} packages found.')"
 
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Set Pages Artifact Name
+        id: artifact_meta
+        run: echo "name=github-pages-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Website Artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          name: ${{ steps.artifact_meta.outputs.name }}
+          path: 'website'
+
   deploy:
     environment:
       name: github-pages
@@ -64,17 +79,8 @@ jobs:
     needs: validate
     timeout-minutes: 10
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v6
-
-      - name: Upload Website Artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: 'website'
-
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.validate.outputs.artifact_name }}
