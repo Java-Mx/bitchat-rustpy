@@ -39,8 +39,8 @@ import {
   fetchLatestReleaseCatalog,
   getFallbackCatalog,
   recommendPackage,
-  type DetectedOS,
   type DetectedPlatform,
+  type PackageIconKey,
   type ReleaseCatalog,
   type ReleasePackage,
 } from '@/releases'
@@ -101,36 +101,89 @@ function navigateTo(href: string, external = false) {
   window.location.assign(href)
 }
 
-function renderOsIcon(os: DetectedOS): ReactElement {
-  switch (os) {
-    case 'windows':
-      return (
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M2 3.8 10.6 2.6v8.5H2V3.8zm9.8-1.4L22 1v10.1H11.8V2.4zM2 12.6h8.6v8.6L2 20v-7.4zm9.8 0H22V23l-10.2-1.4v-9z" />
-        </svg>
-      )
-    case 'linux':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <polyline points="4 17 10 11 4 5" />
-          <line x1="12" y1="19" x2="20" y2="19" />
-        </svg>
-      )
-    case 'macos':
-      return (
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
-        </svg>
-      )
-    default:
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="7 10 12 15 17 10" />
-          <line x1="12" y1="15" x2="12" y2="3" />
-        </svg>
-      )
+function WindowsIcon() {
+  return (
+    <svg key="windows" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M2 3.8 10.6 2.6v8.5H2V3.8zm9.8-1.4L22 1v10.1H11.8V2.4zM2 12.6h8.6v8.6L2 20v-7.4zm9.8 0H22V23l-10.2-1.4v-9z" />
+    </svg>
+  )
+}
+
+function DebianIcon() {
+  return (
+    <svg key="debian" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12.76 2C7.44 2 3.68 5.96 3.68 11.24c0 4.54 2.74 8.56 7.06 10.36.44.18.88-.18.74-.62-.12-.36-.34-.64-.76-.84-3.36-1.58-5.34-4.74-5.34-8.84 0-4.46 3.04-7.66 7.36-7.66 3.96 0 6.84 2.48 6.84 5.98 0 3.02-1.92 5.2-4.62 5.2-1.66 0-2.96-.96-2.96-2.54 0-1.44 1.08-2.46 2.38-2.46.94 0 1.62.52 1.62 1.24 0 .54-.38.94-.92.94-.32 0-.58-.14-.72-.34-.22-.3-.64-.32-.86-.04-.36.46-.18 1.26.44 1.62.42.24.94.36 1.48.36 1.54 0 2.74-1.12 2.74-2.66 0-1.98-1.68-3.36-3.92-3.36-2.66 0-4.68 1.96-4.68 4.64 0 2.86 2.26 4.94 5.44 4.94 3.92 0 6.82-2.98 6.82-7.16C21.82 5.36 18.08 2 12.76 2z" />
+    </svg>
+  )
+}
+
+function FedoraIcon() {
+  return (
+    <svg key="fedora" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 2C6.48 2 2 6.48 2 12v7.2A2.8 2.8 0 0 0 4.8 22H12c5.52 0 10-4.48 10-10S17.52 2 12 2zm3.42 4.6c1.94 0 3.48 1.54 3.48 3.48 0 1.94-1.54 3.48-3.48 3.48h-2.1v2.06c0 2.08-1.68 3.78-3.76 3.78-2.06 0-3.74-1.68-3.74-3.76 0-2.08 1.68-3.76 3.74-3.76h1.9v-1.8c0-1.92 1.54-3.48 3.96-3.48zm0 2.12c-.78 0-1.42.6-1.42 1.36v1.42h1.42c.78 0 1.4-.62 1.4-1.4s-.62-1.38-1.4-1.38zm-5.86 5.26c-.92 0-1.66.74-1.66 1.66 0 .92.74 1.66 1.66 1.66.92 0 1.66-.74 1.66-1.66v-1.66H9.56z" />
+    </svg>
+  )
+}
+
+function LinuxIcon() {
+  return (
+    <svg key="linux" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12.02 2C9.58 2 8.2 3.92 8.2 6.54c0 .84.12 1.66.22 2.4-.94 1.38-2.46 3.58-2.46 6.26 0 1.46.46 2.54 1.24 3.3-.62.36-1.36.68-1.66 1.26-.3.56-.1 1.42.68 1.72.96.36 2.48.24 3.58-.14.66-.22 1.18-.58 1.54-.94.44.08.9.12 1.38.12.48 0 .94-.04 1.38-.12.36.36.88.72 1.54.94 1.1.38 2.62.5 3.58.14.78-.3.98-1.16.68-1.72-.3-.58-1.04-.9-1.66-1.26.78-.76 1.24-1.84 1.24-3.3 0-2.68-1.52-4.88-2.46-6.26.1-.74.22-1.56.22-2.4C17.24 3.92 15.86 2 13.42 2h-1.4zm-1.4 3.45a.85.85 0 1 1 0 1.7.85.85 0 0 1 0-1.7zm2.8 0a.85.85 0 1 1 0 1.7.85.85 0 0 1 0-1.7zM12 7.55c.92 0 1.72.46 1.72.95 0 .48-.8 1.05-1.72 1.05s-1.72-.57-1.72-1.05c0-.49.8-.95 1.72-.95zm0 3.35c1.76 0 3.16 2.04 3.16 4.46 0 1.74-.86 3.04-2.16 3.46-.32.1-.66.16-1 .16s-.68-.06-1-.16c-1.3-.42-2.16-1.72-2.16-3.46 0-2.42 1.4-4.46 3.16-4.46z" />
+    </svg>
+  )
+}
+
+function FlatpakIcon() {
+  return (
+    <svg key="flatpak" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 2.5 20.5 7.4v9.2L12 21.5 3.5 16.6V7.4L12 2.5z" />
+      <path d="M12 12.1 20.5 7.4" />
+      <path d="M12 12.1v9.4" />
+      <path d="M12 12.1 3.5 7.4" />
+      <path d="M12 12.1 20.5 7.4v9.2L12 21.5z" fill="currentColor" fillOpacity="0.32" stroke="none" />
+    </svg>
+  )
+}
+
+function AppleIcon() {
+  return (
+    <svg key="macos" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
+    </svg>
+  )
+}
+
+function TerminalIcon() {
+  return (
+    <svg key="source" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="4 17 10 11 4 5" />
+      <line x1="12" y1="19" x2="20" y2="19" />
+    </svg>
+  )
+}
+
+const packageIcons: Record<PackageIconKey, () => ReactElement> = {
+  windows: WindowsIcon,
+  debian: DebianIcon,
+  fedora: FedoraIcon,
+  linux: LinuxIcon,
+  flatpak: FlatpakIcon,
+  macos: AppleIcon,
+  source: TerminalIcon,
+}
+
+function renderPackageIcon(iconKey: PackageIconKey | 'unknown'): ReactElement {
+  if (iconKey === 'unknown') {
+    return (
+      <svg key="unknown" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="7 10 12 15 17 10" />
+        <line x1="12" y1="15" x2="12" y2="3" />
+      </svg>
+    )
   }
+  const Icon = packageIcons[iconKey]
+  return <Icon />
 }
 
 function renderIcon(name: string | undefined): ReactElement | undefined {
@@ -586,6 +639,7 @@ function SmartDownloadGlassButton({
     ? `Download for ${rec.shortLabel}`
     : fallbackLabel || `Download ${catalog.tag}`
   const isPrimary = variant === 'primary'
+  const iconKey: PackageIconKey | 'unknown' = rec ? rec.iconKey : 'unknown'
 
   return (
     <GlassButton
@@ -594,7 +648,7 @@ function SmartDownloadGlassButton({
       material="tinted"
       pull={size === 'lg'}
       className={isPrimary ? PRIMARY_GLASS_CLASS : SECONDARY_GLASS_CLASS}
-      icon={renderOsIcon(rec ? platform.os : 'unknown')}
+      icon={renderPackageIcon(iconKey)}
       iconPosition="start"
     >
       <a
@@ -647,12 +701,7 @@ function DownloadPackageSelector() {
   }, [])
 
   const downloadHref = selectedPkg ? selectedPkg.url : GITHUB_RELEASES_URL
-  const downloadOs: DetectedOS =
-    selectedPkg?.platform === 'windows' ||
-    selectedPkg?.platform === 'linux' ||
-    selectedPkg?.platform === 'macos'
-      ? selectedPkg.platform
-      : 'unknown'
+  const downloadIconKey: PackageIconKey | 'unknown' = selectedPkg ? selectedPkg.iconKey : 'unknown'
 
   return (
     <div className="download-selector-bar">
@@ -669,16 +718,17 @@ function DownloadPackageSelector() {
 
         <div className="download-selector-actions">
           <GlassButton
+            key={selectedPkg ? `${selectedPkg.id}-${selectedPkg.iconKey}` : 'default-download'}
             asChild
             size="lg"
             material="tinted"
             pull={false}
-            className={PRIMARY_GLASS_CLASS}
-            icon={renderOsIcon(downloadOs)}
+            className={`${PRIMARY_GLASS_CLASS} download-primary-btn shrink-0`}
+            icon={renderPackageIcon(downloadIconKey)}
             iconPosition="start"
           >
             <a href={downloadHref}>
-              {selectedPkg ? `Download ${selectedPkg.shortLabel}` : `Download ${catalog.tag}`}
+              {selectedPkg ? selectedPkg.buttonLabel : `Download ${catalog.tag}`}
             </a>
           </GlassButton>
 
@@ -687,7 +737,7 @@ function DownloadPackageSelector() {
             size="lg"
             material="tinted"
             pull={false}
-            className={SECONDARY_GLASS_CLASS}
+            className={`${SECONDARY_GLASS_CLASS} download-secondary-btn shrink-0`}
             icon={renderIcon('arrow-up-right')}
             iconPosition="end"
           >
@@ -700,7 +750,10 @@ function DownloadPackageSelector() {
 
       {selectedPkg && (
         <div className="download-selector-meta">
-          <span className="mono download-selector-file">{selectedPkg.filename}</span>
+          <span className="download-selector-id">
+            <span className="chip chip--cobalt">{selectedPkg.platformName} · {selectedPkg.architecture}</span>
+            <span className="mono download-selector-file">{selectedPkg.filename}</span>
+          </span>
           <span className="download-selector-note">{selectedPkg.note}</span>
         </div>
       )}

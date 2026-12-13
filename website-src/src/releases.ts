@@ -1,3 +1,12 @@
+export type Platform = 'windows' | 'linux' | 'macos' | 'source'
+export type PackageIconKey =
+  | 'windows'
+  | 'debian'
+  | 'fedora'
+  | 'linux'
+  | 'flatpak'
+  | 'macos'
+  | 'source'
 export type DetectedOS = 'windows' | 'linux' | 'macos' | 'unknown'
 export type DetectedArch = 'x64' | 'arm64' | 'unknown'
 
@@ -8,9 +17,14 @@ export type DetectedPlatform = {
 
 export type ReleasePackage = {
   id: string
-  platform: 'windows' | 'linux' | 'macos' | 'source'
+  platform: Platform
+  iconKey: PackageIconKey
+  platformName: string
+  architecture: string
+  extension: string
   label: string
   shortLabel: string
+  buttonLabel: string
   filename: string
   url: string
   sizeLabel: string
@@ -39,8 +53,13 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
     {
       id: 'win-exe',
       platform: 'windows',
+      iconKey: 'windows',
+      platformName: 'Windows',
+      architecture: 'x64',
+      extension: '.exe',
       label: 'Windows x64 Installer (.exe)',
       shortLabel: 'Windows (x64)',
+      buttonLabel: 'Download Windows (x64)',
       filename: 'BitChat-0.5.0-windows-x64.exe',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/BitChat-0.5.0-windows-x64.exe',
       sizeLabel: '15.78 MB',
@@ -49,38 +68,58 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
     {
       id: 'linux-deb',
       platform: 'linux',
-      label: 'Linux Debian / Ubuntu (.deb)',
-      shortLabel: 'Linux (.deb)',
+      iconKey: 'debian',
+      platformName: 'Debian / Ubuntu',
+      architecture: 'amd64',
+      extension: '.deb',
+      label: 'Debian / Ubuntu (.deb)',
+      shortLabel: 'Debian / Ubuntu (.deb)',
+      buttonLabel: 'Download Debian / Ubuntu (.deb)',
       filename: 'bitchat_0.5.0_amd64.deb',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/bitchat_0.5.0_amd64.deb',
       sizeLabel: '16.04 MB',
-      note: 'Linux x86_64 native .deb package with desktop entry and hicolor icons.',
+      note: 'For Debian, Ubuntu, and Debian-based Linux distributions. Install: sudo apt install ./bitchat_0.5.0_amd64.deb',
     },
     {
       id: 'linux-appimage',
       platform: 'linux',
+      iconKey: 'linux',
+      platformName: 'Linux Portable',
+      architecture: 'x86_64',
+      extension: '.AppImage',
       label: 'Linux Portable (.AppImage)',
-      shortLabel: 'Linux (AppImage)',
+      shortLabel: 'Linux Portable',
+      buttonLabel: 'Download Linux Portable',
       filename: 'BitChat-0.5.0-x86_64.AppImage',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/BitChat-0.5.0-x86_64.AppImage',
       sizeLabel: '18.04 MB',
-      note: 'Standalone x86_64 executable for Linux distributions.',
+      note: 'Portable x86_64 executable for Linux distributions. Run: chmod +x BitChat-0.5.0-x86_64.AppImage && ./BitChat-0.5.0-x86_64.AppImage',
     },
     {
       id: 'linux-flatpak',
       platform: 'linux',
+      iconKey: 'flatpak',
+      platformName: 'Linux Flatpak',
+      architecture: 'x86_64',
+      extension: '.flatpak',
       label: 'Linux Flatpak (.flatpak)',
-      shortLabel: 'Linux (Flatpak)',
+      shortLabel: 'Linux Flatpak',
+      buttonLabel: 'Download Linux Flatpak',
       filename: 'io.github.java_mx.bitchat.flatpak',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/io.github.java_mx.bitchat.flatpak',
       sizeLabel: '15.34 MB',
-      note: 'Sandboxed x86_64 Flatpak bundle.',
+      note: 'Sandboxed x86_64 Flatpak bundle. Install: flatpak install --user io.github.java_mx.bitchat.flatpak',
     },
     {
       id: 'macos-wheel',
       platform: 'macos',
+      iconKey: 'macos',
+      platformName: 'macOS',
+      architecture: 'arm64',
+      extension: '.whl',
       label: 'macOS Apple Silicon (arm64 wheel)',
-      shortLabel: 'macOS (arm64 wheel)',
+      shortLabel: 'macOS (arm64)',
+      buttonLabel: 'Download macOS (arm64)',
       filename: 'bitchat-0.5.0-cp312-abi3-macosx_11_0_arm64.whl',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/bitchat-0.5.0-cp312-abi3-macosx_11_0_arm64.whl',
       sizeLabel: '1.41 MB',
@@ -89,28 +128,43 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
     {
       id: 'win-wheel',
       platform: 'windows',
-      label: 'Python Wheel — Windows (x64)',
+      iconKey: 'windows',
+      platformName: 'Windows',
+      architecture: 'x64',
+      extension: '.whl',
+      label: 'Python ABI3 Wheel — Windows (x64)',
       shortLabel: 'Windows Wheel',
+      buttonLabel: 'Download Windows (x64)',
       filename: 'bitchat-0.5.0-cp312-abi3-win_amd64.whl',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/bitchat-0.5.0-cp312-abi3-win_amd64.whl',
       sizeLabel: '1.64 MB',
-      note: 'Prebuilt Python 3.12+ ABI3 wheel for Windows x64.',
+      note: 'Prebuilt Python 3.12+ ABI3 wheel for Windows x64. Install: pip install bitchat-0.5.0-cp312-abi3-win_amd64.whl',
     },
     {
       id: 'linux-wheel',
       platform: 'linux',
-      label: 'Python Wheel — Linux (x86_64)',
+      iconKey: 'linux',
+      platformName: 'Linux Python Wheel',
+      architecture: 'x86_64',
+      extension: '.whl',
+      label: 'Python ABI3 Wheel — Linux (x86_64)',
       shortLabel: 'Linux Wheel',
+      buttonLabel: 'Download Linux (x86_64)',
       filename: 'bitchat-0.5.0-cp312-abi3-linux_x86_64.whl',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/bitchat-0.5.0-cp312-abi3-linux_x86_64.whl',
       sizeLabel: '2.47 MB',
-      note: 'Prebuilt Python 3.12+ ABI3 wheel for Linux x86_64.',
+      note: 'Prebuilt Python 3.12+ ABI3 wheel for Linux x86_64. Install: pip install bitchat-0.5.0-cp312-abi3-linux_x86_64.whl',
     },
     {
       id: 'sdist',
       platform: 'source',
+      iconKey: 'source',
+      platformName: 'Source',
+      architecture: 'Python 3.12+ / Rust',
+      extension: '.tar.gz',
       label: 'Source Distribution (.tar.gz)',
-      shortLabel: 'Source (.tar.gz)',
+      shortLabel: 'Source',
+      buttonLabel: 'Download Source',
       filename: 'bitchat-0.5.0.tar.gz',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.0/bitchat-0.5.0.tar.gz',
       sizeLabel: '508.17 KB',
@@ -149,56 +203,98 @@ function classifyAsset(asset: GitHubAsset, version: string): ReleasePackage | nu
     return {
       id: 'win-exe',
       platform: 'windows',
+      iconKey: 'windows',
+      platformName: 'Windows',
+      architecture: 'x64',
+      extension: '.exe',
       label: 'Windows x64 Installer (.exe)',
       shortLabel: 'Windows (x64)',
+      buttonLabel: 'Download Windows (x64)',
       filename: name,
       url,
       sizeLabel,
       note: 'Windows 10/11 x64 Inno Setup (user scope, unsigned). WinGet: winget install bitchat-rustpy',
     }
   }
-  if (name.endsWith('_amd64.deb')) {
+  if (name.endsWith('_amd64.deb') || name.endsWith('.deb')) {
     return {
       id: 'linux-deb',
       platform: 'linux',
-      label: 'Linux Debian / Ubuntu (.deb)',
-      shortLabel: 'Linux (.deb)',
+      iconKey: 'debian',
+      platformName: 'Debian / Ubuntu',
+      architecture: 'amd64',
+      extension: '.deb',
+      label: 'Debian / Ubuntu (.deb)',
+      shortLabel: 'Debian / Ubuntu (.deb)',
+      buttonLabel: 'Download Debian / Ubuntu (.deb)',
       filename: name,
       url,
       sizeLabel,
-      note: 'Linux x86_64 native .deb package with desktop entry and hicolor icons.',
+      note: `For Debian, Ubuntu, and Debian-based Linux distributions. Install: sudo apt install ./${name}`,
+    }
+  }
+  if (name.endsWith('.rpm')) {
+    return {
+      id: 'linux-rpm',
+      platform: 'linux',
+      iconKey: 'fedora',
+      platformName: 'Fedora / RPM',
+      architecture: 'x86_64',
+      extension: '.rpm',
+      label: 'Fedora (.rpm)',
+      shortLabel: 'Fedora (.rpm)',
+      buttonLabel: 'Download Fedora (.rpm)',
+      filename: name,
+      url,
+      sizeLabel,
+      note: `For Fedora and RPM-based Linux distributions. Install: sudo dnf install ./${name}`,
     }
   }
   if (name.endsWith('.AppImage')) {
     return {
       id: 'linux-appimage',
       platform: 'linux',
+      iconKey: 'linux',
+      platformName: 'Linux Portable',
+      architecture: 'x86_64',
+      extension: '.AppImage',
       label: 'Linux Portable (.AppImage)',
-      shortLabel: 'Linux (AppImage)',
+      shortLabel: 'Linux Portable',
+      buttonLabel: 'Download Linux Portable',
       filename: name,
       url,
       sizeLabel,
-      note: 'Standalone x86_64 executable for Linux distributions.',
+      note: `Portable x86_64 executable for Linux distributions. Run: chmod +x ${name} && ./${name}`,
     }
   }
   if (name.endsWith('.flatpak')) {
     return {
       id: 'linux-flatpak',
       platform: 'linux',
+      iconKey: 'flatpak',
+      platformName: 'Linux Flatpak',
+      architecture: 'x86_64',
+      extension: '.flatpak',
       label: 'Linux Flatpak (.flatpak)',
-      shortLabel: 'Linux (Flatpak)',
+      shortLabel: 'Linux Flatpak',
+      buttonLabel: 'Download Linux Flatpak',
       filename: name,
       url,
       sizeLabel,
-      note: 'Sandboxed x86_64 Flatpak bundle.',
+      note: `Sandboxed x86_64 Flatpak bundle. Install: flatpak install --user ${name}`,
     }
   }
   if (name.includes('macosx') && name.endsWith('.whl')) {
     return {
       id: 'macos-wheel',
       platform: 'macos',
+      iconKey: 'macos',
+      platformName: 'macOS',
+      architecture: 'arm64',
+      extension: '.whl',
       label: 'macOS Apple Silicon (arm64 wheel)',
-      shortLabel: 'macOS (arm64 wheel)',
+      shortLabel: 'macOS (arm64)',
+      buttonLabel: 'Download macOS (arm64)',
       filename: name,
       url,
       sizeLabel,
@@ -209,32 +305,47 @@ function classifyAsset(asset: GitHubAsset, version: string): ReleasePackage | nu
     return {
       id: 'win-wheel',
       platform: 'windows',
-      label: 'Python Wheel — Windows (x64)',
+      iconKey: 'windows',
+      platformName: 'Windows',
+      architecture: 'x64',
+      extension: '.whl',
+      label: 'Python ABI3 Wheel — Windows (x64)',
       shortLabel: 'Windows Wheel',
+      buttonLabel: 'Download Windows (x64)',
       filename: name,
       url,
       sizeLabel,
-      note: 'Prebuilt Python 3.12+ ABI3 wheel for Windows x64.',
+      note: `Prebuilt Python 3.12+ ABI3 wheel for Windows x64. Install: pip install ${name}`,
     }
   }
   if (name.includes('linux') && name.endsWith('.whl')) {
     return {
       id: 'linux-wheel',
       platform: 'linux',
-      label: 'Python Wheel — Linux (x86_64)',
+      iconKey: 'linux',
+      platformName: 'Linux Python Wheel',
+      architecture: 'x86_64',
+      extension: '.whl',
+      label: 'Python ABI3 Wheel — Linux (x86_64)',
       shortLabel: 'Linux Wheel',
+      buttonLabel: 'Download Linux (x86_64)',
       filename: name,
       url,
       sizeLabel,
-      note: 'Prebuilt Python 3.12+ ABI3 wheel for Linux x86_64.',
+      note: `Prebuilt Python 3.12+ ABI3 wheel for Linux x86_64. Install: pip install ${name}`,
     }
   }
   if (name.endsWith('.tar.gz')) {
     return {
       id: 'sdist',
       platform: 'source',
+      iconKey: 'source',
+      platformName: 'Source',
+      architecture: 'Python 3.12+ / Rust',
+      extension: '.tar.gz',
       label: 'Source Distribution (.tar.gz)',
-      shortLabel: 'Source (.tar.gz)',
+      shortLabel: 'Source',
+      buttonLabel: 'Download Source',
       filename: name,
       url,
       sizeLabel,
@@ -247,6 +358,7 @@ function classifyAsset(asset: GitHubAsset, version: string): ReleasePackage | nu
 const PACKAGE_ORDER = [
   'win-exe',
   'linux-deb',
+  'linux-rpm',
   'linux-appimage',
   'linux-flatpak',
   'macos-wheel',
