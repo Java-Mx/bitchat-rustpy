@@ -101,6 +101,8 @@ class SessionCoordinator:
         self.storage = storage
         self.nickname = nickname
         self.inter_fragment_delay = inter_fragment_delay
+        self._lan_tcp_port = lan_tcp_port
+        self._lan_discovery_port = lan_discovery_port
         self.mesh_router = mesh_router or MeshRouter(
             local_peer_id=self.local_identity.peer_id
         )
@@ -425,10 +427,11 @@ class SessionCoordinator:
 
     def expire_handshake(self, peer_id: str) -> None:
         """Expire a pending handshake for peer_id (marks FAILED and discards)."""
-        session = self._sessions.get(peer_id)
+        clean_pid = peer_id.strip().lower()
+        session = self._sessions.get(clean_pid) or self._sessions.get(peer_id)
         if session is not None:
             session._state = NoiseSessionState.FAILED
-            self._discard_failed_session(peer_id, session, force=True)
+            self._discard_failed_session(clean_pid, session, force=True)
 
     def _discard_failed_session(
         self, peer_id: str, session: NoiseSession, force: bool = False
@@ -592,7 +595,7 @@ class SessionCoordinator:
                 f"(peer_id={remote_peer_id_hex})"
             )
             raise ValueError(err_msg)
-        session = self._sessions.get(remote_peer_id_hex)
+        session = self._sessions.get(clean_remote)
         if session is None:
             pinned_fp = self._get_pinned_fingerprint(clean_remote)
             transport_label = (
@@ -600,16 +603,16 @@ class SessionCoordinator:
             )
             session = NoiseSession(
                 self.local_identity,
-                remote_peer_id_hex,
+                clean_remote,
                 transport=transport_label,
                 expected_fingerprint=pinned_fp,
             )
-            self._sessions[remote_peer_id_hex] = session
+            self._sessions[clean_remote] = session
         return session
 
     def get_session(self, remote_peer_id_hex: str) -> NoiseSession | None:
         """Return an existing Noise session without creating one."""
-        return self._sessions.get(remote_peer_id_hex)
+        return self._sessions.get(remote_peer_id_hex.strip().lower())
 
     def get_detailed_status(self) -> dict[str, Any]:
         """Return truthful telemetry dictionary for diagnostics."""
@@ -1181,7 +1184,9 @@ class SessionCoordinator:
         """Shutdown coordinator, close sessions, and stop all transports."""
         self._is_running = False
         self.ble_status = "offline"
+        self.lan_status = "offline"
         self.ble_error_message = None
+        self.lan_error_message = None
 
         if self._prune_task and not self._prune_task.done():
             self._prune_task.cancel()
@@ -1195,6 +1200,9 @@ class SessionCoordinator:
         self._sessions.clear()
         self._pending_messages.clear()
         self._announced_peers.clear()
+        for ev in self._session_established_events.values():
+            ev.set()
+        self._session_established_events.clear()
 
         # Cancel and cleanly cleanup any remaining background tasks
         current_t = asyncio.current_task()
@@ -1419,6 +1427,8 @@ class SessionCoordinator:
                     self._transports["lan"] = LANTransport(
                         local_peer_id=current_id,
                         local_nickname=self.nickname,
+                        tcp_port=self._lan_tcp_port,
+                        discovery_port=self._lan_discovery_port,
                     )
                 candidate_transport = self._transports["lan"]
             else:
@@ -1753,10 +1763,11 @@ class SessionCoordinator:
         if len(encoded) > MAX_MESSAGE_SIZE:
             msg = f"Message payload exceeds maximum size ({MAX_MESSAGE_SIZE} bytes)"
             raise ValueError(msg)
-        session = self.get_or_create_session(target_peer_id_hex)
+        clean_target = target_peer_id_hex.strip().lower()
+        session = self.get_or_create_session(clean_target)
 
         if not session.is_established:
-            pending_queue = self._pending_messages.setdefault(target_peer_id_hex, [])
+            pending_queue = self._pending_messages.setdefault(clean_target, [])
             total_pending = sum(len(q) for q in self._pending_messages.values())
             if (
                 len(pending_queue) >= MAX_PENDING_MESSAGES_PER_PEER
@@ -1764,7 +1775,7 @@ class SessionCoordinator:
             ):
                 logger.warning(
                     "Pending message queue limit reached for %s; dropping message",
-                    target_peer_id_hex[:8],
+                    clean_target[:8],
                 )
             else:
                 pending_queue.append(text)
@@ -1779,43 +1790,53 @@ class SessionCoordinator:
                 or is_stale_handshaking
             ):
                 if session.state != NoiseSessionState.UNINITIALIZED:
-                    self._cancel_handshake_timeout(target_peer_id_hex)
+                    self._cancel_handshake_timeout(clean_target)
                     session.reset_for_rehandshake(session.role)
                 if session.role == NoiseRole.INITIATOR:
                     init_payload = session.start_handshake()
                     if init_payload is not None:
-                        self._schedule_handshake_timeout(target_peer_id_hex, session)
+                        self._schedule_handshake_timeout(clean_target, session)
                         packet = BitchatPacket.create(
                             message_type=MessageType.NoiseHandshakeInit,
                             sender_id=self.local_identity.peer_id,
-                            recipient_id=bytes.fromhex(target_peer_id_hex),
+                            recipient_id=bytes.fromhex(clean_target),
                             payload=init_payload,
                         )
-                        await self._send_packet(target_peer_id_hex, packet)
+                        try:
+                            await self._send_packet(clean_target, packet)
+                        except Exception:
+                            session._state = NoiseSessionState.FAILED
+                            self._discard_failed_session(clean_target, session)
+                            raise
                 else:
                     session.record_phase(
                         ObservableSessionPhase.HANDSHAKE_INITIATED,
                         "Sent HandshakeRequest to initiator",
                     )
-                    self._schedule_handshake_timeout(target_peer_id_hex, session)
+                    self._schedule_handshake_timeout(clean_target, session)
                     req_packet = BitchatPacket.create(
                         message_type=MessageType.HandshakeRequest,
                         sender_id=self.local_identity.peer_id,
-                        recipient_id=bytes.fromhex(target_peer_id_hex),
+                        recipient_id=bytes.fromhex(clean_target),
                         payload=b"",
                     )
-                    await self._send_packet(target_peer_id_hex, req_packet)
+                    try:
+                        await self._send_packet(clean_target, req_packet)
+                    except Exception:
+                        session._state = NoiseSessionState.FAILED
+                        self._discard_failed_session(clean_target, session)
+                        raise
             return
 
         # Session is established: encrypt and transmit
-        ciphertext = session.encrypt(text.encode("utf-8"))
+        ciphertext = session.encrypt(encoded)
         packet = BitchatPacket.create(
             message_type=MessageType.NoiseEncrypted,
             sender_id=self.local_identity.peer_id,
-            recipient_id=bytes.fromhex(target_peer_id_hex),
+            recipient_id=bytes.fromhex(clean_target),
             payload=ciphertext,
         )
-        await self._send_packet(target_peer_id_hex, packet)
+        await self._send_packet(clean_target, packet)
 
     def _resolve_connected_peer_address(self, target_peer_id_hex: str) -> str | None:
         """Return an active connected transport address for target_peer_id_hex."""
@@ -2133,7 +2154,7 @@ class SessionCoordinator:
                     and (time.monotonic() - session._handshake_started_at) >= 2.0
                 )
                 local_is_canonical_initiator = (
-                    self.local_identity.peer_id_hex < sender_hex
+                    self.local_identity.peer_id_hex.lower() < sender_hex.lower()
                 )
 
                 if session.state in (
@@ -2294,18 +2315,36 @@ class SessionCoordinator:
             case _:
                 logger.debug("Unhandled packet type: %s", packet.message_type)
 
+    async def _flush_pending_messages(
+        self, remote_peer_id_hex: str, messages: list[str]
+    ) -> None:
+        """Flush queued direct messages strictly in FIFO order after handshake."""
+        for text in messages:
+            if not self._is_running and self.offline_mode:
+                break
+            try:
+                await self.send_direct_message(remote_peer_id_hex, text)
+            except Exception as exc:
+                logger.warning(
+                    "Failed flushing queued DM to %s: %s",
+                    remote_peer_id_hex[:8],
+                    exc,
+                )
+                break
+
     def _on_handshake_established(
         self, remote_peer_id_hex: str, session: NoiseSession
     ) -> None:
         """Trigger completion callback, collision-safe binding, and flush pending."""
-        self._cancel_handshake_timeout(remote_peer_id_hex)
+        clean_remote = remote_peer_id_hex.strip().lower()
+        self._cancel_handshake_timeout(clean_remote)
         fingerprint = session.remote_fingerprint or ""
 
         # 1. Native Rust collision-safe identity binding check (modern + legacy TUI)
         if self.peer_state_engine is not None and fingerprint:
             try:
                 self.peer_state_engine.bind_authenticated_identity(
-                    remote_peer_id_hex,
+                    clean_remote,
                     fingerprint,
                     session.identity_mode,
                     time.time(),
@@ -2313,43 +2352,43 @@ class SessionCoordinator:
             except Exception as e:
                 logger.error(
                     "Native identity binding collision rejected for peer %s: %s",
-                    remote_peer_id_hex,
+                    clean_remote,
                     e,
                 )
                 session._state = NoiseSessionState.FAILED
-                self._discard_failed_session(remote_peer_id_hex, session)
+                self._discard_failed_session(clean_remote, session)
                 return
 
         # 2. Persistent TOFU contact verification (reuses trusted-contact store)
         if self.storage is not None and fingerprint:
             try:
                 config = self.storage.load_config()
-                if not config.verify_contact(remote_peer_id_hex, fingerprint):
+                if not config.verify_contact(clean_remote, fingerprint):
                     logger.error(
                         "TOFU verification failed for peer %s: fingerprint mismatch "
                         "(expected %s, got %s)",
-                        remote_peer_id_hex,
-                        config.get_contact_fingerprint(remote_peer_id_hex),
+                        clean_remote,
+                        config.get_contact_fingerprint(clean_remote),
                         fingerprint,
                     )
                     session._state = NoiseSessionState.FAILED
-                    self._discard_failed_session(remote_peer_id_hex, session)
+                    self._discard_failed_session(clean_remote, session)
                     return
                 self.storage.save_config(config)
             except Exception as e:
                 logger.warning("Error during TOFU contact verification: %s", e)
 
         est_event = self._session_established_events.setdefault(
-            remote_peer_id_hex, asyncio.Event()
+            clean_remote, asyncio.Event()
         )
         est_event.set()
 
         if self.on_handshake_completed:
-            self.on_handshake_completed(remote_peer_id_hex, fingerprint)
+            self.on_handshake_completed(clean_remote, fingerprint)
 
-        pending = self._pending_messages.pop(remote_peer_id_hex, [])
-        for text in pending:
-            self._spawn_task(self.send_direct_message(remote_peer_id_hex, text))
+        pending = self._pending_messages.pop(clean_remote, [])
+        if pending:
+            self._spawn_task(self._flush_pending_messages(clean_remote, pending))
 
     def _handle_peer_discovered(self, peer: Any) -> None:
         """Record a peer discovered by the active transport."""

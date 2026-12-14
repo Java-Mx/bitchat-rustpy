@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-linux:
@@ -142,7 +142,7 @@ jobs:
 
       - name: Run Windows Packaging Unit Tests
         shell: pwsh
-        run: uv run pytest tests/unit/test_packaging_windows.py tests/unit/test_package.py tests/unit/test_native_core.py tests/unit/test_uninstaller.py
+        run: uv run pytest tests/unit/test_packaging_windows.py tests/unit/test_packaging_msix.py tests/unit/test_package.py tests/unit/test_native_core.py tests/unit/test_uninstaller.py
 
       - name: Build, Sign (if credentials configured), Verify & Generate Manifests
         shell: pwsh
@@ -306,8 +306,10 @@ jobs:
   publish:
     name: Publish GitHub Release & WinGet
     needs: [build-linux, build-windows, build-macos]
-    if: always() && needs.build-linux.result == 'success' && needs.build-windows.result == 'success' && (needs.build-macos.result == 'success' || needs.build-macos.result == 'cancelled')
+    if: needs.build-linux.result == 'success' && needs.build-windows.result == 'success' && needs.build-macos.result == 'success'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
     steps:
@@ -327,17 +329,10 @@ jobs:
           path: dist-win/
 
       - name: Download macOS Distributables
-        if: needs.build-macos.result == 'success'
         uses: actions/download-artifact@v8
         with:
           name: macos-distributables
           path: dist-mac/
-
-      - name: Warn if macOS Runner Was Cancelled by Host Capacity
-        if: needs.build-macos.result != 'success'
-        run: |
-          echo "::warning title=macOS Wheel Deferred::build-macos ended with status '${{ needs.build-macos.result }}' (e.g. hosted macOS arm64 runner capacity timeout). Publishing verified Windows and Linux artifacts now; re-run build-macos to attach the macOS wheel."
-          mkdir -p dist-mac
 
       - name: Organize & Verify Artifacts
         run: |
@@ -374,11 +369,18 @@ jobs:
           fi
           ls -la dist/
           echo "Verifying mandatory release artifacts exist..."
+          ls dist/SHA256SUMS.txt || { echo "ERROR: Missing SHA256SUMS.txt!"; exit 1; }
           ls dist/BitChat-*-windows-x64.exe || { echo "ERROR: Missing Windows .exe!"; exit 1; }
           ls dist/BitChat-*-windows-x64.exe.sha256 || { echo "ERROR: Missing Windows checksum!"; exit 1; }
           ls dist/*.deb || { echo "ERROR: Missing Debian .deb!"; exit 1; }
           ls dist/*.deb.sha256 || { echo "ERROR: Missing Debian checksum!"; exit 1; }
-          ls dist/*.whl || { echo "ERROR: Missing Python wheel!"; exit 1; }
+          ls dist/*-x86_64.AppImage || { echo "ERROR: Missing Linux AppImage!"; exit 1; }
+          ls dist/*-x86_64.AppImage.sha256 || { echo "ERROR: Missing Linux AppImage checksum!"; exit 1; }
+          ls dist/*.flatpak || { echo "ERROR: Missing Linux Flatpak!"; exit 1; }
+          ls dist/*.flatpak.sha256 || { echo "ERROR: Missing Linux Flatpak checksum!"; exit 1; }
+          ls dist/*win_amd64.whl || { echo "ERROR: Missing Windows ABI3 wheel!"; exit 1; }
+          ls dist/*linux_x86_64.whl || { echo "ERROR: Missing Linux ABI3 wheel!"; exit 1; }
+          ls dist/*macosx*arm64.whl || { echo "ERROR: Missing macOS arm64 ABI3 wheel!"; exit 1; }
           ls dist/*.tar.gz || { echo "ERROR: Missing Python sdist!"; exit 1; }
 
           # Never permit pre-release SHA-256 placeholders in a published release

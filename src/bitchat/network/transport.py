@@ -77,6 +77,9 @@ class _NativeLANConnectionHandle:
 
     async def send_packet(self, packet: BitchatPacket) -> None:
         encoded = encode_packet(packet, add_padding=False)
+        try_send = getattr(self._native, "try_send_payload", None)
+        if callable(try_send) and try_send(self.peer_address, encoded):
+            return
         await asyncio.to_thread(self._native.send_payload, self.peer_address, encoded)
 
     async def close(self) -> None:
@@ -428,26 +431,57 @@ class LANTransport(BaseTransport):
                 await task
 
     async def _native_event_pump(self) -> None:
-        """Drain bounded native Rust/Tokio LAN events without blocking the UI loop."""
+        """Drain bounded native Rust/Tokio LAN events without blocking the UI loop.
+
+        Exceptions during individual event dispatch or transient drain calls are
+        isolated per iteration so the LAN event pump never silently dies.
+        """
         try:
             while self._is_running:
-                events = self._native.drain_events(128)
-                for event_type, peer_address, detail_json, payload in events:
-                    self._dispatch_native_event(
-                        event_type, peer_address, detail_json, payload
+                try:
+                    events = self._native.drain_events(128)
+                except Exception as exc:
+                    logger.error(
+                        "Native LAN drain_events error (continuing pump): %s",
+                        exc,
+                        exc_info=True,
                     )
+                    await asyncio.sleep(_NATIVE_EVENT_POLL_INTERVAL_SECONDS)
+                    continue
+                for event_type, peer_address, detail_json, payload in events:
+                    try:
+                        self._dispatch_native_event(
+                            event_type, peer_address, detail_json, payload
+                        )
+                    except Exception as exc:
+                        logger.error(
+                            "Unhandled error dispatching native LAN event %s (%s): %s",
+                            event_type,
+                            peer_address,
+                            exc,
+                            exc_info=True,
+                        )
                 if not events:
                     await asyncio.sleep(_NATIVE_EVENT_POLL_INTERVAL_SECONDS)
         except asyncio.CancelledError:
             pass
-        except Exception as exc:
-            logger.error("Native LAN event pump error: %s", exc, exc_info=True)
 
     def _drain_native_events_now(self) -> None:
         """Synchronously drain currently queued native events."""
         events = self._native.drain_events(128)
         for event_type, peer_address, detail_json, payload in events:
-            self._dispatch_native_event(event_type, peer_address, detail_json, payload)
+            try:
+                self._dispatch_native_event(
+                    event_type, peer_address, detail_json, payload
+                )
+            except Exception as exc:
+                logger.error(
+                    "Unhandled error dispatching native LAN event %s (%s): %s",
+                    event_type,
+                    peer_address,
+                    exc,
+                    exc_info=True,
+                )
 
     def _dispatch_native_event(
         self,
@@ -1194,9 +1228,9 @@ class LANTransport(BaseTransport):
             return
         encoded = encode_packet(packet, add_padding=False)
         if self._native.connected_peers():
-            await asyncio.to_thread(
-                self._native.broadcast_payload, encoded, exclude_address
-            )
+            # Native broadcast_payload uses non-blocking bounded try_send; call directly
+            # without paying asyncio.to_thread dispatch latency per broadcast packet.
+            self._native.broadcast_payload(encoded, exclude_address)
 
         # Also dispatch to any test-injected non-native mock connections
         tasks = []

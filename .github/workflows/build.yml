@@ -103,11 +103,15 @@ jobs:
           }
 
       - name: Run Packaging Unit Tests
-        run: uv run pytest tests/unit/test_packaging_windows.py tests/unit/test_package.py
+        run: uv run pytest tests/unit/test_packaging_windows.py tests/unit/test_packaging_msix.py tests/unit/test_package.py
 
       - name: Build Windows Distributable & WinGet Manifests
         shell: pwsh
         run: uv run python packaging/windows/build.py
+
+      - name: Validate Windows MSIX Staging Layout
+        shell: pwsh
+        run: uv run python packaging/windows/msix/build_msix.py --stage-only
 
       - name: Verify Packaging Artifacts & Installer Lifecycle
         shell: pwsh
@@ -247,4 +251,39 @@ jobs:
             dist/*.flatpak
             dist/*.flatpak.sha256
             packaging/linux/flatpak/
+
+  package-macos:
+    name: Build & Validate macOS ABI3 Wheel
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Build macOS ABI3 Wheel & Verify Isolated Import
+        run: |
+          uv build --wheel
+          WHEEL=$(ls dist/*.whl | head -n 1)
+          uv run --no-project --with "$WHEEL" python -c "
+          import bitchat
+          from bitchat._native import HAS_NATIVE_CORE, _core
+          assert HAS_NATIVE_CORE is True and _core is not None
+          assert _core.native_core_version() == bitchat.__version__
+          print('Isolated macOS wheel import verified:', _core.native_core_version())
+          "
 

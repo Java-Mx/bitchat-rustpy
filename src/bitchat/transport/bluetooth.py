@@ -570,73 +570,88 @@ class BluetoothTransport(BaseTransport):
             return 0
 
         for ev_type, target, meta, payload in events:
-            if ev_type == "peer_discovered":
-                name, peer_id, rssi_val = "", None, -100
-                if meta:
-                    parts = meta.rsplit("|", 3)
-                    if len(parts) == 4:
-                        name, pid_str, rssi_str, _matched = parts
-                        peer_id = pid_str or None
-                        with contextlib.suppress(ValueError):
-                            rssi_val = int(rssi_str)
-                    else:
-                        name = meta
-                peer = DiscoveredPeer(
-                    address=target,
-                    name=name or None,
-                    rssi=rssi_val,
-                    peer_id=peer_id,
-                    last_seen=time.time(),
+            try:
+                self._dispatch_single_native_event(ev_type, target, meta, payload)
+            except Exception as exc:
+                logger.error(
+                    "Unhandled error dispatching native BLE event %s (%s): %s",
+                    ev_type,
+                    target,
+                    exc,
+                    exc_info=True,
                 )
-                self._native_discovered_cache[target] = peer
-                self._native_last_successful_scan_at = time.time()
-                self._handle_peer_discovered(peer)
-            elif ev_type == "peer_connected":
-                self._handle_peer_connected(target)
-            elif ev_type == "peer_disconnected":
-                self._handle_peer_disconnected(target)
-            elif ev_type == "notification":
-                if payload:
-                    self._handle_native_central_data(bytes(payload), target)
-            elif ev_type == "server_write":
-                if payload:
-                    self._handle_server_data(bytes(payload), target)
-            elif ev_type == "server_subscribed":
-                self._handle_server_client_subscribed(target)
-            elif ev_type == "server_unsubscribed":
-                self._handle_server_client_unsubscribed(target)
-            elif ev_type == "advertising_state":
-                gatt_part = target.split(":", 1)[0].lower() if ":" in target else ""
-                if (
-                    gatt_part == "false"
-                    and meta
-                    and ("abort" in meta.lower() or "fail" in meta.lower())
-                ):
-                    self._peripheral_error_message = meta
-            elif ev_type == "error":
-                logger.warning("Native BLE runtime error (%s): %s", target, meta)
-                if target == "central_scan" and not self.is_scanning:
-                    self._central_error_message = meta
-                    if not self._native_gatt_active():
-                        self._is_running = False
-                        self._error_message = meta
-                        self._failed_stage = target
-                        self._set_state(TransportState.ERROR)
-                        self.report_error(target, meta, stage=target)
-                    else:
-                        self._set_state(TransportState.READY)
-                        self.report_warning(target, meta, stage=target)
-                elif "peripheral" in target or "gatt" in target:
-                    self._peripheral_error_message = meta
-                    self._failed_stage = target
-                    if self.is_scanning:
-                        self.report_warning(target, meta, stage=target)
-                    else:
-                        self._is_running = False
-                        self._error_message = meta
-                        self._set_state(TransportState.ERROR)
-                        self.report_error(target, meta, stage=target)
         return len(events)
+
+    def _dispatch_single_native_event(
+        self, ev_type: str, target: str, meta: str, payload: Any
+    ) -> None:
+        """Dispatch one drained native Rust BLE event safely."""
+        if ev_type == "peer_discovered":
+            name, peer_id, rssi_val = "", None, -100
+            if meta:
+                parts = meta.rsplit("|", 3)
+                if len(parts) == 4:
+                    name, pid_str, rssi_str, _matched = parts
+                    peer_id = pid_str or None
+                    with contextlib.suppress(ValueError):
+                        rssi_val = int(rssi_str)
+                else:
+                    name = meta
+            peer = DiscoveredPeer(
+                address=target,
+                name=name or None,
+                rssi=rssi_val,
+                peer_id=peer_id,
+                last_seen=time.time(),
+            )
+            self._native_discovered_cache[target] = peer
+            self._native_last_successful_scan_at = time.time()
+            self._handle_peer_discovered(peer)
+        elif ev_type == "peer_connected":
+            self._handle_peer_connected(target)
+        elif ev_type == "peer_disconnected":
+            self._handle_peer_disconnected(target)
+        elif ev_type == "notification":
+            if payload:
+                self._handle_native_central_data(bytes(payload), target)
+        elif ev_type == "server_write":
+            if payload:
+                self._handle_server_data(bytes(payload), target)
+        elif ev_type == "server_subscribed":
+            self._handle_server_client_subscribed(target)
+        elif ev_type == "server_unsubscribed":
+            self._handle_server_client_unsubscribed(target)
+        elif ev_type == "advertising_state":
+            gatt_part = target.split(":", 1)[0].lower() if ":" in target else ""
+            if (
+                gatt_part == "false"
+                and meta
+                and ("abort" in meta.lower() or "fail" in meta.lower())
+            ):
+                self._peripheral_error_message = meta
+        elif ev_type == "error":
+            logger.warning("Native BLE runtime error (%s): %s", target, meta)
+            if target == "central_scan" and not self.is_scanning:
+                self._central_error_message = meta
+                if not self._native_gatt_active():
+                    self._is_running = False
+                    self._error_message = meta
+                    self._failed_stage = target
+                    self._set_state(TransportState.ERROR)
+                    self.report_error(target, meta, stage=target)
+                else:
+                    self._set_state(TransportState.READY)
+                    self.report_warning(target, meta, stage=target)
+            elif "peripheral" in target or "gatt" in target:
+                self._peripheral_error_message = meta
+                self._failed_stage = target
+                if self.is_scanning:
+                    self.report_warning(target, meta, stage=target)
+                else:
+                    self._is_running = False
+                    self._error_message = meta
+                    self._set_state(TransportState.ERROR)
+                    self.report_error(target, meta, stage=target)
 
     def _start_native_tasks(self) -> None:
         """Start bounded native event drain and radio state monitor tasks."""
@@ -670,7 +685,15 @@ class BluetoothTransport(BaseTransport):
         """Consume native Rust BLE events reliably without busy spinning."""
         try:
             while self._is_running and not self.offline_mode:
-                drained = self.drain_native_events_once()
+                try:
+                    drained = self.drain_native_events_once()
+                except Exception as exc:
+                    logger.error(
+                        "Native BLE event loop error (continuing): %s",
+                        exc,
+                        exc_info=True,
+                    )
+                    drained = 0
                 if drained >= 32:
                     await asyncio.sleep(0)
                 else:
@@ -689,9 +712,16 @@ class BluetoothTransport(BaseTransport):
                     or self._native_ble is None
                 ):
                     break
-                async with self._refresh_lock:
-                    snap = await asyncio.to_thread(self._native_ble.probe_adapter)
-                    self._last_refresh_timestamp = time.time()
+                try:
+                    async with self._refresh_lock:
+                        snap = await asyncio.to_thread(self._native_ble.probe_adapter)
+                        self._last_refresh_timestamp = time.time()
+                except Exception as exc:
+                    logger.warning(
+                        "Transient native BLE radio probe error (retrying): %s",
+                        exc,
+                    )
+                    continue
                 present = bool(snap.get("adapter_present", False))
                 radio = str(snap.get("radio_state", "unavailable")).lower()
                 if not present or radio != "on":

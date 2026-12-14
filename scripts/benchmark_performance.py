@@ -11,14 +11,21 @@ Measures:
 
 from __future__ import annotations
 
+import asyncio
 import os
+import platform
+import socket
 import sys
+import tempfile
 import time
-import tracemalloc
+from pathlib import Path
 
 # Ensure project root is on sys.path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
+sys.path.insert(
+    0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src"))
+)
 
+from bitchat._native import _core
 from bitchat.crypto.identity import LocalIdentity
 from bitchat.crypto.noise import (
     NoiseHandshakeState,
@@ -30,7 +37,7 @@ from bitchat.protocol.encoder import encode_packet
 from bitchat.protocol.fragmentation import fragment_encoded_packet
 from bitchat.protocol.packet import BitchatPacket
 from bitchat.protocol.reassembly import FragmentReassembler
-from bitchat.storage.config import AppConfig
+from bitchat.storage.config import AppConfig, FileConfigStorage
 
 
 def benchmark_startup_time(iterations: int = 5) -> dict[str, float]:
@@ -50,7 +57,9 @@ def benchmark_startup_time(iterations: int = 5) -> dict[str, float]:
     }
 
 
-def benchmark_crypto_throughput(payload_sizes: list[int] = [64, 512, 4096, 65536], count: int = 1000) -> list[dict[str, float]]:
+def benchmark_crypto_throughput(
+    payload_sizes: list[int] = [64, 512, 4096, 65536], count: int = 1000
+) -> list[dict[str, float]]:
     """Measure encryption/decryption throughput across payload scales."""
     results = []
     alice_id = LocalIdentity.generate()
@@ -80,12 +89,14 @@ def benchmark_crypto_throughput(payload_sizes: list[int] = [64, 512, 4096, 65536
         dt = time.perf_counter() - t0
         mb_per_sec = (total_bytes / (1024 * 1024)) / dt
         ops_per_sec = count / dt
-        results.append({
-            "payload_bytes": sz,
-            "ops_per_sec": ops_per_sec,
-            "mb_per_sec": mb_per_sec,
-            "avg_latency_us": (dt / count) * 1_000_000,
-        })
+        results.append(
+            {
+                "payload_bytes": sz,
+                "ops_per_sec": ops_per_sec,
+                "mb_per_sec": mb_per_sec,
+                "avg_latency_us": (dt / count) * 1_000_000,
+            }
+        )
     return results
 
 
@@ -227,8 +238,12 @@ def measure_process_resources() -> dict[str, float]:
                 ctypes.byref(kernel_t),
                 ctypes.byref(user_t),
             )
-            user_s = ((user_t.dwHighDateTime << 32) + user_t.dwLowDateTime) / 10_000_000.0
-            sys_s = ((kernel_t.dwHighDateTime << 32) + kernel_t.dwLowDateTime) / 10_000_000.0
+            user_s = (
+                (user_t.dwHighDateTime << 32) + user_t.dwLowDateTime
+            ) / 10_000_000.0
+            sys_s = (
+                (kernel_t.dwHighDateTime << 32) + kernel_t.dwLowDateTime
+            ) / 10_000_000.0
 
             return {
                 "rss_mb": counters.WorkingSetSize / (1024 * 1024),
@@ -263,14 +278,155 @@ def measure_process_resources() -> dict[str, float]:
         }
 
 
+def _pick_free_tcp_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def benchmark_mesh_router(count: int = 10000) -> dict[str, float]:
+    """Measure Rust NativeMeshRouter multi-hop routing and dedup throughput."""
+    if _core is None or not hasattr(_core, "NativeMeshRouter"):
+        return {"ops_per_sec": 0.0, "avg_latency_us": 0.0}
+    local_id = LocalIdentity.generate()
+    router = _core.NativeMeshRouter(
+        local_id.peer_id,
+        max_relay_ttl=7,
+        rate_limit_per_peer=count + 100,
+        dedup_max_entries=count + 100,
+    )
+    sender = os.urandom(8)
+    recipient = os.urandom(8)
+    payloads = [f"hop-msg-{idx}".encode() for idx in range(count)]
+    base_ts = int(time.time() * 1000)
+    now = time.monotonic()
+
+    t0 = time.perf_counter()
+    for idx, payload in enumerate(payloads):
+        router.evaluate_incoming_raw(
+            sender,
+            recipient,
+            int(MessageType.Message),
+            5,
+            base_ts + idx,
+            payload,
+            "127.0.0.1:41235",
+            now,
+        )
+    dt = time.perf_counter() - t0
+    return {
+        "ops_per_sec": count / dt,
+        "avg_latency_us": (dt / count) * 1_000_000,
+    }
+
+
+def benchmark_lan_loopback(count: int = 500) -> dict[str, float]:
+    """Measure native Rust/Tokio LAN loopback send & broadcast fast-path throughput."""
+    if _core is None or not hasattr(_core, "NativeLanTransportManager"):
+        return {
+            "send_pkt_per_sec": 0.0,
+            "send_us": 0.0,
+            "bcast_pkt_per_sec": 0.0,
+            "bcast_us": 0.0,
+        }
+
+    port_a = _pick_free_tcp_port()
+    port_b = _pick_free_tcp_port()
+    mgr_a = _core.NativeLanTransportManager(
+        local_peer_id="1111111111111111",
+        local_nickname="BenchA",
+        tcp_port=port_a,
+        discovery_port=0,
+        bind_host="127.0.0.1",
+    )
+    mgr_b = _core.NativeLanTransportManager(
+        local_peer_id="2222222222222222",
+        local_nickname="BenchB",
+        tcp_port=port_b,
+        discovery_port=0,
+        bind_host="127.0.0.1",
+    )
+    payload = b"X" * 256
+    try:
+        mgr_a.start()
+        mgr_b.start()
+        addr = mgr_a.connect_peer(f"127.0.0.1:{port_b}", 5000)
+
+        t0 = time.perf_counter()
+        for _ in range(count):
+            if not mgr_a.try_send_payload(addr, payload):
+                mgr_a.send_payload(addr, payload)
+        dt_send = time.perf_counter() - t0
+
+        t1 = time.perf_counter()
+        for _ in range(count):
+            mgr_a.broadcast_payload(payload)
+        dt_bcast = time.perf_counter() - t1
+
+        return {
+            "send_pkt_per_sec": count / dt_send,
+            "send_us": (dt_send / count) * 1_000_000,
+            "bcast_pkt_per_sec": count / dt_bcast,
+            "bcast_us": (dt_bcast / count) * 1_000_000,
+        }
+    finally:
+        mgr_a.stop()
+        mgr_b.stop()
+
+
+async def _measure_tui_lifecycle_async() -> dict[str, float]:
+    """Measure headless Textual TUI startup, theme switch, settings save, and shutdown."""
+    from bitchat.tui.app import BitChatApp
+
+    with tempfile.TemporaryDirectory(prefix="bitchat-bench-") as tmp:
+        storage = FileConfigStorage(
+            config_path=Path(tmp) / "config.json",
+            identity_path=Path(tmp) / "identity.json",
+        )
+        cfg = AppConfig(base_theme="midnight", accent="blue")
+        t_start = time.perf_counter()
+        app = BitChatApp(storage=storage, config=cfg, initial_screen="home")
+        async with app.run_test(size=(120, 34)) as pilot:
+            await pilot.pause()
+            startup_ms = (time.perf_counter() - t_start) * 1000.0
+
+            t_theme = time.perf_counter()
+            app.apply_theme_state(base_theme="platinum_black", accent="emerald")
+            await pilot.pause()
+            theme_ms = (time.perf_counter() - t_theme) * 1000.0
+
+            t_save = time.perf_counter()
+            cfg.base_theme = "platinum_black"
+            cfg.accent = "emerald"
+            storage.save_config(cfg)
+            save_ms = (time.perf_counter() - t_save) * 1000.0
+
+            t_shut = time.perf_counter()
+            app.exit()
+            shutdown_ms = (time.perf_counter() - t_shut) * 1000.0
+
+        return {
+            "startup_ms": startup_ms,
+            "theme_switch_ms": theme_ms,
+            "settings_save_ms": save_ms,
+            "shutdown_trigger_ms": shutdown_ms,
+        }
+
+
 def run_all_benchmarks() -> None:
+    core_ver = _core.native_core_version() if _core is not None else "unavailable"
     print("=" * 70)
-    print("BitChat Core Engine Performance Benchmarks (Python 3.14.7)")
+    print(
+        f"BitChat Core Engine Performance Benchmarks "
+        f"(Python {platform.python_version()}, Rust Core {core_ver})"
+    )
     print("=" * 70)
 
     st = benchmark_startup_time()
     print("\n[Identity & Config Initialization]")
-    print(f"  Mean latency:  {st['mean_ms']:.3f} ms (min: {st['min_ms']:.3f} ms, max: {st['max_ms']:.3f} ms)")
+    print(
+        f"  Mean latency:  {st['mean_ms']:.3f} ms (min: {st['min_ms']:.3f} ms, max: {st['max_ms']:.3f} ms)"
+    )
 
     hs = benchmark_noise_handshake()
     print("\n[Noise XX Mutual Authentication Handshake]")
@@ -280,12 +436,37 @@ def run_all_benchmarks() -> None:
     print("\n[Symmetric Crypto (ChaCha20-Poly1305 E2EE)]")
     crypto_res = benchmark_crypto_throughput()
     for row in crypto_res:
-        print(f"  Payload {row['payload_bytes']:5d} B: {row['ops_per_sec']:8.1f} ops/sec | {row['mb_per_sec']:7.2f} MB/s | latency: {row['avg_latency_us']:6.2f} µs")
+        print(
+            f"  Payload {row['payload_bytes']:5d} B: {row['ops_per_sec']:8.1f} ops/sec | {row['mb_per_sec']:7.2f} MB/s | latency: {row['avg_latency_us']:6.2f} µs"
+        )
 
     pkt = benchmark_packet_encoding_and_fragmentation()
     print("\n[Protocol Pipeline (Encode + MTU Fragment + Reassemble + Decode)]")
-    print(f"  Throughput:    {pkt['packets_per_sec']:.1f} packets/sec ({pkt['throughput_mb_sec']:.2f} MB/s)")
+    print(
+        f"  Throughput:    {pkt['packets_per_sec']:.1f} packets/sec ({pkt['throughput_mb_sec']:.2f} MB/s)"
+    )
     print(f"  Pipeline cost: {pkt['avg_packet_pipeline_us']:.2f} µs/packet")
+
+    mesh = benchmark_mesh_router()
+    print("\n[Multi-Hop Mesh Router (NativeMeshRouter Dedup + Forwarding)]")
+    print(f"  Throughput:    {mesh['ops_per_sec']:.1f} packets/sec")
+    print(f"  Mean latency:  {mesh['avg_latency_us']:.2f} µs/packet")
+
+    lan = benchmark_lan_loopback()
+    print("\n[Native Rust/Tokio LAN Loopback Fast-Path (256B Payload)]")
+    print(
+        f"  Unicast try_send:  {lan['send_pkt_per_sec']:.1f} packets/sec ({lan['send_us']:.2f} µs/packet)"
+    )
+    print(
+        f"  Broadcast fast:    {lan['bcast_pkt_per_sec']:.1f} packets/sec ({lan['bcast_us']:.2f} µs/packet)"
+    )
+
+    tui = asyncio.run(_measure_tui_lifecycle_async())
+    print("\n[Headless Textual TUI Lifecycle]")
+    print(f"  App startup:       {tui['startup_ms']:.2f} ms")
+    print(f"  Theme switch:      {tui['theme_switch_ms']:.2f} ms")
+    print(f"  Settings save:     {tui['settings_save_ms']:.2f} ms")
+    print(f"  Shutdown trigger:  {tui['shutdown_trigger_ms']:.3f} ms")
 
     res = measure_process_resources()
     print("\n[OS Process-Level Footprint (RSS & CPU)]")

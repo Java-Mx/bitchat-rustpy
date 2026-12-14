@@ -99,19 +99,25 @@ class PeersScreen(Screen[None]):
                         "", id="peers-grid-spacer", classes="action-btn-spacer"
                     )
 
+    def _ensure_table_columns(self, table: DataTable[object]) -> None:
+        """Guarantee table columns exist before rows are added (mount-race guard)."""
+        if not table.ordered_columns:
+            self._last_peer_rows = None
+            table.add_columns(
+                "Peer Name",
+                "Address / ID",
+                "Transport",
+                "Connection State",
+                "Fingerprint",
+                "Signal / Link",
+            )
+
     def on_mount(self) -> None:
         """Setup table columns and size footer for the available terminal width."""
         self._last_peer_rows: list[tuple[str, ...]] | None = None
         self._last_local_info: str | None = None
         table = self.query_one("#peers-table", DataTable)
-        table.add_columns(
-            "Peer Name",
-            "Address / ID",
-            "Transport",
-            "Connection State",
-            "Fingerprint",
-            "Signal / Link",
-        )
+        self._ensure_table_columns(table)
         self._update_footer_layout(self.size.width)
         self.refresh_peer_list()
         self._update_button_states()
@@ -178,6 +184,7 @@ class PeersScreen(Screen[None]):
             table = self.query_one("#peers-table", DataTable)
         except Exception:
             return
+        self._ensure_table_columns(table)
 
         if coord is None:
             if getattr(self, "_last_peer_rows", None) != []:

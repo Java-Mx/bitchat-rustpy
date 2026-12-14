@@ -1,9 +1,9 @@
 # BitChat Terms of Use & Operational Notice
 
-> **DRAFT — LEGAL REVIEW REQUIRED:** This document is a draft operational notice and terms disclosure for the open-source BitChat project (`v0.5.0`). It supplements — and does not restrict, replace, or override — the permissions granted under the [MIT License](LICENSE). Before distributing BitChat in a commercial, enterprise, or regulated environment, this notice should be reviewed by the project publisher or qualified legal counsel.
+> **DRAFT — LEGAL REVIEW REQUIRED:** This document is a draft operational notice and terms disclosure for the open-source BitChat project (`v0.5.1`). It supplements — and does not restrict, replace, or override — the permissions granted under the [MIT License](LICENSE). Before distributing BitChat in a commercial, enterprise, or regulated environment, this notice should be reviewed by the project publisher or qualified legal counsel.
 
-**Effective Date:** December 8, 2026  
-**Applicable Release:** BitChat `v0.5.0`  
+**Effective Date:** December 14, 2026  
+**Applicable Release:** BitChat `v0.5.1`  
 **Repository:** [https://github.com/Java-Mx/bitchat-rustpy](https://github.com/Java-Mx/bitchat-rustpy)  
 **Official Website:** [https://java-mx.github.io/bitchat-rustpy/](https://java-mx.github.io/bitchat-rustpy/)
 

@@ -1,0 +1,102 @@
+name: Windows MSIX (Microsoft Store)
+
+on:
+  workflow_dispatch:
+    inputs:
+      store_release:
+        description: "Enforce real Partner Center identity/publisher values (fail if local staging values are used)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-msix:
+    name: Build & Validate Windows MSIX Package (Manual Store Channel)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies (uv sync --all-groups)
+        run: uv sync --all-groups
+
+      - name: Run MSIX Packaging Unit Tests
+        run: uv run pytest tests/unit/test_packaging_msix.py
+
+      - name: Build Frozen BitChat Onedir Bundle (PyInstaller)
+        shell: pwsh
+        run: |
+          uv run python packaging/windows/assets.py
+          uv run pyinstaller --noconfirm --clean packaging/windows/bitchat.spec
+          if (-not (Test-Path "dist/bitchat/bitchat.exe")) {
+            throw "Expected frozen bundle dist/bitchat/bitchat.exe was not created!"
+          }
+
+      - name: Build MSIX Package with Windows SDK MakeAppx
+        shell: pwsh
+        env:
+          MSIX_PACKAGE_IDENTITY_NAME: ${{ vars.MSIX_PACKAGE_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $argsList = @("packaging/windows/msix/build_msix.py")
+          if ("${{ inputs.store_release }}" -eq "true") {
+            $argsList += "--store-release"
+          }
+          uv run python @argsList
+
+      - name: Verify MSIX Package & Checksum
+        shell: pwsh
+        run: |
+          $msix = Get-Item "dist/BitChat-*-windows-x64.msix" | Select-Object -First 1
+          $shaFile = "$($msix.FullName).sha256"
+          if (-not $msix) { throw "No .msix package produced in dist/" }
+          if (-not (Test-Path $shaFile)) { throw "Missing checksum file $shaFile" }
+          $actual = (Get-FileHash -LiteralPath $msix.FullName -Algorithm SHA256).Hash.ToUpperInvariant()
+          $recorded = (Get-Content -LiteralPath $shaFile).Split(' ')[0].Trim().ToUpperInvariant()
+          if ($actual -ne $recorded) {
+            throw "MSIX SHA-256 mismatch: $actual vs $recorded"
+          }
+          @(
+            "### BitChat Windows MSIX Package Summary"
+            ""
+            "> **Manual Store Gate:** This workflow builds and verifies the `.msix` artifact only. Microsoft Store submission requires Partner Center account credentials, WACK (`appcert.exe`) validation, and manual owner upload."
+            ""
+            "| Property | Value |"
+            "|---|---|"
+            "| **Artifact** | ``$($msix.Name)`` |"
+            "| **Size** | $($msix.Length) bytes |"
+            "| **SHA-256** | ``$actual`` |"
+            "| **Store Release Guard** | ``${{ inputs.store_release }}`` |"
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+      - name: Upload MSIX Package Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-msix-package
+          path: |
+            dist/BitChat-*-windows-x64.msix
+            dist/BitChat-*-windows-x64.msix.sha256
+            build/msix/staging/AppxManifest.xml

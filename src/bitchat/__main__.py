@@ -247,18 +247,28 @@ def main() -> None:
             from bitchat.ble.manager import BLEManager
             from bitchat.ble.server import BLEServer
             from bitchat.crypto.identity import LocalIdentity
+            from bitchat.exceptions import ConfigurationError
             from bitchat.storage.config import FileConfigStorage
             from bitchat.tui.app import BitChatApp
 
             storage = FileConfigStorage()
-            config = storage.load_config()
-            if config.security_mode == "maximum":
-                # Maximum Security: Generate a fresh advertised session peer ID
-                # and ephemeral keys on each fresh application launch.
-                # The persistent identity.json on disk is preserved intact.
-                identity = LocalIdentity.generate()
-            else:
-                identity = storage.load_or_create_identity()
+            try:
+                config = storage.load_config()
+                if config.security_mode == "maximum":
+                    # Maximum Security: Generate a fresh advertised session peer ID
+                    # and ephemeral keys on each fresh application launch.
+                    # The persistent identity.json on disk is preserved intact.
+                    identity = LocalIdentity.generate()
+                else:
+                    identity = storage.load_or_create_identity()
+            except ConfigurationError as exc:
+                print(f"BitChat startup error: {exc}", file=sys.stderr)
+                print(
+                    "Hint: Check permissions and integrity of ~/.bitchat/ "
+                    "(do not delete identity.json unless resetting your peer ID).",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
 
             server = BLEServer()
             manager = BLEManager(sender_id=identity.peer_id)
@@ -268,6 +278,7 @@ def main() -> None:
                 ble_server=server,
                 storage=storage,
                 nickname=config.nickname,
+                inter_fragment_delay=config.inter_fragment_delay_ms / 1000.0,
                 initial_transport=config.transport,
                 lan_tcp_port=config.lan_tcp_port,
                 lan_discovery_port=config.lan_discovery_port,

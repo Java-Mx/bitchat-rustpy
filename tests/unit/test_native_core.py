@@ -66,13 +66,21 @@ from bitchat.protocol.reassembly import FragmentReassembler
 
 
 def test_native_core_is_loaded_and_version_matches() -> None:
-    """Verify the compiled Rust extension module is loaded and reports version 0.5.0."""
+    """Verify the compiled Rust extension module is loaded and matches package version."""
+    import tomllib
+    from pathlib import Path
+
     from bitchat import __version__
 
+    pyproject_ver = tomllib.loads(
+        (Path(__file__).resolve().parents[2] / "pyproject.toml").read_text(
+            encoding="utf-8"
+        )
+    )["project"]["version"]
     assert HAS_NATIVE_CORE is True
     assert _core is not None
     assert _core.native_core_version() == __version__
-    assert _core.native_core_version() == "0.5.0"
+    assert _core.native_core_version() == pyproject_ver
 
 
 @pytest.mark.parametrize(
