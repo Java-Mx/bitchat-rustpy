@@ -141,26 +141,34 @@ def test_html_parsing_and_internal_references():
 
 
 def test_releases_json_schema_and_checksum_consistency():
-    """Verify that releases.json contains accurate v0.5.0 data and consistent checksums."""
+    """Verify that releases.json matches the authoritative pyproject.toml version and WinGet manifest."""
+    import tomllib
+
+    version = str(
+        tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
+            "project"
+        ]["version"]
+    ).strip()
+
     data_path = WEBSITE_DIR / "assets" / "data" / "releases.json"
     assert data_path.is_file()
 
     with open(data_path, encoding="utf-8") as f:
         data = json.load(f)
 
-    assert data["version"] == "0.5.0"
-    assert data["release_tag"] == "v0.5.0"
+    assert data["version"] == version
+    assert data["release_tag"] == f"v{version}"
     assert len(data["packages"]) >= 7
 
     # Ensure windows installer checksum matches the official WinGet manifest hash
-    # and never reuses historical v0.3.5, v0.4.0, v0.4.1, or v0.4.2 hashes.
+    # and never reuses historical v0.3.5, v0.4.0, v0.4.1, v0.4.2, or v0.5.0 hashes.
     installer_manifest = (
         REPO_ROOT
         / "manifests"
         / "j"
         / "Java-Mx"
         / "BitChat"
-        / "0.5.0"
+        / version
         / "Java-Mx.BitChat.installer.yaml"
     ).read_text(encoding="utf-8")
     manifest_sha = next(
@@ -170,7 +178,7 @@ def test_releases_json_schema_and_checksum_consistency():
     )
 
     win_pkg = next(p for p in data["packages"] if p["id"] == "win-exe")
-    assert win_pkg["filename"] == "BitChat-0.5.0-windows-x64.exe"
+    assert win_pkg["filename"] == f"BitChat-{version}-windows-x64.exe"
     assert (
         len(win_pkg["sha256"]) == 64
         or win_pkg["sha256"] == "PENDING_WINDOWS_CI_BUILD_SHA256"
@@ -179,8 +187,16 @@ def test_releases_json_schema_and_checksum_consistency():
         "6B13585BDBC59F9C09F31E36BD59EC85C7876F2FA4B980F4C0AF2EE222298230",
         "EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541",
         "56CA4F535E9C93AFFAB1571E85B90CAF96C1FFAE3F1FCE3EA8BF5B257488E9CE",
+        "CF126A9E190F12DFD05E7D7CAACCC482DD409978A840C33A59F4656FD91F9E26",
     }
     assert win_pkg["sha256"] == manifest_sha
+
+    # Verify zero obsolete Java-Mx/bitchat-python repository links remain in website HTML/JSON
+    for page in WEBSITE_DIR.glob("*.html"):
+        text = page.read_text(encoding="utf-8")
+        assert "Java-Mx/bitchat-python" not in text, (
+            f"Obsolete repo link Java-Mx/bitchat-python found in {page.name}"
+        )
 
     # Cross-OS CI release artifacts must have either a real 64-char SHA-256
     # (with positive byte size) or the explicit pre-release pending marker.

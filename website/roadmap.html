@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Roadmap — BitChat v0.5.0</title>
-  <meta name="description" content="BitChat engineering roadmap: completed Rust backend milestones through v0.5.0 hybrid stabilization, audited Stage 5 BLE and Stage 6 storage, and future Stage 7 Ratatui + Crossterm native TUI." />
+  <title>Roadmap — BitChat v0.5.1</title>
+  <meta name="description" content="BitChat engineering roadmap: completed Rust backend milestones through v0.5.1 hybrid stabilization, audited Stage 5 BLE and Stage 6 storage, and future Stage 7 Ratatui + Crossterm native TUI." />
   <link rel="canonical" href="https://java-mx.github.io/bitchat-rustpy/roadmap.html" />
   <link rel="icon" type="image/svg+xml" href="assets/img/brand/Bitchat-Icon-Framed.svg" />
   <link rel="alternate icon" type="image/x-icon" href="assets/img/brand/bitchat.ico" />
@@ -21,7 +21,7 @@
     <div class="container nav-inner">
       <a href="index.html" class="brand-link" aria-label="BitChat Home">
         <img src="assets/branding/bitchat-pixel-navbar-dark.svg" alt="BitChat" width="108" height="12" class="brand-wordmark" />
-        <span class="brand-badge">v0.5.0</span>
+        <span class="brand-badge">v0.5.1</span>
       </a>
       <nav aria-label="Primary Navigation">
         <ul class="nav-links">
@@ -36,7 +36,7 @@
         <div class="nav-desktop-actions">
           <a href="docs.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-docs-menu>Documentation</a>
           <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.5.0</a>
+          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.5.1</a>
         </div>
         <div class="mobile-menu-slot" data-glass-menu-toggle>
           <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary glass-btn--icon" aria-label="Open navigation menu" aria-expanded="false">
@@ -58,7 +58,7 @@
       </ul>
       <div class="mobile-nav-actions">
         <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.5.0</a>
+        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.5.1</a>
       </div>
     </div>
   </header>
@@ -113,20 +113,29 @@
           </div>
 
           <div class="roadmap-row">
-            <div><span class="roadmap-stage">Stage 5</span><span class="roadmap-version">v0.3.4 to v0.5.0</span></div>
+            <div><span class="roadmap-stage">Stage 5</span><span class="roadmap-version">v0.3.4 to v0.5.1</span></div>
             <div><span class="roadmap-status roadmap-status--partial">Partially Implemented</span></div>
             <div class="roadmap-body">
               <h3>Native Rust BLE Across Windows, Linux &amp; macOS</h3>
-              <p>Windows WinRT and Linux BlueZ D-Bus Central + Peripheral drivers are active in production. macOS CoreBluetooth capability detection accurately distinguishes absent, powered-off, and powered-on controllers in v0.5.0, while native macOS Central/Peripheral GATT parity remains pending.</p>
+              <p>Windows WinRT and Linux BlueZ D-Bus Central + Peripheral drivers are active in production. macOS CoreBluetooth capability detection accurately distinguishes absent, powered-off, and powered-on controllers, while native macOS Central/Peripheral GATT parity remains pending.</p>
             </div>
           </div>
 
           <div class="roadmap-row">
             <div><span class="roadmap-stage">Stage 6 &amp; Stabilization</span><span class="roadmap-version">v0.5.0</span></div>
-            <div><span class="roadmap-status roadmap-status--active">Active Release</span></div>
+            <div><span class="roadmap-status">Completed</span></div>
             <div class="roadmap-body">
               <h3>Hybrid Rust + Python Stabilization, Stage 6 Storage Hardening &amp; Cleanup</h3>
               <p>Pure-Rust <code>bitchat-core</code> library mode (<code>default-features = false</code>), pre-write Win32 protected DACLs on <code>identity.json</code>, legacy <code>(R,W)</code> ACL upgrade fix (<code>DEF-050-08</code>), fail-closed identity I/O handling, verified <code>PeersScreen</code> trust checks, unified <code>SHA256SUMS.txt</code> releases, and Python/Textual retained as the production frontend.</p>
+            </div>
+          </div>
+
+          <div class="roadmap-row">
+            <div><span class="roadmap-stage">Critical Stabilization</span><span class="roadmap-version">v0.5.1</span></div>
+            <div><span class="roadmap-status roadmap-status--active">Active Release</span></div>
+            <div class="roadmap-body">
+              <h3>Cross-Platform Reliability, Rust LAN Fast-Paths &amp; MSIX Pipeline</h3>
+              <p>Eliminated the <code>PeersScreen</code> mount-race crash, normalized Noise XX peer-ID casing with sequential FIFO DM flushing, isolated LAN/BLE event pump exceptions, hardened corrupt identity backup ACLs, added deterministic Tokio LAN peer task cleanup and non-blocking send/broadcast fast paths, fixed Debian/Flatpak packaging, and introduced the Windows MSIX Store packaging pipeline.</p>
             </div>
           </div>
 
@@ -135,7 +144,7 @@
             <div><span class="roadmap-status roadmap-status--partial">Experimental</span></div>
             <div class="roadmap-body">
               <h3>Isolated Crossterm Native TUI Experiment</h3>
-              <p>Preserved outside the production Cargo workspace as a standalone research reference. Explicitly not part of v0.5.0 releases, installers, WinGet, or official downloads.</p>
+              <p>Preserved outside the production Cargo workspace as a standalone research reference. Explicitly not part of v0.5.x releases, installers, WinGet, or official downloads.</p>
             </div>
           </div>
 
@@ -155,7 +164,7 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top:0;">
-        <span>BitChat Roadmap v0.5.0 — Zero SQLite Policy — MIT License</span>
+        <span>BitChat Roadmap v0.5.1 — Zero SQLite Policy — MIT License</span>
         <nav class="footer-inline-links" aria-label="Footer navigation">
           <a href="index.html">Home</a>
           <a href="downloads.html">Downloads</a>

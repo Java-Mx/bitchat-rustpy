@@ -218,7 +218,12 @@ class Application:
 
             self.ble_manager = BLEManager(sender_id=self.local_identity.peer_id)
 
-        nick = self.config.nickname if self.config else "Anonymous"
+        cfg = self.config
+        nick = cfg.nickname if cfg else "Anonymous"
+        initial_transport = cfg.transport if cfg else "bluetooth"
+        lan_tcp_port = cfg.lan_tcp_port if cfg else 41235
+        lan_discovery_port = cfg.lan_discovery_port if cfg else 41234
+        inter_fragment_delay = (cfg.inter_fragment_delay_ms / 1000.0) if cfg else 0.02
 
         self.coordinator = SessionCoordinator(
             local_identity=self.local_identity,
@@ -229,8 +234,23 @@ class Application:
             on_message_received=self._on_message_received,
             on_peer_status_changed=self._on_peer_status_changed,
             on_handshake_completed=self._on_handshake_completed,
+            inter_fragment_delay=inter_fragment_delay,
+            initial_transport=initial_transport,
+            lan_tcp_port=lan_tcp_port,
+            lan_discovery_port=lan_discovery_port,
         )
+        if cfg is not None:
+            self.coordinator.mesh_router.max_relay_ttl = cfg.max_hops
         return self.coordinator
+
+    @staticmethod
+    def _uses_legacy_python_ble(coord: SessionCoordinator) -> bool:
+        """Return True only when active transport is Python-fallback Bluetooth."""
+        return (
+            coord.active_transport_name == "bluetooth"
+            and coord.ble_manager is not None
+            and not getattr(coord.active_transport, "uses_native_runtime", False)
+        )
 
     def _load_runtime_identity(self) -> LocalIdentity:
         """Select a persistent or per-launch identity from the loaded config."""
@@ -293,12 +313,10 @@ class Application:
         self.stdout.flush()
 
         coord = self._ensure_coordinator()
-        if coord.ble_manager and not getattr(
-            coord.active_transport, "uses_native_runtime", False
-        ):
+        if self._uses_legacy_python_ble(coord):
             self._run_async(coord.ble_manager.connect_peer(target_address))
         else:
-            self._run_async(coord.active_transport.connect_peer(target_address))
+            self._run_async(coord.connect_peer(target_address))
         return True
 
     def _handle_disconnect(self, command: Command) -> bool:
@@ -307,21 +325,17 @@ class Application:
             self.stdout.flush()
             return True
 
-        use_native = bool(
-            getattr(self.coordinator.active_transport, "uses_native_runtime", False)
-        )
+        use_legacy_ble = self._uses_legacy_python_ble(self.coordinator)
         if command.args:
             target = command.args[0]
             self.stdout.write(f"Disconnecting from {target}...\n")
-            if self.coordinator.ble_manager and not use_native:
+            if use_legacy_ble:
                 self._run_async(self.coordinator.ble_manager.disconnect_peer(target))
             else:
-                self._run_async(
-                    self.coordinator.active_transport.disconnect_peer(target)
-                )
+                self._run_async(self.coordinator.disconnect_peer(target))
         else:
             self.stdout.write("Disconnecting all peers...\n")
-            if self.coordinator.ble_manager and not use_native:
+            if use_legacy_ble:
                 self._run_async(self.coordinator.ble_manager.shutdown())
             else:
                 self._run_async(self.coordinator.active_transport.stop())
@@ -333,17 +347,23 @@ class Application:
             self._handle_initialize_chat(command)
 
         coord = self._ensure_coordinator()
-        use_native = bool(getattr(coord.active_transport, "uses_native_runtime", False))
         discovered = (
             coord.ble_manager.discovered_peers
-            if (coord.ble_manager and not use_native)
+            if self._uses_legacy_python_ble(coord)
             else coord.active_transport.discovered_peers
         )
         self.stdout.write(f"Discovered {len(discovered)} BitChat peer(s):\n")
         for addr, peer in discovered.items():
-            name = getattr(peer, "name", None) or "Unknown"
-            rssi = getattr(peer, "rssi", "")
-            self.stdout.write(f"  - {addr} ({name}, {rssi} dBm)\n")
+            name = (
+                getattr(peer, "name", None)
+                or getattr(peer, "nickname", None)
+                or "Unknown"
+            )
+            rssi = getattr(peer, "rssi", None)
+            if rssi is not None:
+                self.stdout.write(f"  - {addr} ({name}, {rssi} dBm)\n")
+            else:
+                self.stdout.write(f"  - {addr} ({name})\n")
         self.stdout.flush()
         return True
 
@@ -353,12 +373,9 @@ class Application:
             self.stdout.flush()
             return True
 
-        use_native = bool(
-            getattr(self.coordinator.active_transport, "uses_native_runtime", False)
-        )
         connected = (
             self.coordinator.ble_manager.connected_peers
-            if (self.coordinator.ble_manager and not use_native)
+            if self._uses_legacy_python_ble(self.coordinator)
             else self.coordinator.active_transport.connected_peers
         )
         self.stdout.write(f"Connected peers ({len(connected)}):\n")

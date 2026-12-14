@@ -71,6 +71,9 @@ jobs:
       - name: Install dependencies (uv sync --all-groups)
         run: uv sync --all-groups
 
+      - name: "Run: cargo clippy (PyO3 bindings)"
+        run: uv run cargo clippy -p bitchat-core --features python -- -D warnings
+
       - name: Verify compiled Rust native extension import and runtime version
         run: uv run python scripts/check_versions.py --check-runtime
 

@@ -26,13 +26,13 @@
     if (osBadge && osTitle) {
       if (os === 'windows') {
         osBadge.textContent = 'Detected OS: Windows (x64)';
-        osTitle.textContent = 'BitChat v0.5.0 for Windows';
+        osTitle.textContent = 'BitChat v0.5.1 for Windows';
       } else if (os === 'linux') {
         osBadge.textContent = 'Detected OS: Linux (x86_64)';
-        osTitle.textContent = 'BitChat v0.5.0 for Linux';
+        osTitle.textContent = 'BitChat v0.5.1 for Linux';
       } else if (os === 'macos') {
         osBadge.textContent = 'Detected OS: macOS (Apple Silicon / Source)';
-        osTitle.textContent = 'BitChat v0.5.0 for macOS';
+        osTitle.textContent = 'BitChat v0.5.1 for macOS';
       }
     }
 

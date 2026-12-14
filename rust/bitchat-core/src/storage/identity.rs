@@ -381,16 +381,20 @@ impl LocalIdentity {
     }
 
     fn load_from_file_classified(path: &Path) -> Result<Self, IdentityReadFailure> {
-        let content = fs::read_to_string(path).map_err(IdentityReadFailure::Io)?;
-        let parsed: IdentityFileJson = serde_json::from_str(&content).map_err(|e| {
+        let mut content = fs::read_to_string(path).map_err(IdentityReadFailure::Io)?;
+        let parsed_res: Result<IdentityFileJson, _> = serde_json::from_str(&content);
+        content.zeroize();
+        let mut parsed = parsed_res.map_err(|e| {
             IdentityReadFailure::Corrupt(CoreError::configuration(format!(
                 "Corrupted identity JSON: {e}"
             )))
         })?;
-        let mut x25519_priv = decode_hex_32(&parsed.x25519_private, "x25519_private")
-            .map_err(IdentityReadFailure::Corrupt)?;
-        let mut ed25519_priv = decode_hex_32(&parsed.ed25519_private, "ed25519_private")
-            .map_err(IdentityReadFailure::Corrupt)?;
+        let x25519_res = decode_hex_32(&parsed.x25519_private, "x25519_private");
+        let ed25519_res = decode_hex_32(&parsed.ed25519_private, "ed25519_private");
+        parsed.x25519_private.zeroize();
+        parsed.ed25519_private.zeroize();
+        let mut x25519_priv = x25519_res.map_err(IdentityReadFailure::Corrupt)?;
+        let mut ed25519_priv = ed25519_res.map_err(IdentityReadFailure::Corrupt)?;
         let identity = Self::from_private_keys(x25519_priv, ed25519_priv, false);
         x25519_priv.zeroize();
         ed25519_priv.zeroize();
@@ -567,8 +571,22 @@ impl LocalIdentity {
                         .file_name()
                         .and_then(|n| n.to_str())
                         .unwrap_or("identity.json");
-                    let backup_path = path.with_file_name(format!("{file_name}.corrupt.{ts}"));
-                    let _ = fs::rename(path, &backup_path);
+                    let mut backup_path = path.with_file_name(format!("{file_name}.corrupt.{ts}"));
+                    if backup_path.exists() {
+                        let nanos = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .map(|d| d.as_nanos())
+                            .unwrap_or(0);
+                        backup_path = path.with_file_name(format!("{file_name}.corrupt.{nanos}"));
+                    }
+                    if let Err(rename_err) = fs::rename(path, &backup_path) {
+                        return Err(CoreError::configuration(format!(
+                            "Failed backing up corrupted identity file {} to {}: {rename_err}",
+                            path.display(),
+                            backup_path.display()
+                        )));
+                    }
+                    let _ = apply_restrictive_permissions(&backup_path);
                     let fresh = Self::generate(false)?;
                     fresh.save_to_file(path)?;
                     return Ok((

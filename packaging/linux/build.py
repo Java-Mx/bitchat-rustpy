@@ -336,7 +336,12 @@ def main() -> int:
             sys.platform.startswith("linux") and bool(shutil.which("flatpak-builder"))
         )
         if should_build:
-            build_flatpak_bundle()
+            bundle = build_flatpak_bundle()
+            if args.build_flatpak and bundle is None:
+                raise RuntimeError(
+                    "Flatpak bundle build was explicitly requested (--build-flatpak) "
+                    "but failed or flatpak-builder was unavailable."
+                )
 
     print(f"=== Linux Packaging finished successfully for BitChat v{version} ===")
     return 0

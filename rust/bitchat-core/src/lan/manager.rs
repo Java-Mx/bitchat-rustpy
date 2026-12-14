@@ -943,6 +943,7 @@ fn prepare_peer_connection(
 
 fn spawn_prepared_peer_tasks(
     state: Arc<Mutex<SharedLanState>>,
+    peer_tasks: &Arc<Mutex<Vec<JoinHandle<()>>>>,
     io: PeerConnectionIo,
     peer_address: String,
     is_inbound: bool,
@@ -962,7 +963,7 @@ fn spawn_prepared_peer_tasks(
     let mut global_shutdown_write = global_shutdown.clone();
     let cancel_tx_from_write = cancel_tx.clone();
 
-    tokio::spawn(async move {
+    let write_handle = tokio::spawn(async move {
         let write_timeout = Duration::from_secs_f64(DEFAULT_WRITE_TIMEOUT_SECS);
         loop {
             tokio::select! {
@@ -1009,7 +1010,7 @@ fn spawn_prepared_peer_tasks(
     let state_read = Arc::clone(&state);
     let addr_read = peer_address;
     let cancel_tx_cleanup = cancel_tx;
-    tokio::spawn(async move {
+    let read_handle = tokio::spawn(async move {
         let read_timeout = Duration::from_secs_f64(read_timeout_secs.max(1.0));
         let mut header = [0u8; HEADER_SIZE];
 
@@ -1152,6 +1153,12 @@ fn spawn_prepared_peer_tasks(
             }
         }
     });
+
+    if let Ok(mut tasks) = peer_tasks.lock() {
+        tasks.retain(|h| !h.is_finished());
+        tasks.push(write_handle);
+        tasks.push(read_handle);
+    }
 }
 
 /// Authoritative Native Rust/Tokio LAN Transport Manager.
@@ -1161,6 +1168,7 @@ pub struct NativeLanTransportManager {
     shutdown_tx: Mutex<Option<watch::Sender<bool>>>,
     discovery_shutdown_tx: Mutex<Option<watch::Sender<bool>>>,
     bg_tasks: Mutex<Vec<JoinHandle<()>>>,
+    peer_tasks: Arc<Mutex<Vec<JoinHandle<()>>>>,
     discovery_tasks: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -1226,12 +1234,14 @@ impl NativeLanTransportManager {
                 let _ = tx.send(true);
             }
         }
-        let handles: Vec<JoinHandle<()>> = self
+        let mut handles: Vec<JoinHandle<()>> = self
             .bg_tasks
             .lock()
             .map(|mut tasks| tasks.drain(..).collect())
             .unwrap_or_default();
-        await_aborted_tasks(handles);
+        if let Ok(mut ptasks) = self.peer_tasks.lock() {
+            handles.extend(ptasks.drain(..));
+        }
 
         if let Ok(mut st) = self.state.lock() {
             let conns: Vec<(String, PeerConnectionEntry)> = st.connections.drain().collect();
@@ -1249,6 +1259,7 @@ impl NativeLanTransportManager {
             st.discovered_peers.clear();
             st.engine_state = "offline".to_string();
         }
+        await_aborted_tasks(handles);
     }
 
     fn start_discovery_internal(&self) -> Result<u16, CoreError> {
@@ -1449,6 +1460,7 @@ impl NativeLanTransportManager {
             shutdown_tx: Mutex::new(None),
             discovery_shutdown_tx: Mutex::new(None),
             bg_tasks: Mutex::new(Vec::new()),
+            peer_tasks: Arc::new(Mutex::new(Vec::new())),
             discovery_tasks: Mutex::new(Vec::new()),
         }
     }
@@ -1529,6 +1541,7 @@ impl NativeLanTransportManager {
 
         // 2. Spawn TCP accept loop
         let state_accept = Arc::clone(&self.state);
+        let peer_tasks_accept = Arc::clone(&self.peer_tasks);
         let shutdown_rx_children = shutdown_rx.clone();
         let accept_handle = rt.spawn(async move {
             loop {
@@ -1614,6 +1627,7 @@ impl NativeLanTransportManager {
                         if let Some(io) = accepted_for_io {
                             spawn_prepared_peer_tasks(
                                 Arc::clone(&state_accept),
+                                &peer_tasks_accept,
                                 io,
                                 peer_addr,
                                 true,
@@ -1905,6 +1919,7 @@ impl NativeLanTransportManager {
         let _rt_guard = rt.enter();
         spawn_prepared_peer_tasks(
             Arc::clone(&state),
+            &self.peer_tasks,
             io_parts,
             parsed_addr.clone(),
             false,
@@ -1935,6 +1950,46 @@ impl NativeLanTransportManager {
         false
     }
 
+    /// Attempt a non-blocking bounded enqueue of `payload` to `address`.
+    ///
+    /// Returns `Ok(true)` if enqueued immediately, `Ok(false)` if the bounded
+    /// per-connection write queue is temporarily full (caller should fall back
+    /// to blocking `send_payload_sync` on a worker thread), or `Err(...)` if
+    /// disconnected/oversized.
+    pub fn try_send_payload_sync(&self, address: &str, payload: &[u8]) -> Result<bool, CoreError> {
+        if payload.len() > MAX_FRAME_SIZE {
+            return Err(CoreError::framing(format!(
+                "Payload length {} exceeds maximum frame size {}",
+                payload.len(),
+                MAX_FRAME_SIZE
+            )));
+        }
+        let addr = address.trim().to_string();
+        let bytes = payload.to_vec();
+        let tx = {
+            let st = self
+                .state
+                .lock()
+                .map_err(|_| CoreError::value_err("LAN state lock poisoned"))?;
+            let resolved = st.find_existing_connection_addr(&addr).ok_or_else(|| {
+                CoreError::value_err(format!("Cannot send: peer {} is not connected", addr))
+            })?;
+            st.connections
+                .get(&resolved)
+                .map(|e| e.writer_tx.clone())
+                .ok_or_else(|| {
+                    CoreError::value_err(format!("Cannot send: peer {} is not connected", addr))
+                })?
+        };
+        match tx.try_send(bytes) {
+            Ok(()) => Ok(true),
+            Err(mpsc::error::TrySendError::Full(_)) => Ok(false),
+            Err(mpsc::error::TrySendError::Closed(_)) => {
+                Err(CoreError::framing("TCP connection closed"))
+            }
+        }
+    }
+
     pub fn send_payload_sync(&self, address: &str, payload: &[u8]) -> Result<(), CoreError> {
         if payload.len() > MAX_FRAME_SIZE {
             return Err(CoreError::framing(format!(
@@ -1960,6 +2015,14 @@ impl NativeLanTransportManager {
                     CoreError::value_err(format!("Cannot send: peer {} is not connected", addr))
                 })?
         };
+        // Fast path: non-blocking bounded enqueue avoids Tokio rt.block_on overhead.
+        let bytes = match tx.try_send(bytes) {
+            Ok(()) => return Ok(()),
+            Err(mpsc::error::TrySendError::Full(returned)) => returned,
+            Err(mpsc::error::TrySendError::Closed(_)) => {
+                return Err(CoreError::framing("TCP connection closed"));
+            }
+        };
         let rt = lan_runtime()?;
         rt.block_on(async move {
             tokio::time::timeout(Duration::from_secs(5), tx.send(bytes))
@@ -1982,7 +2045,6 @@ impl NativeLanTransportManager {
             )));
         }
         let exclude = exclude_address.map(|s| s.trim().to_string());
-        let bytes = payload.to_vec();
         let senders: Vec<mpsc::Sender<Vec<u8>>> = {
             let st = self
                 .state
@@ -2016,17 +2078,13 @@ impl NativeLanTransportManager {
             out
         };
 
-        let rt = lan_runtime()?;
-        let count = rt.block_on(async move {
-            let mut ok = 0usize;
-            for tx in senders {
-                if tx.try_send(bytes.clone()).is_ok() {
-                    ok += 1;
-                }
+        let mut ok = 0usize;
+        for tx in senders {
+            if tx.try_send(payload.to_vec()).is_ok() {
+                ok += 1;
             }
-            ok
-        });
-        Ok(count)
+        }
+        Ok(ok)
     }
 
     pub fn drain_events_rust(&self, max_events: usize) -> Vec<LanRuntimeEvent> {
@@ -2352,6 +2410,13 @@ impl NativeLanTransportManager {
     /// Disconnect an active TCP peer connection cleanly.
     pub fn disconnect_peer(&self, py: Python<'_>, address: &str) -> bool {
         py.detach(|| self.disconnect_peer_sync(address))
+    }
+
+    /// Non-blocking bounded enqueue of an encoded BitChat packet payload.
+    /// Returns `True` if enqueued immediately, `False` if the peer write queue is full.
+    pub fn try_send_payload(&self, address: &str, payload: &[u8]) -> PyResult<bool> {
+        self.try_send_payload_sync(address, payload)
+            .map_err(Into::into)
     }
 
     /// Send an already-encoded BitChat packet payload over an active TCP connection.

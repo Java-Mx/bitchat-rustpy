@@ -1,28 +1,29 @@
-# BitChat Release Engineering Process (`v0.4.0`)
+# BitChat Release Engineering Process (`v0.5.1`)
 
-This document describes the official release process for BitChat (`https://github.com/Java-Mx/bitchat-rustpy`), reflecting the actual build scripts (`packaging/windows/build.py`, `packaging/linux/build.py`) and GitHub Actions workflows (`.github/workflows/ci.yml`, `.github/workflows/build.yml`, `.github/workflows/security.yml`, and `.github/workflows/release.yml`).
+This document describes the official release process for BitChat (`https://github.com/Java-Mx/bitchat-rustpy`), reflecting the actual build scripts (`packaging/windows/build.py`, `packaging/windows/msix/build_msix.py`, `packaging/linux/build.py`) and GitHub Actions workflows (`.github/workflows/ci.yml`, `.github/workflows/build.yml`, `.github/workflows/security.yml`, `.github/workflows/release.yml`, and `.github/workflows/msix-store.yml`).
 
 ---
 
 ## 1. Version Synchronization Locations
 
-BitChat uses Semantic Versioning (`MAJOR.MINOR.PATCH`, currently `0.4.0`). Every release must update the version consistently across the following files:
+BitChat uses Semantic Versioning (`MAJOR.MINOR.PATCH`, currently `0.5.1`). Every release must update the version consistently across the following files:
 
 | File | Field / Location |
 | :--- | :--- |
-| `pyproject.toml` | `[project] version = "0.4.0"` |
-| `src/bitchat/__init__.py` | `__version__ = "0.4.0"` |
-| `Cargo.toml` | `[workspace.package] version = "0.4.0"` (inherited by `rust/bitchat-core/Cargo.toml`) |
+| `pyproject.toml` | `[project] version = "0.5.1"` |
+| `src/bitchat/__init__.py` | `__version__ = "0.5.1"` |
+| `Cargo.toml` | `[workspace.package] version = "0.5.1"` (inherited by `rust/bitchat-core/Cargo.toml` and `rust/bitchat-fw-helper/Cargo.toml`) |
 | `Cargo.lock` & `uv.lock` | Workspace package versions synchronized via `cargo check` and `uv lock` |
-| `packaging/windows/bitchat.iss` | `#define MyAppVersion "0.4.0"` (preserving `AppId={{B17CHA70-B1EC-4E87-99B7-4DA78D0B7001}}`) |
-| `packaging/windows/version_info.txt` | `filevers=(0, 4, 0, 0)`, `prodvers=(0, 4, 0, 0)`, `FileVersion`, `ProductVersion` |
-| `packaging/windows/winget/Java-Mx.BitChat.yaml` & `manifests/j/Java-Mx/BitChat/0.4.0/` | `PackageVersion: 0.4.0`, `PackageIdentifier: Java-Mx.BitChat`, `Moniker: bitchat-rustpy`, `InstallerUrl`, and real Windows CI `InstallerSha256` |
-| `packaging/linux/flatpak/io.github.java_mx.bitchat.metainfo.xml` | `<release version="0.4.0" date="YYYY-MM-DD">` |
-| `packaging/linux/rpm/bitchat.spec` | `Version: 0.4.0` |
-| `packaging/linux/arch/PKGBUILD` | `pkgver=0.4.0` |
-| `packaging/linux/snap/snapcraft.yaml` | `version: '0.4.0'` |
-| `CHANGELOG.md` | Release section header `## [0.4.0] - YYYY-MM-DD` |
-| `README.md`, `docs/DOWNLOAD.md`, `docs/download/index.html`, `website/` | Direct download links, `sudo apt install ./bitchat_0.4.0_amd64.deb`, `BitChat-0.4.0-x86_64.AppImage`, WinGet commands, and verified SHA-256 checksums |
+| `packaging/windows/bitchat.iss` | `#define MyAppVersion "0.5.1"` (preserving `AppId={{B17CHA70-B1EC-4E87-99B7-4DA78D0B7001}}`) |
+| `packaging/windows/version_info.txt` | `filevers=(0, 5, 1, 0)`, `prodvers=(0, 5, 1, 0)`, `FileVersion`, `ProductVersion` |
+| `packaging/windows/msix/AppxManifest.xml.template` | Converted automatically from `0.5.1` to 4-part `0.5.1.0` by `packaging/windows/msix/build_msix.py` |
+| `packaging/windows/winget/Java-Mx.BitChat.yaml` & `manifests/j/Java-Mx/BitChat/0.5.1/` | `PackageVersion: 0.5.1`, `PackageIdentifier: Java-Mx.BitChat`, `Moniker: bitchat-rustpy`, `InstallerUrl`, and real Windows CI `InstallerSha256` |
+| `packaging/linux/flatpak/io.github.java_mx.bitchat.metainfo.xml` | `<release version="0.5.1" date="YYYY-MM-DD">` |
+| `packaging/linux/rpm/bitchat.spec` | `Version: 0.5.1` |
+| `packaging/linux/arch/PKGBUILD` | `pkgver=0.5.1` |
+| `packaging/linux/snap/snapcraft.yaml` | `version: '0.5.1'` |
+| `CHANGELOG.md` | Release section header `## [0.5.1] - YYYY-MM-DD` |
+| `README.md`, `docs/DOWNLOAD.md`, `docs/download/index.html`, `website/` | Direct download links, `sudo apt install ./bitchat_0.5.1_amd64.deb`, `BitChat-0.5.1-x86_64.AppImage`, WinGet commands, and verified SHA-256 checksums |
 
 Automated tests in `tests/unit/test_package.py`, `tests/unit/test_packaging_windows.py`, `tests/unit/test_packaging_linux.py`, and `tests/unit/test_documentation.py` verify that these version strings remain synchronized.
 
@@ -79,13 +80,17 @@ Running `uv run python packaging/linux/build.py --build-flatpak` on Linux x86_64
 1. **Standalone Binary:** Frozen via PyInstaller (`packaging/linux/bitchat.spec`) with `bitchat._bitchat_core` bundled.
 2. **Debian Package (`.deb`):** `dist/bitchat_<version>_amd64.deb` and `.sha256`, including `/usr/bin/bitchat`, desktop launcher, icons, and `postrm` cleanup hooks.
 3. **AppImage:** `dist/BitChat-<version>-x86_64.AppImage` and `.sha256`.
-4. **Flatpak Bundle:** `dist/BitChat-<version>-x86_64.flatpak` and `.sha256` (when `--build-flatpak` is passed and `flatpak-builder` is installed).
+4. **Flatpak Bundle:** `dist/io.github.java_mx.bitchat.flatpak` and `.sha256` (fail-closed when `--build-flatpak` is passed).
+
+### 3.3 Windows MSIX / Microsoft Store Channel (`packaging/windows/msix/build_msix.py`)
+
+Running `.github/workflows/msix-store.yml` (`workflow_dispatch` only) or `uv run python packaging/windows/msix/build_msix.py` produces a Store-ready `.msix` package from the frozen PyInstaller onedir bundle (explicitly excluding `bitchat-fw-helper.exe` for Microsoft Store compliance). Real Store uploads require Partner Center identity/publisher variables, `--store-release`, WACK (`appcert.exe`) validation, and manual owner submission.
 
 ---
 
 ## 4. Automated GitHub Actions Release Workflow (`.github/workflows/release.yml`)
 
-Pushing a version tag matching `v*` (e.g., `git tag -a v0.4.0 -m "Release v0.4.0" && git push origin v0.4.0`) or triggering `workflow_dispatch` on `.github/workflows/release.yml` runs four coordinated jobs:
+Pushing a version tag matching `v*` (e.g., `git tag -a v0.5.1 -m "Release v0.5.1" && git push origin v0.5.1`) or triggering `workflow_dispatch` on `.github/workflows/release.yml` runs four coordinated jobs:
 
 1. **`build-linux` (`ubuntu-latest`, `x86_64`):**
    - Sets up Python 3.12 (`uv`), stable Rust toolchain (`dtolnay/rust-toolchain@stable`), and system packages (`libdbus-1-dev`, `dpkg-dev`, `flatpak-builder`).
@@ -106,18 +111,19 @@ Pushing a version tag matching `v*` (e.g., `git tag -a v0.4.0 -m "Release v0.4.0
 4. **`publish` (`ubuntu-latest`):**
    - Collects all Linux, Windows, and macOS artifacts, generates `.sha256` files for wheels and sdist archives, verifies that all mandatory artifacts exist, and publishes the GitHub Release via `softprops/action-gh-release@v3`.
 
-### Official Release Asset Inventory (`v0.4.0`)
+### Official Release Asset Inventory (`v0.5.1`)
 
-Every official `v0.4.0` release publishes the following verified artifacts and checksums:
+Every official `v0.5.1` release publishes the following verified artifacts and checksums:
 
-1. `BitChat-0.4.0-windows-x64.exe` + `.sha256`
-2. `bitchat_0.4.0_amd64.deb` + `.sha256` (install via `sudo apt install ./bitchat_0.4.0_amd64.deb`)
-3. `BitChat-0.4.0-x86_64.AppImage` + `.sha256` (run via `chmod +x BitChat-0.4.0-x86_64.AppImage && ./BitChat-0.4.0-x86_64.AppImage`)
-4. `BitChat-0.4.0-x86_64.flatpak` + `.sha256` (when Flatpak runtime is available)
-5. `bitchat-0.4.0-cp312-abi3-win_amd64.whl` + `.sha256`
-6. `bitchat-0.4.0-cp312-abi3-linux_x86_64.whl` + `.sha256`
-7. `bitchat-0.4.0-cp312-abi3-macosx_*_arm64.whl` + `.sha256`
-8. `bitchat-0.4.0.tar.gz` + `.sha256`
+1. `BitChat-0.5.1-windows-x64.exe` + `.sha256`
+2. `bitchat_0.5.1_amd64.deb` + `.sha256` (install via `sudo apt install ./bitchat_0.5.1_amd64.deb`)
+3. `BitChat-0.5.1-x86_64.AppImage` + `.sha256` (run via `chmod +x BitChat-0.5.1-x86_64.AppImage && ./BitChat-0.5.1-x86_64.AppImage`)
+4. `io.github.java_mx.bitchat.flatpak` + `.sha256`
+5. `bitchat-0.5.1-cp312-abi3-win_amd64.whl` + `.sha256`
+6. `bitchat-0.5.1-cp312-abi3-linux_x86_64.whl` + `.sha256`
+7. `bitchat-0.5.1-cp312-abi3-macosx_*_arm64.whl` + `.sha256`
+8. `bitchat-0.5.1.tar.gz` + `.sha256`
+9. `Java-Mx.BitChat.yaml` + unified `SHA256SUMS.txt`
 9. `Java-Mx.BitChat.yaml` (WinGet manifest; upstream PR submitted to `microsoft/winget-pkgs` after Windows CI populates the real `.exe` SHA-256)
 
 ---

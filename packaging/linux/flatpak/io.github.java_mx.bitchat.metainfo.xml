@@ -28,6 +28,11 @@
     <binary>bitchat</binary>
   </provides>
   <releases>
+    <release version="0.5.1" date="2026-12-14">
+      <description>
+        <p>Critical stabilization, cross-platform reliability, Rust LAN fast-path optimization, and distribution engineering release (v0.5.1): Fixed the PeersScreen DataTable mount-race crash, normalized Noise XX session peer-ID lookup casing and sequential FIFO direct-message flushing, hardened native LAN and BLE event pump loops with per-event exception isolation, hardened corrupt identity backup permissions and fail-closed OSError classification, added deterministic Tokio peer task cleanup and non-blocking try_send_payload / broadcast_payload fast paths in the Rust LAN core, fixed CLI LAN command routing and startup ConfigurationError handling, corrected Debian package metadata and fail-closed Flatpak build checks, and added Windows MSIX staging/packaging validation.</p>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-12-08">
       <description>
         <p>Hybrid Rust + Python stabilization and release-hardening milestone (v0.5.0): Keeps the authoritative Rust backend (_bitchat_core) and production Python/Textual frontend while isolating the experimental Rust TUI prototype outside the production workspace and release packages. Hardened Stage 6 local identity storage with native Win32 protected DACLs applied prior to writing private key bytes and fail-closed I/O error handling, fixed macOS CoreBluetooth capability detection on headless machines, wired verified contact fingerprint trust checks into PeersScreen, added deterministic AppConfig LAN port-conflict prevention, synchronized live theme updates across active modals, and added unified SHA256SUMS.txt generation to cross-platform releases.</p>

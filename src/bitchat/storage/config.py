@@ -656,10 +656,11 @@ class FileConfigStorage(StorageInterface):
         self._write_lock = threading.Lock()
 
     def _create_corrupt_identity_backup(self) -> Path | None:
-        """Create a backup of corrupted identity.json with timestamp suffix."""
+        """Create a permission-restricted backup of corrupted identity.json."""
         if not self.identity_path.exists():
             return None
         try:
+            raw_bytes = self.identity_path.read_bytes()
             timestamp = int(time.time())
             backup_name = f"{self.identity_path.name}.corrupt.{timestamp}"
             backup_path = self.identity_path.parent / backup_name
@@ -667,29 +668,55 @@ class FileConfigStorage(StorageInterface):
                 timestamp = int(time.time() * 1000)
                 backup_name = f"{self.identity_path.name}.corrupt.{timestamp}"
                 backup_path = self.identity_path.parent / backup_name
-            backup_path.write_bytes(self.identity_path.read_bytes())
+            backup_path.parent.mkdir(parents=True, exist_ok=True)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            if hasattr(os, "O_BINARY"):
+                flags |= os.O_BINARY
+            fd = os.open(str(backup_path), flags, 0o600)
+            try:
+                if os.name == "posix":
+                    os.fchmod(fd, 0o600)
+                elif os.name == "nt":
+                    _restrict_windows_file_acl(backup_path)
+                os.write(fd, raw_bytes)
+                os.fsync(fd)
+            except BaseException:
+                with contextlib.suppress(OSError):
+                    os.close(fd)
+                with contextlib.suppress(OSError):
+                    backup_path.unlink()
+                raise
+            os.close(fd)
             return backup_path
         except OSError:
             return None
 
     def _is_identity_corrupted(self) -> bool:
-        """Check if existing identity.json is present and corrupted."""
+        """Check if existing identity.json is present and structurally corrupted.
+
+        Transient OS/permission errors fail closed (do NOT classify as corruption).
+        """
         if not self.identity_path.exists():
             return False
         try:
             with open(self.identity_path, encoding="utf-8") as f:
                 data = json.load(f)
-            if not isinstance(data, dict):
-                return True
-            x25519_hex = data.get("x25519_private")
-            ed25519_hex = data.get("ed25519_private")
-            if not isinstance(x25519_hex, str) or not isinstance(ed25519_hex, str):
-                return True
+        except OSError:
+            return False
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return True
+        if not isinstance(data, dict):
+            return True
+        x25519_hex = data.get("x25519_private")
+        ed25519_hex = data.get("ed25519_private")
+        if not isinstance(x25519_hex, str) or not isinstance(ed25519_hex, str):
+            return True
+        try:
             x25519_priv = bytes.fromhex(x25519_hex)
             ed25519_priv = bytes.fromhex(ed25519_hex)
             LocalIdentity.from_x25519_private(x25519_priv, ed25519_priv)
             return False
-        except Exception:
+        except (ValueError, InvalidKeyError):
             return True
 
     def load_config(self) -> AppConfig:

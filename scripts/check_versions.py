@@ -275,6 +275,30 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         version,
         "website/roadmap.html brand-badge",
     )
+    for page in (
+        "website/about.html",
+        "website/privacy.html",
+        "website/security.html",
+        "website/terms.html",
+        "website/404.html",
+    ):
+        _expect_regex(
+            page,
+            r'<span class="brand-badge">v([^<]+)</span>',
+            version,
+            f"{page} brand-badge",
+        )
+    _expect_regex(
+        "docs/RELEASE_PROCESS.md",
+        r"^# BitChat Release Engineering Process \(`v([^`]+)`\)",
+        version,
+        "docs/RELEASE_PROCESS.md heading version",
+    )
+    msix_tpl = _read_text("packaging/windows/msix/AppxManifest.xml.template")
+    if 'Version="{msix_version}"' not in msix_tpl:
+        raise AssertionError(
+            'packaging/windows/msix/AppxManifest.xml.template missing Version="{msix_version}" placeholder'
+        )
     _expect_regex(
         "README.md",
         r"\*\*What's New in `v(\d+\.\d+\.\d+)`:\*\*",
