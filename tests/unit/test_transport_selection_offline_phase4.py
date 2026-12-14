@@ -26,6 +26,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from bitchat.network.transport import LANTransport
@@ -82,6 +83,20 @@ def make_test_coordinator(
     )
 
 
+async def _wait_for_condition(
+    pilot: Any,
+    predicate: Callable[[], bool],
+    *,
+    max_steps: int = 40,
+    step_delay: float = 0.05,
+) -> None:
+    """Pump Textual events until an async modal task completes on slower CI runners."""
+    for _ in range(max_steps):
+        await pilot.pause(step_delay)
+        if predicate():
+            return
+
+
 @pytest.mark.asyncio
 async def test_scenario_1_select_option_3_enters_offline_mode(
     local_identity: LocalIdentity, mock_storage: FileConfigStorage
@@ -101,7 +116,10 @@ async def test_scenario_1_select_option_3_enters_offline_mode(
 
         # Select Option 3 (Offline Mode)
         app.screen.action_select_offline()
-        await pilot.pause()
+        await _wait_for_condition(
+            pilot,
+            lambda: not isinstance(app.screen, ConnectionModal) and coord.offline_mode,
+        )
 
         # Modal dismissed into chat, no error modals
         assert not isinstance(app.screen, ConnectionModal)
@@ -168,7 +186,10 @@ async def test_scenario_4_option_3_no_bluetooth_recovery_dialog(
         assert isinstance(app.screen, ConnectionModal)
 
         app.screen.action_select_offline()
-        await pilot.pause()
+        await _wait_for_condition(
+            pilot,
+            lambda: not isinstance(app.screen, ConnectionModal) and coord.offline_mode,
+        )
 
         # Check all screens in stack - none may be BLEErrorModal
         assert not any(isinstance(s, BLEErrorModal) for s in app._screen_stack)
@@ -199,10 +220,9 @@ async def test_scenario_5_option_1_ble_failure_shows_recovery_dialog(
 
             # Option 1 explicitly chosen
             app.screen.action_select_ble()
-            for _ in range(5):
-                await pilot.pause()
-                if isinstance(app.screen, BLEErrorModal):
-                    break
+            await _wait_for_condition(
+                pilot, lambda: isinstance(app.screen, BLEErrorModal)
+            )
 
             # Recovery dialog presented
             assert isinstance(app.screen, BLEErrorModal)
@@ -254,7 +274,13 @@ async def test_scenario_6_option_1_working_ble_no_error_dialog(
             assert isinstance(app.screen, ConnectionModal)
 
             app.screen.action_select_ble()
-            await pilot.pause()
+            await _wait_for_condition(
+                pilot,
+                lambda: (
+                    not isinstance(app.screen, ConnectionModal)
+                    and coord.active_transport_name == "bluetooth"
+                ),
+            )
 
             # Enters chat cleanly without error modal
             assert not isinstance(app.screen, BLEErrorModal)
@@ -288,7 +314,13 @@ async def test_scenario_7_option_2_starts_lan_without_ble(
 
             # Choose Option 2 (LAN)
             app.screen.action_select_lan()
-            await pilot.pause()
+            await _wait_for_condition(
+                pilot,
+                lambda: (
+                    not isinstance(app.screen, ConnectionModal)
+                    and coord.active_transport_name == "lan"
+                ),
+            )
 
             # LAN started, Bluetooth NEVER started
             assert coord.active_transport_name == "lan"
