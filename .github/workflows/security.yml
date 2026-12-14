@@ -30,6 +30,9 @@ jobs:
   audit:
     name: Dependency Audit (Python & Rust Supply Chain)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
