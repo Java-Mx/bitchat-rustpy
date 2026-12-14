@@ -83,6 +83,8 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/bitchat.svg
 
 %changelog
+* Mon Dec 14 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.5.1-1
+- Stabilization release (v0.5.1): fixed PeersScreen DataTable mount-race crash, normalized Noise XX peer-ID casing and sequential FIFO DM flush, isolated native LAN/BLE event pump exceptions, hardened corrupt identity backup ACLs and fail-closed OSError handling, added deterministic Tokio peer task cleanup and non-blocking Rust LAN send/broadcast fast paths, fixed CLI LAN routing and Debian/Flatpak packaging, and added Windows MSIX Store pipeline
 * Tue Dec 08 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.5.0-1
 - Hybrid stabilization release (v0.5.0): hardened Stage 6 Win32 DACL identity storage and fail-closed I/O recovery, accurate macOS Bluetooth capability probe, PeersScreen trust/fingerprint verification integrity, AppConfig LAN port-conflict guard, modal live theme refresh, unified SHA256SUMS.txt releases, and isolated experimental Rust TUI prototype
 * Mon Dec 07 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.4.2-1

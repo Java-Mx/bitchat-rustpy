@@ -1,4 +1,4 @@
-# BitChat Development Guide (`v0.4.0`)
+# BitChat Development Guide (`v0.5.1`)
 
 ## 1. Prerequisites & Environment Setup
 
@@ -117,6 +117,7 @@ uv run --no-sync pytest tests/e2e/
 ```bash
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+uv run --no-sync cargo clippy -p bitchat-core --features python -- -D warnings
 cargo test --workspace --no-default-features
 ```
 

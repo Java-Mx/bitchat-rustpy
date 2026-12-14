@@ -100,6 +100,12 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         "FileVersion",
     )
     _expect_regex(
+        "rust/bitchat-fw-helper/bitchat-fw-helper.manifest",
+        r'<assemblyIdentity[^>]*\bversion="([^"]+)"',
+        f"{version}.0",
+        "bitchat-fw-helper.manifest assemblyIdentity version",
+    )
+    _expect_regex(
         "packaging/windows/assets.py",
         r'def\s+ensure_windows_assets\(version:\s*str\s*=\s*"([^"]+)"\)',
         version,
@@ -428,11 +434,250 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         "PRIVACY_POLICY.md Applicable Release",
     )
     _expect_regex(
+        "PRIVACY_POLICY.md",
+        r"not\*\* saved to disk in `v([^`]+)`\.",
+        version,
+        "PRIVACY_POLICY.md ephemeral chat history version",
+    )
+    _expect_regex(
         "TERMS_OF_USE.md",
         r"^\*\*Applicable Release:\*\*\s*BitChat\s*`v([^`]+)`",
         version,
         "TERMS_OF_USE.md Applicable Release",
     )
+    _expect_regex(
+        "TERMS_OF_USE.md",
+        r"open-source engineering project \(`v([^`]+)`\):",
+        version,
+        "TERMS_OF_USE.md Section 6 project version",
+    )
+    _expect_regex(
+        "TERMS_OF_USE.md",
+        r"not persisted to disk in `v([^`]+)`\.",
+        version,
+        "TERMS_OF_USE.md Section 7 ephemeral history version",
+    )
+
+    # Active security, support, index, developer, requirements, protocol & uninstallation docs
+    _expect_regex(
+        "SECURITY.md",
+        r"^\|\s*\*\*`([^`]+)`\s*\(`main`\)\*\*\s*\|",
+        version,
+        "SECURITY.md supported version table row",
+    )
+    _expect_regex(
+        "SECURITY.md",
+        r"^\|\s*`<\s*([^`]+)`\s*\|\s*❌ No",
+        version,
+        "SECURITY.md unsupported threshold row",
+    )
+    _expect_regex(
+        "SECURITY.md",
+        r"BitChat `v([^`]+)` has \*\*not\*\* undergone",
+        version,
+        "SECURITY.md audit status version",
+    )
+    _expect_regex(
+        "SECURITY.md",
+        r"^### 5\.1 Implemented Protections \(`v([^`]+)`\)",
+        version,
+        "SECURITY.md Section 5.1 heading version",
+    )
+    _expect_regex(
+        "SUPPORT.md",
+        r"official support guide for \*\*BitChat\*\* \(`v([^`]+)`\)\.",
+        version,
+        "SUPPORT.md intro version",
+    )
+    _expect_regex(
+        "docs/INDEX.md",
+        r"central documentation index for \*\*BitChat\*\* \(`v([^`]+)`\)",
+        version,
+        "docs/INDEX.md intro version",
+    )
+    _expect_regex(
+        "docs/INDEX.md",
+        r"package formats for `v([^`]+)`\.",
+        version,
+        "docs/INDEX.md DOWNLOAD.md entry version",
+    )
+    _expect_regex(
+        "docs/INDEX.md",
+        r"detailed changelog through `v([^`]+)`\.",
+        version,
+        "docs/INDEX.md CHANGELOG.md entry version",
+    )
+    _expect_regex(
+        "docs/INDEX.md",
+        r"current `v([^`]+)` implementation status\.",
+        version,
+        "docs/INDEX.md REQUIREMENTS.md entry version",
+    )
+    _expect_regex(
+        "docs/INDEX.md",
+        r"BitChat RustPy \(`v([^`]+)`\) and external",
+        version,
+        "docs/INDEX.md COMPATIBILITY.md entry version",
+    )
+    _expect_regex(
+        "docs/DEVELOPMENT.md",
+        r"^# BitChat Development Guide \(`v([^`]+)`\)",
+        version,
+        "docs/DEVELOPMENT.md heading version",
+    )
+    _expect_regex(
+        "docs/REQUIREMENTS.md",
+        r"^# BitChat — System Requirements & Feature Status \(`v([^`]+)`\)",
+        version,
+        "docs/REQUIREMENTS.md heading version",
+    )
+    _expect_all_regex(
+        "docs/REQUIREMENTS.md",
+        r"\|\s*Status \(`v([^`]+)`\)\s*\|",
+        version,
+        "docs/REQUIREMENTS.md table status column versions",
+    )
+    _expect_regex(
+        "docs/UNINSTALLATION.md",
+        r"^# Uninstalling BitChat \(`v([^`]+)`\)",
+        version,
+        "docs/UNINSTALLATION.md heading version",
+    )
+    _expect_regex(
+        "docs/UNINSTALLATION.md",
+        r"BitChat-([^\s-]+)-x86_64\.AppImage",
+        version,
+        "docs/UNINSTALLATION.md AppImage filename version",
+    )
+    _expect_regex(
+        "docs/protocol/COMPATIBILITY.md",
+        r"^# BitChat Protocol Interoperability & Compatibility \(`v([^`]+)`\)",
+        version,
+        "docs/protocol/COMPATIBILITY.md heading version",
+    )
+    _expect_regex(
+        "docs/protocol/OVERVIEW.md",
+        r"^# BitChat Protocol Overview \(`v([^`]+)`\)",
+        version,
+        "docs/protocol/OVERVIEW.md heading version",
+    )
+    _expect_regex(
+        "docs/protocol/OVERVIEW.md",
+        r"^## Actual Module Architecture Mapping \(`v([^`]+)`\)",
+        version,
+        "docs/protocol/OVERVIEW.md architecture table version",
+    )
+    _expect_regex(
+        "docs/protocol/ROUTING.md",
+        r"^## 11\. Store-and-Forward & Routing Scope \(`v([^`]+)`\)",
+        version,
+        "docs/protocol/ROUTING.md scope heading version",
+    )
+    _expect_regex(
+        "docs/security/CRYPTOGRAPHY.md",
+        r"In `bitchat-rustpy` `v([^`]+)`, persistent cryptographic identity keys",
+        version,
+        "docs/security/CRYPTOGRAPHY.md storage version",
+    )
+    _expect_regex(
+        "docs/security/DATA_HANDLING.md",
+        r"^# Technical Data Handling & Storage Inventory \(`v([^`]+)`\)",
+        version,
+        "docs/security/DATA_HANDLING.md heading version",
+    )
+    _expect_regex(
+        "docs/security/DATA_HANDLING.md",
+        r"passphrase at rest in `v([^`]+)`\.",
+        version,
+        "docs/security/DATA_HANDLING.md at-rest status version",
+    )
+    _expect_regex(
+        "docs/security/NOISE.md",
+        r"^## 9\. Native Rust \(`rust/bitchat-core`\) & Authoritative Session Ownership \(`v([^`]+)`\)",
+        version,
+        "docs/security/NOISE.md Section 9 heading version",
+    )
+
+    # RPM changelog top entry & GitHub issue/release templates
+    _expect_regex(
+        "packaging/linux/rpm/bitchat.spec",
+        r"^%changelog\s*\n\*\s+[^\n]+-\s+([^\s-]+)-1\b",
+        version,
+        "RPM spec %changelog top entry version",
+    )
+    _expect_regex(
+        ".github/ISSUE_TEMPLATE/bug_report.md",
+        r"e\.g\.,\s*([0-9]+\.[0-9]+\.[0-9]+)\s*\(run `bitchat --version`\)",
+        version,
+        "bug_report.md example BitChat version",
+    )
+    _expect_regex(
+        ".github/ISSUE_TEMPLATE/interoperability_issue.md",
+        r"e\.g\.,\s*([0-9]+\.[0-9]+\.[0-9]+)\s*\(run `bitchat --version`\)",
+        version,
+        "interoperability_issue.md example BitChat version",
+    )
+
+    # Website JS/TS sources & interactive CTAs
+    _expect_all_regex(
+        "website/index.html",
+        r"(?:Download|Get) v(\d+\.\d+\.\d+)",
+        version,
+        "website/index.html CTA version labels",
+    )
+    _expect_regex(
+        "website/docs.html",
+        r"and v(\d+\.\d+\.\d+) release &amp; audit reports\.",
+        version,
+        "website/docs.html meta description version",
+    )
+    _expect_all_regex(
+        "website/assets/js/downloads.js",
+        r"BitChat v(\d+\.\d+\.\d+) for ",
+        version,
+        "website/assets/js/downloads.js OS heading versions",
+    )
+    _expect_regex(
+        "website/assets/js/main.js",
+        r"In v(\d+\.\d+\.\d+), Python/Textual remains",
+        version,
+        "website/assets/js/main.js presentation layer version",
+    )
+    _expect_regex(
+        "website/assets/js/main.js",
+        r"bitchat (\d+\.\d+\.\d+) matches _bitchat_core",
+        version,
+        "website/assets/js/main.js FFI version parity label",
+    )
+    web_pkg = json.loads(_read_text("website-src/package.json"))
+    if web_pkg.get("version") != version:
+        raise AssertionError(
+            f"website-src/package.json version={web_pkg.get('version')!r} != {version!r}"
+        )
+    _expect_regex(
+        "website-src/src/releases.ts",
+        r"^\s*version:\s*'([^']+)'",
+        version,
+        "website-src/src/releases.ts FALLBACK_CATALOG version",
+    )
+
+    # Lockfile synchronization (Cargo.lock & uv.lock)
+    cargo_lock = _read_text("Cargo.lock")
+    for crate_name in ("bitchat-core", "bitchat-fw-helper"):
+        crate_match = re.search(
+            rf'name = "{re.escape(crate_name)}"\s*\nversion = "([^"]+)"',
+            cargo_lock,
+        )
+        if crate_match is None or crate_match.group(1) != version:
+            found = crate_match.group(1) if crate_match else None
+            raise AssertionError(
+                f"Cargo.lock {crate_name} version={found!r} != {version!r}"
+            )
+    uv_lock = _read_text("uv.lock")
+    uv_match = re.search(r'name = "bitchat"\s*\nversion = "([^"]+)"', uv_lock)
+    if uv_match is None or uv_match.group(1) != version:
+        found = uv_match.group(1) if uv_match else None
+        raise AssertionError(f"uv.lock bitchat version={found!r} != {version!r}")
 
     if check_runtime:
         import bitchat

@@ -1,6 +1,6 @@
-# BitChat Application Screenshots
+# BitChat Application Screenshots (Historical `v0.1.0` Gallery)
 
-Screenshots captured directly from the running BitChat application in its terminal user interface (TUI) on Ubuntu Linux (`x86_64`, CPython 3.14, BlueZ 5.77).
+> **Historical Capture Note:** The PNG screenshots below are archival captures from the initial `v0.1.0` release showing the original TUI header (`BitChat v0.1.0`) on Ubuntu Linux (`x86_64`, CPython 3.14, BlueZ 5.77). For the current `v0.5.1` interface (Home Screen, 8-category Settings redesign, Platinum Black theme, and System Telemetry), see the live demonstration GIF/MP4 in [`README.md`](README.md).
 
 ---
 

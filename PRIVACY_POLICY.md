@@ -55,7 +55,7 @@ By default, BitChat stores local state inside the `.bitchat` directory in your u
 
 The following runtime structures exist **only in volatile memory (RAM)** while BitChat is running and are discarded when you exit the application:
 
-- **Chat Message History:** Sent and received chat messages displayed in the terminal UI are held in memory only and are **not** saved to disk in `v0.5.0`.
+- **Chat Message History:** Sent and received chat messages displayed in the terminal UI are held in memory only and are **not** saved to disk in `v0.5.1`.
 - **Noise XX Session State:** Ephemeral X25519 handshake keys, HMAC-SHA256 chaining keys, and ChaCha20-Poly1305 / AES-256-GCM symmetric cipher states (`NoiseSession`).
 - **Mesh & Reassembly Buffers:** The `PacketDeduplicator` (`NativePacketDeduplicator`) cache, `FragmentReassembler` (`NativeFragmentReassembler`) state for multi-part packets, and the `StoreAndForwardQueue` (bounded to at most 100 packets / 256 KB total, 20 packets per peer, with a 300-second time-to-live).
 
