@@ -16,6 +16,6 @@ ReleaseDate: 2026-12-14
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/BitChat-0.5.1-windows-x64.exe
-    InstallerSha256: PENDING_WINDOWS_CI_BUILD_SHA256
+    InstallerSha256: 98B6538140CAC62F4ADCE2F3FD4714FEF7B2F4351E4C2D2773830E54D79C551E
 ManifestType: installer
 ManifestVersion: 1.28.0

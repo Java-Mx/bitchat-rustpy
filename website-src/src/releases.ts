@@ -62,7 +62,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Windows (x64)',
       filename: 'BitChat-0.5.1-windows-x64.exe',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/BitChat-0.5.1-windows-x64.exe',
-      sizeLabel: '',
+      sizeLabel: '15.79 MB',
       note: 'Windows 10/11 x64 Inno Setup (user scope, unsigned). WinGet: winget install bitchat-rustpy',
     },
     {
@@ -77,7 +77,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Debian / Ubuntu (.deb)',
       filename: 'bitchat_0.5.1_amd64.deb',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/bitchat_0.5.1_amd64.deb',
-      sizeLabel: '',
+      sizeLabel: '14.99 MB',
       note: 'For Debian, Ubuntu, and Debian-based Linux distributions. Install: sudo apt install ./bitchat_0.5.1_amd64.deb',
     },
     {
@@ -92,7 +92,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Linux Portable',
       filename: 'BitChat-0.5.1-x86_64.AppImage',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/BitChat-0.5.1-x86_64.AppImage',
-      sizeLabel: '',
+      sizeLabel: '16.85 MB',
       note: 'Portable x86_64 executable for Linux distributions. Run: chmod +x BitChat-0.5.1-x86_64.AppImage && ./BitChat-0.5.1-x86_64.AppImage',
     },
     {
@@ -107,7 +107,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Linux Flatpak',
       filename: 'io.github.java_mx.bitchat.flatpak',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/io.github.java_mx.bitchat.flatpak',
-      sizeLabel: '',
+      sizeLabel: '14.28 MB',
       note: 'Sandboxed x86_64 Flatpak bundle. Install: flatpak install --user io.github.java_mx.bitchat.flatpak',
     },
     {
@@ -122,7 +122,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download macOS (arm64)',
       filename: 'bitchat-0.5.1-cp312-abi3-macosx_11_0_arm64.whl',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/bitchat-0.5.1-cp312-abi3-macosx_11_0_arm64.whl',
-      sizeLabel: '',
+      sizeLabel: '1.41 MB',
       note: 'LAN & Offline active; BLE Central experimental; no BLE Peripheral or .dmg/.pkg installer in v0.5.1.',
     },
     {
@@ -137,7 +137,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Windows (x64)',
       filename: 'bitchat-0.5.1-cp312-abi3-win_amd64.whl',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/bitchat-0.5.1-cp312-abi3-win_amd64.whl',
-      sizeLabel: '',
+      sizeLabel: '1.64 MB',
       note: 'Prebuilt Python 3.12+ ABI3 wheel for Windows x64. Install: pip install bitchat-0.5.1-cp312-abi3-win_amd64.whl',
     },
     {
@@ -152,7 +152,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Linux (x86_64)',
       filename: 'bitchat-0.5.1-cp312-abi3-linux_x86_64.whl',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/bitchat-0.5.1-cp312-abi3-linux_x86_64.whl',
-      sizeLabel: '',
+      sizeLabel: '2.47 MB',
       note: 'Prebuilt Python 3.12+ ABI3 wheel for Linux x86_64. Install: pip install bitchat-0.5.1-cp312-abi3-linux_x86_64.whl',
     },
     {
@@ -167,7 +167,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Source',
       filename: 'bitchat-0.5.1.tar.gz',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/bitchat-0.5.1.tar.gz',
-      sizeLabel: '',
+      sizeLabel: '511.01 KB',
       note: 'Full Python + Rust source archive (requires Python 3.12+ and Rust toolchain).',
     },
   ],
