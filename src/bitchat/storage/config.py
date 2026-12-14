@@ -669,9 +669,7 @@ class FileConfigStorage(StorageInterface):
                 backup_name = f"{self.identity_path.name}.corrupt.{timestamp}"
                 backup_path = self.identity_path.parent / backup_name
             backup_path.parent.mkdir(parents=True, exist_ok=True)
-            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-            if hasattr(os, "O_BINARY"):
-                flags |= os.O_BINARY
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
             fd = os.open(str(backup_path), flags, 0o600)
             try:
                 if os.name == "posix":
