@@ -10,8 +10,8 @@ Security fixes are applied to the latest release on the `main` branch. Earlier p
 
 | Version | Supported | Status |
 | :--- | :--- | :--- |
-| **`0.4.0` (`main`)** | ✅ Yes | Current release (Hybrid Python + Rust `bitchat._bitchat_core` — Authoritative Rust Noise XX & Protocol Engine) |
-| `< 0.4.0` | ❌ No | Upgrade to `0.4.0` |
+| **`0.5.1` (`main`)** | ✅ Yes | Current release (Hybrid Python/Textual Frontend + Authoritative Rust `bitchat._bitchat_core` Backend) |
+| `< 0.5.1` | ❌ No | Upgrade to `0.5.1` |
 
 ---
 
@@ -47,7 +47,7 @@ We ask researchers to act in good faith, avoid disrupting other users' devices o
 
 ## 3. Audit Status
 
-> **Important Notice:** BitChat `v0.4.0` has **not** undergone an independent third-party cryptographic or security audit. While the codebase uses standard cryptographic primitives and automated test suites, it should not be relied upon for life-safety, critical infrastructure, or high-threat adversarial operations.
+> **Important Notice:** BitChat `v0.5.1` has **not** undergone an independent third-party cryptographic or security audit. While the codebase uses standard cryptographic primitives and automated test suites, it should not be relied upon for life-safety, critical infrastructure, or high-threat adversarial operations.
 
 ---
 
@@ -55,9 +55,9 @@ We ask researchers to act in good faith, avoid disrupting other users' devices o
 
 ### 4.1 In Scope
 
-- **Cryptographic Implementation (`src/bitchat/crypto/`):** `Noise_XX_25519_ChaChaPoly_SHA256` handshake state machine, session cipher state (`ChaCha20-Poly1305` with 1024-entry replay window), channel/symmetric `AES-256-GCM`, `X25519` key agreement, `Ed25519` signature verification, `HKDF-SHA256`, `PBKDF2-HMAC-SHA256`, and peer ID / public key binding checks.
-- **Rust Native Extension (`rust/bitchat-core/`):** Binary packet header encoding/decoding (`encode_packet_raw`, `decode_packet_raw`), block padding (`pad_packet_data`, `unpad_packet_data`), fragmentation, bounded fragment reassembly (`NativeFragmentReassembler`), TCP stream framing (`NativeStreamFramer`), deduplication (`NativePacketDeduplicator`), and per-peer rate limiting (`NativePeerRateLimiter`) across the PyO3 FFI boundary.
-- **Python Protocol & Mesh Fallback (`src/bitchat/protocol/`, `src/bitchat/mesh/`):** Any discrepancy, parser crash, or memory exhaustion vulnerability in packet decoding, fragmentation, reassembly, or multi-hop routing.
+- **Cryptographic Implementation (`rust/bitchat-core/src/{crypto,noise}.rs` & `src/bitchat/crypto/`):** `Noise_XX_25519_ChaChaPoly_SHA256` handshake state machine, session cipher state (`ChaCha20-Poly1305` with 1024-entry replay window), channel/symmetric `AES-256-GCM`, `X25519` key agreement, `Ed25519` signature verification, `HKDF-SHA256`, `PBKDF2-HMAC-SHA256`, and peer ID / public key binding checks.
+- **Rust Native Extension (`rust/bitchat-core/`):** Binary packet header encoding/decoding (`encode_packet_raw`, `decode_packet_raw`), block padding (`pad_packet_data`, `unpad_packet_data`), fragmentation, bounded fragment reassembly (`NativeFragmentReassembler`), TCP stream framing (`NativeStreamFramer`), deduplication (`NativePacketDeduplicator`), per-peer rate limiting (`NativePeerRateLimiter`), native BLE/LAN transports, and core application logic (`NativeApplicationBackend`) across the PyO3 FFI boundary.
+- **Python Facades & Fail-Closed Core Loader (`src/bitchat/_native.py`, `src/bitchat/protocol/`, `src/bitchat/mesh/`):** Any discrepancy, parser crash, or memory exhaustion vulnerability across the fail-closed PyO3 bridge or typed Python wrappers (production pure-Python crypto/protocol fallbacks were removed in `v0.4.0`).
 - **BLE & LAN Transports (`src/bitchat/ble/`, `src/bitchat/network/`):** Length-prefixed TCP stream framing (`BC\x01\x00` + 4-byte length, `MAX_FRAME_SIZE = 65536`), UDP discovery beacon parsing (`MAX_DISCOVERY_PACKET_SIZE = 1024`), rate limiting, and connection bounds (`MAX_CONCURRENT_CONNECTIONS = 32`).
 - **Local Storage, Logging & Uninstaller (`src/bitchat/storage/`, `src/bitchat/logging/`, `src/bitchat/platform/uninstaller.py`):** File permissions (`0600` on POSIX, current-user DACL on Windows), atomic writes, log secret redaction (`SensitiveDataFilter`), and safe `PATH`/file removal logic.
 - **Packaging & Release Workflows (`packaging/`, `.github/workflows/`):** Supply-chain integrity, installer privilege boundaries, and build script safety.
@@ -76,7 +76,7 @@ We ask researchers to act in good faith, avoid disrupting other users' devices o
 
 To help users and auditors evaluate BitChat accurately, the table below distinguishes what is implemented and tested today from known limitations, unverified assumptions, and planned future work:
 
-### 5.1 Implemented Protections (`v0.4.0`)
+### 5.1 Implemented Protections (`v0.5.1`)
 
 - **Authoritative Native Rust Noise XX & Cryptographic Engine:** Direct peer sessions execute `Noise_XX_25519_ChaChaPoly_SHA256` inside `rust/bitchat-core` (`NativeNoiseSession`, `NativeHandshakeStateMachine`, `NativeNoiseCipherState`) with `zeroize::ZeroizeOnDrop` on private keys, chaining keys, and session cipher states, and no raw session key copy held eagerly in Python.
 - **Authenticated Encryption, Strict Replay Protection & Nonce Exhaustion Guard:** Established Noise sessions encrypt payloads with `ChaCha20-Poly1305` using 4-byte little-endian counter prefixes, enforce a 1,024-entry sliding replay window (including nonce `0` with no replay exception), never advance the replay window on failed AEAD decryption, and fail closed before `u32::MAX` nonce overflow. Channel/legacy symmetric encryption uses `AES-256-GCM` with 96-bit OS CSPRNG nonces.
@@ -88,27 +88,27 @@ To help users and auditors evaluate BitChat accurately, the table below distingu
   - Store-and-forward queue bounded to `100` packets total, `20` packets per peer, `256 KB` total memory, and `300.0` seconds TTL.
   - Mesh peer rate limiter bounded to `50` packets/sec per peer (`NativePeerRateLimiter`), and deduplicator bounded to `1,000` entries with `300.0` seconds TTL (`NativePacketDeduplicator`).
   - LAN server bounded to `32` concurrent TCP connections (`MAX_CONCURRENT_CONNECTIONS`), `65,536`-byte maximum TCP frame length, and `10` UDP discovery packets/sec per IP (`MAX_DISCOVERY_RATE_PER_IP`).
-- **Restricted Identity File Permissions:** `~/.bitchat/identity.json` is written atomically with `0600` permissions on POSIX and a protected current-user-only DACL (`SetNamedSecurityInfoW`) on Windows, guarded by an advisory file lock (`identity.json.lock`).
+- **Restricted Identity File Permissions & Hardened Corrupt Backups:** `~/.bitchat/identity.json` is written atomically with `0600` permissions on POSIX and a protected current-user-only DACL (`SetNamedSecurityInfoW`) applied **before** writing key bytes on Windows, guarded by an advisory file lock (`identity.json.lock`). Corrupt identity backups are likewise pre-restricted before writing bytes, and transient OS I/O errors fail closed without overwriting valid identities.
 - **Diagnostic Log Redaction:** `SensitiveDataFilter` automatically redacts 64-character hex strings, bearer tokens, and secret key-value pairs before writing to `bitchat.log`.
 
 ### 5.2 Automated Security & Correctness Tests
 
 - Cryptographic unit tests covering `X25519`, `Ed25519`, `ChaCha20-Poly1305`, `AES-256-GCM`, `HKDF-SHA256`, `PBKDF2`, `LocalIdentity`, and full 3-message `Noise_XX` handshakes (including tampered ciphertext, wrong static keys, and out-of-order/replayed nonces).
 - Adversarial boundary tests (`tests/e2e/`, `tests/protocol/test_defensive_bounds.py`, `tests/stress/`) and differential equivalence tests (`tests/unit/test_native_core.py`) verifying identical behavior between the Rust `bitchat._bitchat_core` extension and the Python reference implementation across valid, truncated, and malformed inputs.
-- Automated CI security gates (`.github/workflows/security.yml`) running `pip-audit` against locked dependencies and `bandit` static analysis on `src/bitchat`.
+- Automated CI security gates (`.github/workflows/security.yml`) running runtime dependency isolation verification (ensuring Python `cryptography`, Rust `snow`, and `proptest` stay dev-only), `pip-audit` against locked Python dependencies, `rustsec/audit-check` (`cargo-audit`) against `Cargo.lock`, and GitHub Dependency Review on pull requests.
 
 ### 5.3 Known Security Limitations
 
 1. **Unencrypted Outer Routing Headers:** The outer BitChat binary packet header (`version`, `message_type`, `ttl`, `timestamp`, `flags`, `payload_len`, `sender_id`, and optional `recipient_id`) is transmitted in plaintext so intermediate nodes can route, deduplicate, and reassemble packets (though PKCS#7-style block padding to `256`/`512`/`1024`/`2048` bytes obscures exact payload lengths). Passive observers in radio range or on the same LAN can observe sender/recipient IDs and timing.
 2. **Public Broadcast Messages (`0x04 Message`):** Messages sent to the public broadcast channel (`recipient_id = ffffffffffffffff`) are not encrypted for a specific peer and can be read by any connected peer within hop range.
 3. **Unencrypted Private Keys at Rest:** `~/.bitchat/identity.json` stores `x25519_private` and `ed25519_private` as hexadecimal strings protected by OS file permissions (`0600` / Windows user DACL), not encrypted with a user passphrase or hardware security module (TPM / OS keychain).
-4. **Python Memory Zeroization Limits:** In native Rust (`bitchat._bitchat_core`), secret keys, nonces, and shared secrets are deterministically zeroized on drop via `zeroize`. However, in Python fallback mode and at the high-level Python boundary, keys and plaintext strings pass through Python `bytes` and `str` objects managed by the CPython allocator and garbage collector, which cannot be deterministically zeroized in RAM before collection.
+4. **Python Memory Zeroization Limits:** In native Rust (`bitchat._bitchat_core`), secret keys, nonces, and shared secrets are deterministically zeroized on drop via `zeroize`. However, at the high-level Python/Textual UI and storage boundary, plaintext chat strings and serialized identity JSON briefly pass through Python `bytes` and `str` objects managed by the CPython allocator and garbage collector, which cannot be deterministically zeroized in RAM before collection.
 5. **TOFU First-Contact Exposure:** In `normal` security mode, the very first connection to a previously unknown peer trusts the presented public key unless an active attacker is detected via out-of-band fingerprint comparison (`/fingerprint`, `/verify`).
 6. **Unsigned Windows Binaries When Built Without Signing Secrets:** Official release builds only attach an Authenticode signature if code-signing secrets (`WINDOWS_SIGNING_CERT`) are configured in the build environment; otherwise, Windows SmartScreen will display an unknown-publisher warning and users should verify the `.sha256` checksum.
 
 ### 5.4 Unverified Assumptions
 
-- Correctness and side-channel resistance of the underlying operating system CSPRNG (`os.urandom`) and the upstream Python `cryptography` (OpenSSL) library.
+- Correctness and side-channel resistance of the underlying operating system CSPRNG (`getrandom` / `os.urandom`) and the upstream RustCrypto crates (`x25519-dalek`, `ed25519-dalek`, `chacha20poly1305`, `aes-gcm`, `sha2`, `hkdf`, `pbkdf2`).
 - Isolation provided by the host OS Bluetooth stack (Windows WinRT, Linux BlueZ / D-Bus) and TCP/IP stack.
 - Absence of an independent formal verification or third-party penetration test of the custom binary framing and session coordinator state machine.
 
@@ -117,14 +117,14 @@ To help users and auditors evaluate BitChat accurately, the table below distingu
 As part of the multi-stage Rust migration roadmap (see [`docs/ROADMAP.md`](docs/ROADMAP.md)):
 
 - **Stage 2 & Phase 2.2 (Completed in `v0.3.2`–`v0.4.0`):** `X25519`, `Ed25519`, `ChaCha20-Poly1305`, `AES-256-GCM`, `HKDF-SHA256`, `PBKDF2-HMAC-SHA256`, `Noise_XX` sessions (`NativeNoiseSession`), and single-FFI `NativeProtocolEngine` / `NativePeerStateEngine` run natively in Rust (`rust/bitchat-core`) with `zeroize::ZeroizeOnDrop`.
-- **Stage 3–6 (In Progress / Planned):** Complete native Rust async transport I/O (LAN/BLE) and native session coordinator / local storage so private keys never cross the Python boundary.
-- **Future Hardening (Planned):** Optional passphrase-derived encryption at rest (`Argon2id` / `PBKDF2`) or OS keychain integration for `identity.json`.
+- **Stage 4–6 (Completed in `v0.4.1`–`v0.5.1`; Stage 5 macOS BLE Peripheral Pending):** Authoritative Rust/Tokio LAN transport (`NativeLanTransportManager`), Windows WinRT & Linux BlueZ native Rust BLE drivers, all 6 application-logic domains (`NativeApplicationBackend`), and pure-Rust Stage 6 session/storage services are active; macOS CoreBluetooth Peripheral GATT parity remains unimplemented.
+- **Stage 7 & Future Hardening (Planned):** Official future native Rust TUI (`Ratatui + Crossterm`) eliminating the Python boundary for secrets, plus optional passphrase-derived encryption at rest (`Argon2id` / `PBKDF2`) or OS keychain integration for `identity.json`.
 
 ---
 
 ## 6. Related Security Documentation
 
 - [`docs/security/CRYPTOGRAPHY.md`](docs/security/CRYPTOGRAPHY.md) — Cryptographic primitives, parameters, and key derivation.
-- [`docs/security/NOISE.md`](docs/security/NOISE.md) — `Noise_XX_25519_AESGCM_SHA256` handshake flow and wire payload structure.
+- [`docs/security/NOISE.md`](docs/security/NOISE.md) — `Noise_XX_25519_ChaChaPoly_SHA256` handshake flow and wire payload structure.
 - [`docs/security/THREAT_MODEL.md`](docs/security/THREAT_MODEL.md) — Adversary capabilities, trust boundaries, and mitigations.
 - [`docs/security/DATA_HANDLING.md`](docs/security/DATA_HANDLING.md) — Technical inventory of local files, network beacons, and in-memory retention.

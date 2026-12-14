@@ -86,7 +86,7 @@ Channel Symmetric Key (32 bytes, for AES-256-GCM)
 ```
 
 ### 2.8 Local Identity & Configuration Storage (`~/.bitchat/`)
-In `bitchat-rustpy` `v0.3.4`, persistent cryptographic identity keys are stored in `~/.bitchat/identity.json` (`%USERPROFILE%\.bitchat\identity.json` on Windows):
+In `bitchat-rustpy` `v0.5.1`, persistent cryptographic identity keys are stored in `~/.bitchat/identity.json` (`%USERPROFILE%\.bitchat\identity.json` on Windows):
 - `identity.json` stores `x25519_private`, `ed25519_private`, `fingerprint`, and `peer_id` as hexadecimal strings, protected by POSIX `0600` permissions on Linux/macOS and a current-user-only DACL (`SetNamedSecurityInfoW`) on Windows, guarded by an advisory file lock (`identity.json.lock`).
 - `config.json` stores non-sensitive settings and the Trust-On-First-Use (TOFU) `contacts` map (`peer_id` → 64-char `fingerprint`). Plaintext passwords are never stored in `config.json`.
 
@@ -112,12 +112,12 @@ Plaintext Message (with 0x04 prefix) + Send Cipher Key (32 bytes) + 64-bit Nonce
 ## 3. Key Formats and Storage
 
 ### 3.1 Persistent Signing Key (Ed25519)
-- **Generation:** 32 bytes of secure random entropy (`os.urandom` via `cryptography`).
-- **Storage:** Persisted in `~/.bitchat/identity.json` as a 64-character hex string under `"ed25519_private"` (`0600` permissions on POSIX; current-user DACL on Windows).
+- **Generation:** 32 bytes of OS cryptographic entropy (`OsRng` / `ed25519-dalek` inside `rust/bitchat-core`).
+- **Storage:** Persisted in `~/.bitchat/identity.json` as a 64-character hex string under `"ed25519_private"` (`0600` permissions on POSIX; pre-write protected current-user DACL on Windows).
 - **Purpose:** Used for Ed25519 message signing and combined public key exchange.
 
 ### 3.2 Persistent Noise Static Key (X25519)
-- **Generation:** 32 bytes of secure random entropy (`os.urandom` via `cryptography`).
+- **Generation:** 32 bytes of OS cryptographic entropy (`OsRng` / `x25519-dalek` inside `rust/bitchat-core`).
 - **Storage:** Persisted in `~/.bitchat/identity.json` as a 64-character hex string under `"x25519_private"`.
 - **Purpose:** Represents the peer's static Curve25519 key used for mutual authentication in the Noise XX handshake and for deriving the 64-char SHA-256 `fingerprint` and 8-byte `peer_id`.
 

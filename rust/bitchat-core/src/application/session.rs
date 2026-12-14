@@ -1,7 +1,7 @@
 //! Pure-Rust Native Session Runtime & Transport Coordinator (Stage 6).
 //!
 //! Unifies all authoritative native Rust subsystems into a single pure-Rust
-//! session engine usable by `bitchat-frontend` (and future v0.5.0 native binary)
+//! session engine usable by `bitchat-frontend` (and future Stage 7 native binary)
 //! with zero CPython / PyO3 dependency:
 //! - `LocalIdentity` (`storage/identity.rs`)
 //! - `RedactedFileLogger` (`storage/logging.rs`)

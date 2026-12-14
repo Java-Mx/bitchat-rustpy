@@ -1,6 +1,6 @@
-# BitChat Protocol Overview (`v0.3.4`)
+# BitChat Protocol Overview (`v0.5.1`)
 
-This document provides a technical overview of the BitChat binary wire protocol (Version 1), defining its packet flow, constants, and the actual hybrid Rust (`rust/bitchat-core`) + Python (`src/bitchat/`) implementation structure in `v0.3.4`.
+This document provides a technical overview of the BitChat binary wire protocol (Version 1), defining its packet flow, constants, and the actual hybrid Rust (`rust/bitchat-core`) + Python (`src/bitchat/`) implementation structure in `v0.5.1`.
 
 ## Key Protocol Constants
 
@@ -49,7 +49,7 @@ flowchart TD
 4. **Session Coordination & Cryptography (`src/bitchat/app/session_coordinator.py` & `src/bitchat/crypto/`)**:
    - Processes `Noise_XX_25519_ChaChaPoly_SHA256` handshake messages (`0x10`, `0x11`), verifies post-handshake `peer_id == SHA-256(x25519_pub)[:8]` binding and TOFU contact fingerprints, and decrypts `NoiseEncrypted` (`0x12`) transport frames.
 
-## Actual Module Architecture Mapping (`v0.3.4`)
+## Actual Module Architecture Mapping (`v0.5.1`)
 
 | Subsystem | Rust Core (`rust/bitchat-core/src/`) | Python Module (`src/bitchat/`) | Responsibility |
 |---|---|---|---|
@@ -59,7 +59,7 @@ flowchart TD
 | **TCP Stream Framing** | `framing.rs` (`NativeStreamFramer`) | `network/framing.py` | 8-byte `BC\x01\x00` + length-prefixed stream framing for LAN TCP connections |
 | **Mesh Routing, Dedup & Peer State** | `mesh.rs` (`NativeMeshRouter`, `NativePacketDeduplicator`, `NativePeerRateLimiter`, `NativeStoreAndForwardQueue`, `NativeAckTracker`), `engine.rs` (`NativePeerStateEngine`, `NativeProtocolEngine`) | `mesh/dedup.py`, `mesh/router.py`, `mesh/store_forward.py` | Authoritative single-pass routing, SHA-256 `[:16]` deduplication, peer rate limiting, TTL relay, Store-and-Forward, collision-safe identity/trust state, and single-FFI inbound pipeline |
 | **Noise XX & Crypto** | `crypto.rs`, `noise.rs` (`NativeNoiseSession`, `NativeHandshakeStateMachine`, `NativeNoiseCipherState`, `NativeLocalIdentity`) | `crypto/noise.py`, `sessions.py`, `identity.py`, `aes_gcm.py`, `ed25519.py`, `x25519.py`, `hkdf.py`, `pbkdf2.py` | Authoritative `Noise_XX_25519_ChaChaPoly_SHA256` (zeroize-on-drop, strict nonce-0 replay window, nonce exhaustion fail-closed), `AES-256-GCM`, `Ed25519`, `X25519`, `HKDF`, `PBKDF2` |
-| **Session Coordinator** | `engine.rs` (`NativeProtocolEngine` — Stage 3 active; Stage 6 full async planned) | `app/session_coordinator.py`, `app/application.py` | Event-driven handshake orchestration, transport switching, `0x13 NoiseIdentityAnnounce`, `0x0A DeliveryAck`, bounded pending DM queues |
-| **BLE & LAN Transports** | `lan.rs` (`NativeLanEngine`, `NativeIpRateLimiter`), `ble.rs` (`NativeBleConnectionEngine`, `compute_ble_write_chunk_size`) | `ble/`, `network/`, `transport/` | Bleak / WinRT / BlueZ D-Bus GATT Central & Peripheral with ATT MTU-aware chunking; LAN UDP (`41234`) & TCP (`41235`) |
-| **Local Storage & Logging** | *(Planned Stage 6)* | `storage/config.py`, `logging/__init__.py` | `~/.bitchat/config.json`, `~/.bitchat/identity.json` (`0600` / Windows DACL), redacted `bitchat.log` |
-| **TUI & CLI** | *(Planned Stage 7)* | `tui/`, `commands/parser.py`, `__main__.py` | Textual terminal UI (`HomeScreen`, `ChatScreen`, `SettingsScreen`) and CLI commands |
+| **Session & App Logic Backend** | `application/` (`NativeApplicationBackend`, `NativeSessionRuntime`), `connect/`, `settings/`, `peers/`, `commands/`, `telemetry/` | `app/session_coordinator.py`, `app/application.py` | Authoritative Connect, Settings (schema v2 JSON), Peers, Commands, Telemetry, Shutdown logic; event-driven handshake orchestration, FIFO DM flush, `0x13 NoiseIdentityAnnounce`, `0x0A DeliveryAck` |
+| **BLE & LAN Transports** | `lan/` (`NativeLanTransportManager`, Tokio UDP/TCP, `try_send_payload`), `ble/` (`NativeBleTransportManager`: WinRT, BlueZ `zbus`, CoreBT probe) | `network/transport.py`, `transport/bluetooth.py` | Authoritative Rust/Tokio LAN UDP (`41234`) & TCP (`41235`) with deterministic peer task cleanup; native Rust BLE on Windows/Linux + CoreBT probe & Bleak Central bridge on macOS |
+| **Local Storage & Logging** | `storage/` (`identity.rs`, `logging.rs`, `config.rs` — Stage 6 core library active) | `storage/config.py`, `logging/__init__.py` | `~/.bitchat/config.json`, `~/.bitchat/identity.json` (POSIX `0600` / pre-write protected Win32 DACL + hardened corrupt backups), redacted `bitchat.log` |
+| **TUI & CLI** | *(Future Stage 7: Ratatui + Crossterm)* | `tui/`, `commands/parser.py`, `__main__.py` | Production Textual terminal UI (`HomeScreen`, `ChatScreen`, `PeersScreen`, `SettingsScreen`, `CommandsScreen`, `TelemetryScreen`) and CLI entry point |

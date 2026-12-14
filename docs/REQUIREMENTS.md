@@ -1,13 +1,13 @@
-# BitChat — System Requirements & Feature Status (`v0.4.0`)
+# BitChat — System Requirements & Feature Status (`v0.5.1`)
 
 ## 1. System Overview & Architectural Philosophy
 
-**BitChat** (`bitchat-rustpy` `v0.4.0`) is a peer-to-peer encrypted terminal messenger operating over **Bluetooth Low Energy (BLE)** and **Local Area Network (LAN)** transports. It combines a single authoritative **Rust protocol, cryptographic, mesh, and BLE core (`bitchat._bitchat_core`)** built with PyO3 and Maturin with an asynchronous **Python 3.12+ (`asyncio` + `Textual`)** application and terminal UI layer.
+**BitChat** (`bitchat-rustpy` `v0.5.1`) is a peer-to-peer encrypted terminal messenger operating over **Bluetooth Low Energy (BLE)** and **Local Area Network (LAN)** transports. It combines a single authoritative **Rust protocol, cryptographic, mesh, BLE/LAN transport, and application-logic core (`bitchat._bitchat_core`)** built with PyO3 and Maturin with an asynchronous **Python 3.12+ (`asyncio` + `Textual`)** presentation frontend.
 
 ### Core Architectural Principles
 
 1. **Decentralized, Zero-Server Operation:** No central servers, cloud relays, accounts, or telemetry.
-2. **Consolidated Hybrid Python + Authoritative Rust Architecture (`v0.4.0` / Phase 3.1):** Protocol-critical binary packet framing, MTU fragmentation, bounded fragment reassembly, SHA-256 packet deduplication, single-pass mesh routing, peer state & collision-safe identity binding, store-and-forward queuing, delivery ACK tracking, cryptography, authoritative Noise XX sessions, and native WinRT/BlueZ BLE engines execute **solely** in compiled Rust (`rust/bitchat-core`) with fail-closed `require_native_core()` startup enforcement. Duplicate production pure-Python fallback engines have been relocated to `tests/support/py_reference/`, and Python `cryptography` is a dev/test-only dependency (see [`docs/ROADMAP.md`](ROADMAP.md)).
+2. **Consolidated Hybrid Python + Authoritative Rust Architecture (`v0.5.1`):** Protocol-critical binary packet framing, MTU fragmentation, bounded fragment reassembly, SHA-256 packet deduplication, single-pass mesh routing, peer state & collision-safe identity binding, store-and-forward queuing, delivery ACK tracking, cryptography, authoritative Noise XX sessions, native WinRT/BlueZ BLE engines, native Rust/Tokio LAN transport (`NativeLanTransportManager`), and all six core application-logic domains (`NativeApplicationBackend`) execute **solely** in compiled Rust (`rust/bitchat-core`) with fail-closed `require_native_core()` startup enforcement. Duplicate production pure-Python fallback engines live strictly under `tests/support/py_reference/`, and Python `cryptography` is a dev/test-only dependency (see [`docs/ROADMAP.md`](ROADMAP.md)).
 3. **Strict Layer Isolation:** UI rendering (`bitchat.tui`), session coordination (`bitchat.app`), transport engines (`bitchat.ble`, `bitchat.network`, `bitchat.transport`), mesh routing (`bitchat.mesh`), cryptography (`bitchat.crypto`), and local storage (`bitchat.storage`) communicate through explicit typed interfaces.
 4. **Defensive Resource Bounds:** Every network buffer, fragment reassembly state, deduplication table, store-and-forward queue, and TCP listener enforces strict size, count, and TTL bounds.
 
@@ -17,7 +17,7 @@
 
 ### 2.1 `rust/bitchat-core` (`bitchat._bitchat_core`) & `bitchat.protocol`
 * **Responsibility:** Wire-level binary serialization, deserialization, header validation, MTU-aware packet fragmentation, and bounded fragment reassembly.
-* **Implementation (`v0.4.0`):** Single authoritative Rust core (`rust/bitchat-core/src/`) exposed via fail-closed `src/bitchat/_native.py` and typed Python facades in `src/bitchat/protocol/` (`packet.py`, `encoder.py`, `decoder.py`, `fragmentation.py`, `reassembly.py`, `constants.py`). Test-only pure-Python reference implementations live under `tests/support/py_reference/`.
+* **Implementation (`v0.5.1`):** Single authoritative Rust core (`rust/bitchat-core/src/`) exposed via fail-closed `src/bitchat/_native.py` and typed Python facades in `src/bitchat/protocol/` (`packet.py`, `encoder.py`, `decoder.py`, `fragmentation.py`, `reassembly.py`, `constants.py`). Test-only pure-Python reference implementations live under `tests/support/py_reference/`.
 
 ### 2.2 `bitchat.mesh`
 * **Responsibility:** Multi-hop flood routing (`MeshRouter`), SHA-256 `[:16]` packet deduplication (`NativePacketDeduplicator` / `PacketDeduplicator`), per-peer rate limiting (`NativePeerRateLimiter`), and bounded Store-and-Forward buffering (`StoreAndForwardQueue`).
@@ -27,8 +27,8 @@
 
 ### 2.4 `bitchat.ble`, `bitchat.network` & `bitchat.transport`
 * **Responsibility:**
-  * **BLE (`bitchat.ble`, `bitchat.transport.bluetooth`):** Dual-role BLE Central (scanning/GATT client via `bleak`) and BLE Peripheral (GATT server & advertising via Windows WinRT and Linux BlueZ D-Bus) using Service UUID `F47B5E2D-4A9E-4C5A-9B3F-8E1D2C3A4B5C` and Characteristic UUID `A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D`.
-  * **LAN (`bitchat.network`):** UDP broadcast peer discovery (default port `41234`, every 3.0s) and length-prefixed TCP stream transport (`NativeStreamFramer` / `StreamFramer`, default port `41235`).
+  * **BLE (`rust/bitchat-core/src/ble/`, `bitchat.transport.bluetooth`):** Native Rust WinRT (Windows) and BlueZ D-Bus (Linux) Central + Peripheral engines, plus CoreBluetooth capability probing and experimental Bleak Central bridge on macOS, using Service UUID `F47B5E2D-4A9E-4C5A-9B3F-8E1D2C3A4B5C` and Characteristic UUID `A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D`.
+  * **LAN (`rust/bitchat-core/src/lan/`, `bitchat.network`):** Authoritative native Rust/Tokio UDP broadcast peer discovery (`NativeLanTransportManager`, default port `41234`, every 3.0s) and length-prefixed TCP stream transport (`BC\x01\x00`, default port `41235`) with non-blocking `try_send_payload` / `broadcast_payload` fast paths.
   * **Offline (`bitchat.transport.base.OfflineTransport`):** Zero-radio local mode with all network listeners and scanners stopped.
 
 ### 2.5 `bitchat.storage` & `bitchat.logging`
@@ -41,7 +41,7 @@
 
 ## 3. Functional Requirements (`FR`)
 
-| ID | Category | Requirement Description | Target Module(s) | Status (`v0.4.0`) |
+| ID | Category | Requirement Description | Target Module(s) | Status (`v0.5.1`) |
 | :--- | :--- | :--- | :--- | :--- |
 | **FR-01** | Protocol | Encode and decode the big-endian `BitchatPacket` header (`FIXED_HEADER_SIZE = 14`, `MINIMUM_PACKET_SIZE = 22`: `version`, `message_type`, `ttl`, `timestamp`, `flags`, `payload_len`, `sender_id`, optional `recipient_id`, `payload`, optional `signature`) and PKCS#7-style block padding. | `rust/bitchat-core`, `bitchat.protocol` | ✅ Implemented |
 | **FR-02** | Protocol | Support all 22 `MessageType` codes (`0x01` Announce through `0x25` HandshakeRequest). | `rust/bitchat-core`, `bitchat.protocol` | ✅ Implemented |
@@ -67,7 +67,7 @@
 
 ## 4. Non-Functional Requirements (`NFR`)
 
-| ID | Category | Requirement Description | Verification Method | Status (`v0.4.0`) |
+| ID | Category | Requirement Description | Verification Method | Status (`v0.5.1`) |
 | :--- | :--- | :--- | :--- | :--- |
 | **NFR-01** | Security | Production cryptographic operations must rely exclusively on audited Rust primitives (`x25519-dalek`, `ed25519-dalek`, `chacha20poly1305`, `aes-gcm`, `hkdf`, `pbkdf2`, `sha2`, `zeroize`) verified against independent test oracles (`snow`, `proptest`, golden vectors); Python `cryptography` is dev/test-only. | Code review, `pip-audit`, `cargo-audit`, `snow` oracle | ✅ Verified |
 | **NFR-02** | Security | Private keys (`LocalIdentity`) must never appear in `__repr__`, `__str__`, exception messages, or `bitchat.log` (`SensitiveDataFilter`). | `tests/unit/test_m5_lifecycle_logging.py`, `tests/crypto/test_identity.py` | ✅ Verified |
@@ -75,5 +75,5 @@
 | **NFR-04** | Reliability | Malformed, truncated, or oversized wire frames must raise typed exceptions without crashing the event loop or exhausting memory. | `tests/protocol/test_defensive_bounds.py`, `tests/e2e/` | ✅ Verified |
 | **NFR-05** | Performance | Non-blocking `asyncio` event loop: TUI chat updates are frame-coalesced (16 ms), message history trims in O(1), and Rust hot-path codecs run in microseconds. | `tests/unit/test_native_core.py`, `tests/stress/` | ✅ Verified |
 | **NFR-06** | Quality | Strict static typing (`pyright` 0 errors), linting (`ruff` 0 warnings), and Rust `clippy -D warnings` + `cargo fmt --check`. | `.github/workflows/ci.yml` | ✅ Verified |
-| **NFR-07** | Testing | Comprehensive automated test suite (1,320+ Python unit/integration/e2e/upgrade/stress tests + 59 Rust unit, `snow` Noise XX oracle, `proptest` property, golden-vector, and fuzz-corpus replay tests). | `pytest`, `cargo test` | ✅ Verified |
+| **NFR-07** | Testing | Comprehensive automated test suite (1,429 Python unit/integration/e2e/upgrade/stress/stabilization/MSIX tests + 92 Rust workspace tests including `snow` Noise XX oracle, `proptest` property, golden-vector, fuzz-corpus replay, Stage 6 loopback, and Windows firewall helper). | `pytest`, `cargo test` | ✅ Verified |
 | **NFR-08** | Portability | First-class support on Windows x64 and Linux x86_64; Apple Silicon `arm64` wheel and LAN/CLI support on macOS (`PlatformKind.OTHER`). | Multi-OS CI matrix (`windows-latest`, `ubuntu-latest`, `macos-latest`) | ✅ Verified |

@@ -60,7 +60,7 @@ By running BitChat with an active transport (`Bluetooth LE` or `Local Network (L
 
 ## 6. Security Limitations & No Independent Audit
 
-BitChat is an evolving open-source engineering project (`v0.5.0`):
+BitChat is an evolving open-source engineering project (`v0.5.1`):
 
 - **No Formal Third-Party Audit:** While BitChat uses established cryptographic primitives (`Noise_XX_25519_ChaChaPoly_SHA256`, `X25519`, `Ed25519`, `ChaCha20-Poly1305`, `AES-256-GCM`, `HKDF-SHA256`, `PBKDF2-HMAC-SHA256`) and automated test suites, **the software has not undergone an independent third-party cryptographic or security audit**.
 - **High-Risk Environments:** Do not rely on BitChat as your sole communication channel in life-safety, emergency-response, medical, or high-threat national-security situations where software defects, radio interference, metadata leakage, or undiscovered vulnerabilities could lead to physical harm or severe loss.
@@ -70,14 +70,14 @@ BitChat is an evolving open-source engineering project (`v0.5.0`):
 
 ## 7. Data Loss & Availability Disclaimers
 
-- **Ephemeral Chat History:** Chat messages are held in volatile memory (RAM) during your active session and are not persisted to disk in `v0.5.0`. Exiting the application or running `/clear` permanently erases displayed chat history.
+- **Ephemeral Chat History:** Chat messages are held in volatile memory (RAM) during your active session and are not persisted to disk in `v0.5.1`. Exiting the application or running `/clear` permanently erases displayed chat history.
 - **Best-Effort Delivery:** Wireless BLE links, LAN broadcasts, and multi-hop mesh relays are best-effort transports subject to radio range, packet loss, OS Bluetooth stack limitations, and firewall rules. BitChat does not guarantee message delivery, ordering, or latency.
 
 ---
 
 ## 8. Third-Party Open-Source Dependencies
 
-BitChat incorporates open-source Python and Rust libraries (including `cryptography`, `bleak`, `textual`, `rich`, `pyo3`, and platform backends such as `winrt` on Windows and `dbus-fast` on Linux). Each dependency remains subject to its own upstream open-source license as declared in `pyproject.toml`, `Cargo.toml`, and `uv.lock`.
+BitChat incorporates open-source Python and Rust libraries (including `textual`, `bleak`, `dbus-fast` on Linux, `pyo3`, `tokio`, RustCrypto crates, and platform backends such as `windows` WinRT on Windows and `zbus` on Linux). Each dependency remains subject to its own upstream open-source license as declared in `pyproject.toml`, `Cargo.toml`, `Cargo.lock`, and `uv.lock`.
 
 ---
 
