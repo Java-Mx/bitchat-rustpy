@@ -566,6 +566,7 @@ function DesktopDownloadGlassMenu({ label }: { label: string }) {
             iconPosition="start"
           >
             {label}
+            <span className="ml-2 inline-flex h-4 w-4 items-center" aria-hidden="true">{renderIcon('chevron-down')}</span>
           </GlassButton>
         }
       />
@@ -782,6 +783,7 @@ function SmartDownloadGlassButton({
             iconPosition="start"
           >
             Download for Windows (x64)
+            <span className="ml-2 inline-flex h-4 w-4 items-center" aria-hidden="true">{renderIcon('chevron-down')}</span>
           </GlassButton>
         }
       />
