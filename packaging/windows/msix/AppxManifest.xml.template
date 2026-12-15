@@ -17,7 +17,7 @@
     <DisplayName>BitChat RustPy</DisplayName>
     <PublisherDisplayName>{publisher_display_name}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <Description>Decentralized, end-to-end encrypted peer-to-peer mesh terminal chat over Bluetooth Low Energy (BLE) and Local Area Networks (LAN).</Description>
+    <Description>Standalone native Rust decentralized, end-to-end encrypted peer-to-peer mesh terminal chat over Bluetooth Low Energy (BLE) and Local Area Networks (LAN). Zero Python runtime required.</Description>
   </Properties>
 
   <Dependencies>

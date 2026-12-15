@@ -218,7 +218,7 @@
       code: 'LAYER 01 / PRESENTATION FRONTEND',
       title: 'Python 3.12+ & Textual TUI',
       summary:
-        'In v0.5.1, Python/Textual remains the production user-facing presentation layer and CLI entry point. It owns layout, widgets, keyboard navigation, dialogs, and theme rendering while delegating application state, validation, protocol, and transport work to Rust.',
+        'In v0.6.0, BitChat ships a standalone Rust-native CLI production binary (rust/bitchat-cli, zero CPython) while Python/Textual remains available for dev/legacy compatibility ahead of the future v0.7.0 native Rust TUI.',
       modules: [
         [
           'src/bitchat/tui/app.py',
@@ -242,7 +242,7 @@
       modules: [
         [
           'src/bitchat/_native.py',
-          'Fail-closed require_native_core() loader and version parity check (bitchat 0.5.1 matches _bitchat_core 0.5.1)',
+          'Fail-closed require_native_core() loader and version parity check (bitchat 0.6.0 matches _bitchat_core 0.6.0)',
         ],
         [
           'rust/bitchat-core/Cargo.toml',

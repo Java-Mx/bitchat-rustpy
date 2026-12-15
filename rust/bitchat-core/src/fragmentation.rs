@@ -7,13 +7,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use pyo3::prelude::*;
 #[cfg(feature = "python")]
 use pyo3::types::PyBytes;
-#[cfg(feature = "python")]
 use rand::RngCore;
 
 use crate::errors::CoreError;
-#[cfg(feature = "python")]
-use crate::protocol::PROTOCOL_VERSION;
-use crate::protocol::SENDER_ID_SIZE;
+use crate::protocol::{decode_packet_slice, encode_packet_bytes, PROTOCOL_VERSION, SENDER_ID_SIZE};
 
 pub const FRAGMENTATION_THRESHOLD: usize = 500;
 pub const FRAGMENT_CHUNK_SIZE: usize = 150;
@@ -35,13 +32,88 @@ fn now_secs_f64() -> f64 {
         .unwrap_or(0.0)
 }
 
-#[cfg(feature = "python")]
 #[inline]
 fn now_millis_u64() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+/// Pure-Rust outbound BLE packet fragmentation helper.
+///
+/// Splits an encoded BitChat wire packet into `MSG_FRAGMENT_START` /
+/// `MSG_FRAGMENT_CONTINUE` / `MSG_FRAGMENT_END` encoded wire packets whenever
+/// `encoded_packet.len()` exceeds the negotiated BLE write limit. Returns the
+/// original packet untouched if it already fits within `max_write_bytes`.
+pub fn fragment_wire_packet_for_ble(
+    encoded_packet: &[u8],
+    max_write_bytes: usize,
+) -> Result<Vec<Vec<u8>>, CoreError> {
+    if encoded_packet.is_empty() {
+        return Err(CoreError::invalid_fragment(
+            "encoded_packet must be non-empty bytes",
+        ));
+    }
+    let effective_limit = max_write_bytes.max(20);
+    if encoded_packet.len() <= effective_limit {
+        return Ok(vec![encoded_packet.to_vec()]);
+    }
+
+    let decoded = decode_packet_slice(encoded_packet)?;
+    let orig_msg_type = decoded.1;
+    let ttl = decoded.2;
+    let timestamp = decoded.3;
+    let sender_id = decoded.5;
+
+    // Packet header (21B without recipient/sig) + fragment header (13B) = 34B overhead.
+    // Ensure at least 16 payload bytes per fragment chunk even at minimal ATT MTU.
+    let overhead = 21 + FRAGMENT_HEADER_SIZE;
+    let chunk_size = effective_limit
+        .saturating_sub(overhead)
+        .clamp(16, FRAGMENT_CHUNK_SIZE);
+    let total = encoded_packet.len().div_ceil(chunk_size);
+    if total > MAX_FRAGMENTS_PER_ASSEMBLY {
+        return Err(CoreError::fragment_limit(format!(
+            "Packet requires {total} fragments, exceeding limit of {MAX_FRAGMENTS_PER_ASSEMBLY}"
+        )));
+    }
+
+    let mut fid = [0u8; FRAGMENT_ID_SIZE];
+    rand::thread_rng().fill_bytes(&mut fid);
+
+    let ts = if timestamp == 0 {
+        now_millis_u64()
+    } else {
+        timestamp
+    };
+
+    let mut frames = Vec::with_capacity(total);
+    for (idx, chunk) in encoded_packet.chunks(chunk_size).enumerate() {
+        let frag_type = if idx == 0 {
+            MSG_FRAGMENT_START
+        } else if idx + 1 == total {
+            MSG_FRAGMENT_END
+        } else {
+            MSG_FRAGMENT_CONTINUE
+        };
+        let frag_payload =
+            build_fragment_payload(&fid, idx as i64, total as i64, orig_msg_type as i64, chunk)?;
+        let encoded_frag = encode_packet_bytes(
+            PROTOCOL_VERSION as i64,
+            frag_type as i64,
+            ttl as i64,
+            ts as i128,
+            0,
+            &sender_id,
+            None,
+            &frag_payload,
+            None,
+            false,
+        )?;
+        frames.push(encoded_frag);
+    }
+    Ok(frames)
 }
 
 pub fn build_fragment_payload(

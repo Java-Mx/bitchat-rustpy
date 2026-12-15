@@ -1,8 +1,8 @@
 # Maintainer: Java-Mx <https://github.com/Java-Mx/bitchat-rustpy>
 pkgname=bitchat-rustpy
-pkgver=0.5.1
+pkgver=0.6.0
 pkgrel=1
-pkgdesc="Decentralized, encrypted peer-to-peer mesh chat over Bluetooth Low Energy and LAN/Wi-Fi (Rust + Python hybrid)"
+pkgdesc="Decentralized, encrypted peer-to-peer mesh chat over Bluetooth Low Energy and LAN/Wi-Fi (standalone Rust-native binary)"
 arch=('x86_64')
 url="https://github.com/Java-Mx/bitchat-rustpy"
 license=('MIT')
@@ -13,17 +13,9 @@ depends=(
   'gcc-libs'
   'glibc'
   'hicolor-icon-theme'
-  'python>=3.12'
-  'python-bleak'
-  'python-dbus-fast'
-  'python-textual'
 )
 makedepends=(
   'cargo'
-  'maturin'
-  'python-build'
-  'python-installer'
-  'python-wheel'
   'rust'
 )
 provides=('bitchat')
@@ -33,7 +25,7 @@ sha256sums=('SKIP')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"
-  python -m build --wheel --no-isolation
+  cargo build --release --locked --manifest-path Cargo.toml -p bitchat-cli --no-default-features
 }
 
 check() {
@@ -43,7 +35,7 @@ check() {
 
 package() {
   cd "${srcdir}/${pkgname}-${pkgver}"
-  python -m installer --destdir="${pkgdir}" dist/*.whl
+  install -Dm755 target/release/bitchat "${pkgdir}/usr/bin/bitchat"
   install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
   install -Dm644 packaging/linux/flatpak/io.github.java_mx.bitchat.desktop \
     "${pkgdir}/usr/share/applications/io.github.java_mx.bitchat.desktop"

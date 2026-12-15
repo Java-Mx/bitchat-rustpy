@@ -74,39 +74,65 @@ def calculate_sha256(file_path: Path) -> str:
     return sha256.hexdigest().upper()
 
 
-def build_pyinstaller(spec_file: Path) -> Path:
-    """Run PyInstaller with the given Linux spec file."""
-    print(f"[*] Running PyInstaller using spec: {spec_file}")
+def assert_python_free_bundle(bundle_dir: Path) -> None:
+    """Fail closed if any CPython / PyInstaller / PyO3 runtime artifact is present."""
+    forbidden: list[str] = []
+    if (bundle_dir / "_internal").exists():
+        forbidden.append("_internal/")
+    for pattern in (
+        "libpython*.so*",
+        "python*.dll",
+        "_bitchat_core*.so",
+        "_bitchat_core*.pyd",
+    ):
+        for match in bundle_dir.rglob(pattern):
+            forbidden.append(str(match.relative_to(bundle_dir)))
+    if forbidden:
+        raise RuntimeError(
+            "Rust-native Linux bundle must not contain Python runtime artifacts: "
+            + ", ".join(sorted(forbidden))
+        )
+
+
+def build_rust_native_binary() -> Path:
+    """Build standalone Rust-native `bitchat` ELF binary (zero Python)."""
+    print(
+        "[*] Building standalone Rust-native binary "
+        "(cargo build --release -p bitchat-cli)..."
+    )
     cmd = [
-        sys.executable,
-        "-m",
-        "PyInstaller",
-        str(spec_file),
-        "--clean",
-        "--noconfirm",
-        "--distpath",
-        str(DIST_DIR),
-        "--workpath",
-        str(BUILD_DIR),
+        "cargo",
+        "build",
+        "--release",
+        "--manifest-path",
+        str(REPO_ROOT / "Cargo.toml"),
+        "-p",
+        "bitchat-cli",
+        "--no-default-features",
     ]
     result = subprocess.run(cmd, cwd=str(REPO_ROOT), check=False)
     if result.returncode != 0:
         raise RuntimeError(
-            f"PyInstaller build failed with exit code {result.returncode}"
+            f"Cargo build for bitchat-cli failed with exit code {result.returncode}"
         )
 
     exe_name = "bitchat.exe" if sys.platform == "win32" else "bitchat"
-    exe_path = DIST_DIR / "bitchat" / exe_name
-    if not exe_path.is_file():
-        alt_name = "bitchat" if sys.platform == "win32" else "bitchat.exe"
-        alt_path = DIST_DIR / "bitchat" / alt_name
-        if alt_path.is_file():
-            exe_path = alt_path
-        else:
-            raise FileNotFoundError(f"Expected binary not found at {exe_path}")
+    built_exe = REPO_ROOT / "target" / "release" / exe_name
+    if not built_exe.is_file():
+        raise FileNotFoundError(
+            f"Expected standalone Rust binary not found at {built_exe}"
+        )
 
-    print(f"[+] PyInstaller build succeeded: {exe_path}")
-    return exe_path
+    bundle_dir = DIST_DIR / "bitchat"
+    if bundle_dir.exists():
+        shutil.rmtree(bundle_dir)
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+
+    staged_exe = bundle_dir / exe_name
+    shutil.copy2(built_exe, staged_exe)
+    assert_python_free_bundle(bundle_dir)
+    print(f"[+] Standalone Rust-native binary ready: {staged_exe}")
+    return staged_exe
 
 
 def verify_executable(exe_path: Path, expected_version: str) -> None:
@@ -160,8 +186,11 @@ def verify_executable(exe_path: Path, expected_version: str) -> None:
             f"Executable failed --configure (exit {res_conf.returncode}): "
             f"{res_conf.stderr}"
         )
-    if "BitChat Configuration" not in res_conf.stdout:
-        raise ValueError(f"'BitChat Configuration' not found: {res_conf.stdout}")
+    if (
+        "System Configuration" not in res_conf.stdout
+        and "BitChat Configuration" not in res_conf.stdout
+    ):
+        raise ValueError(f"Unexpected --configure output: {res_conf.stdout}")
     print("[+] Executable --configure verified.")
 
 
@@ -216,7 +245,7 @@ def validate_arch_pkgbuild(expected_version: str) -> None:
             f"Arch PKGBUILD pkgver mismatch (expected pkgver={expected_version})"
         )
     assert "pkgname=bitchat-rustpy" in content
-    assert "maturin" in content
+    assert "cargo" in content
     print("[+] Arch Linux PKGBUILD verified.")
 
 
@@ -277,7 +306,11 @@ def build_flatpak_bundle(output_dir: Path | None = None) -> Path | None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="BitChat Linux Packaging Builder")
     parser.add_argument(
-        "--skip-pyinstaller", action="store_true", help="Skip PyInstaller build"
+        "--skip-build",
+        "--skip-pyinstaller",
+        dest="skip_build",
+        action="store_true",
+        help="Skip Cargo build of standalone Rust binary",
     )
     parser.add_argument(
         "--skip-deb", action="store_true", help="Skip Debian package (.deb) build"
@@ -299,15 +332,15 @@ def main() -> int:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     source_bundle = DIST_DIR / "bitchat"
 
-    # 1. PyInstaller
-    if not args.skip_pyinstaller:
-        spec_file = LINUX_PACKAGING_DIR / "bitchat.spec"
-        exe_path = build_pyinstaller(spec_file)
+    # 1. Standalone Rust-native binary (zero Python / PyInstaller)
+    if not args.skip_build:
+        exe_path = build_rust_native_binary()
         if sys.platform.startswith("linux"):
             verify_executable(exe_path, version)
     else:
         exe_path = source_bundle / "bitchat"
         if exe_path.is_file() and sys.platform.startswith("linux"):
+            assert_python_free_bundle(source_bundle)
             verify_executable(exe_path, version)
 
     # 2. Debian Package (.deb)

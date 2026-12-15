@@ -68,6 +68,13 @@ jobs:
       - name: "Run: cargo test (unit, snow Noise oracle, proptest, golden vectors, fuzz corpus)"
         run: cargo test --workspace --no-default-features
 
+      - name: "Smoke-test standalone Rust binary (bitchat-cli, zero Python)"
+        run: |
+          cargo build --manifest-path Cargo.toml -p bitchat-cli --no-default-features
+          cargo run --manifest-path Cargo.toml -p bitchat-cli --no-default-features -- --version
+          cargo run --manifest-path Cargo.toml -p bitchat-cli --no-default-features -- --help
+          cargo run --manifest-path Cargo.toml -p bitchat-cli --no-default-features -- --configure
+
       - name: Install dependencies (uv sync --all-groups)
         run: uv sync --all-groups
 

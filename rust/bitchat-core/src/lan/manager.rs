@@ -10,7 +10,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[cfg(feature = "python")]
@@ -89,22 +89,8 @@ struct BroadcastPlanEntry {
     is_virtual: bool,
 }
 
-static LAN_TOKIO_RT: OnceLock<Runtime> = OnceLock::new();
-
 pub fn lan_runtime() -> Result<&'static Runtime, CoreError> {
-    if let Some(rt) = LAN_TOKIO_RT.get() {
-        return Ok(rt);
-    }
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .thread_name("bitchat-lan-rt")
-        .enable_all()
-        .build()
-        .map_err(|e| CoreError::value_err(format!("Failed creating LAN Tokio runtime: {}", e)))?;
-    let _ = LAN_TOKIO_RT.set(rt);
-    LAN_TOKIO_RT
-        .get()
-        .ok_or_else(|| CoreError::value_err("LAN Tokio runtime initialization race"))
+    crate::runtime::shared_runtime()
 }
 
 fn now_unix_seconds() -> f64 {

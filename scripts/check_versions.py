@@ -227,6 +227,20 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
             f"latest <release version> is {found_meta!r}, expected {version!r}"
         )
 
+    # macOS Homebrew formula & standalone packaging metadata
+    _expect_regex(
+        "packaging/macos/bitchat.rb",
+        r'^\s*version\s+"([^"]+)"',
+        version,
+        "Homebrew formula version",
+    )
+    _expect_regex(
+        "packaging/macos/bitchat.rb",
+        r"archive/refs/tags/v([^/]+)\.tar\.gz",
+        version,
+        "Homebrew formula tag URL version",
+    )
+
     # Active changelog top heading
     _expect_regex(
         "CHANGELOG.md",
@@ -639,9 +653,9 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
     )
     _expect_regex(
         "website/assets/js/main.js",
-        r"In v(\d+\.\d+\.\d+), Python/Textual remains",
+        r"In v(\d+\.\d+\.\d+), BitChat ships",
         version,
-        "website/assets/js/main.js presentation layer version",
+        "website/assets/js/main.js architecture layer version",
     )
     _expect_regex(
         "website/assets/js/main.js",
@@ -663,7 +677,7 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
 
     # Lockfile synchronization (Cargo.lock & uv.lock)
     cargo_lock = _read_text("Cargo.lock")
-    for crate_name in ("bitchat-core", "bitchat-fw-helper"):
+    for crate_name in ("bitchat-core", "bitchat-cli", "bitchat-fw-helper"):
         crate_match = re.search(
             rf'name = "{re.escape(crate_name)}"\s*\nversion = "([^"]+)"',
             cargo_lock,
@@ -705,6 +719,20 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
             raise AssertionError(
                 f"CLI --version failed or mismatched: rc={cli.returncode}, out={cli_out!r}"
             )
+        rust_bin_name = "bitchat.exe" if sys.platform == "win32" else "bitchat"
+        rust_bin = REPO_ROOT / "target" / "release" / rust_bin_name
+        if rust_bin.is_file():
+            rcli = subprocess.run(
+                [str(rust_bin), "--version"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            rcli_out = (rcli.stdout or rcli.stderr).strip()
+            if rcli.returncode != 0 or version not in rcli_out:
+                raise AssertionError(
+                    f"Standalone Rust CLI --version failed or mismatched: rc={rcli.returncode}, out={rcli_out!r}"
+                )
 
     return version
 

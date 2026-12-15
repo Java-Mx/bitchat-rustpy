@@ -12,8 +12,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::telemetry::sanitize_text;
 
-pub const DEFAULT_MAX_LOG_BYTES: u64 = 2 * 1024 * 1024;
-pub const DEFAULT_MAX_LOG_BACKUPS: usize = 2;
+pub const DEFAULT_MAX_LOG_BYTES: u64 = 10 * 1024 * 1024;
+pub const DEFAULT_MAX_LOG_BACKUPS: usize = 5;
 pub const MAX_RECENT_LOG_LINES: usize = 256;
 
 #[derive(Debug, Clone)]
@@ -74,6 +74,50 @@ impl RedactedFileLogger {
     pub fn debug(&mut self, component: &str, message: &str) {
         if self.debug_enabled {
             self.log_line("DEBUG", component, message);
+        }
+    }
+
+    /// Record a structured transport lifecycle diagnostic entry matching BitChat's
+    /// redacted diagnostic schema (never logs private keys, tokens, or message bodies).
+    #[allow(clippy::too_many_arguments)]
+    pub fn log_transport_diagnostic(
+        &mut self,
+        operation: &str,
+        stage: &str,
+        result: &str,
+        requested_transport: Option<&str>,
+        previous_transport: Option<&str>,
+        active_transport: Option<&str>,
+        error_code: Option<i64>,
+        details: Option<&str>,
+    ) {
+        let mut parts = vec![
+            format!(
+                "[{}] stage={stage} result={result}",
+                operation.to_uppercase()
+            ),
+            format!("os={}", std::env::consts::OS),
+        ];
+        if let Some(req) = requested_transport {
+            parts.push(format!("requested={req}"));
+        }
+        if let Some(prev) = previous_transport {
+            parts.push(format!("previous={prev}"));
+        }
+        if let Some(act) = active_transport {
+            parts.push(format!("active={act}"));
+        }
+        if let Some(code) = error_code {
+            parts.push(format!("error_code={code}"));
+        }
+        if let Some(det) = details {
+            parts.push(format!("details={det}"));
+        }
+        let line = format!("DIAGNOSTIC: {}", parts.join(" | "));
+        if matches!(result, "FAILED" | "ERROR" | "ABORTED") {
+            self.warn("transport.diagnostic", &line);
+        } else {
+            self.info("transport.diagnostic", &line);
         }
     }
 

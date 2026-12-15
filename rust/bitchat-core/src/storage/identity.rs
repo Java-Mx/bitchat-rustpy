@@ -41,9 +41,8 @@ use zeroize::Zeroize;
 use crate::crypto::{ed25519_public_from_private_slice, x25519_public_from_private_slice};
 use crate::errors::CoreError;
 
-const LOCK_STALE_SECS: u64 = 30;
-const LOCK_WAIT_TIMEOUT_MS: u64 = 3_000;
-const LOCK_POLL_MS: u64 = 25;
+const LOCK_WAIT_TIMEOUT_MS: u64 = 10_000;
+const LOCK_POLL_MS: u64 = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IdentityLoadOutcome {
@@ -143,8 +142,14 @@ fn now_unix_secs() -> u64 {
         .unwrap_or(0)
 }
 
+/// Cross-process OS kernel advisory file lock on `<identity_path>.lock`.
+///
+/// Uses `LockFileEx` (Windows) and `libc::flock` (Unix) without relying on
+/// exclusive file creation (`create_new`), guaranteeing 100% interoperability
+/// with legacy Python `FileConfigStorage` (`msvcrt.locking` / `fcntl.flock`)
+/// lockfiles left on disk during upgrades or concurrent launches.
 struct AdvisoryFileLock {
-    lock_path: PathBuf,
+    file: fs::File,
 }
 
 impl AdvisoryFileLock {
@@ -160,31 +165,34 @@ impl AdvisoryFileLock {
             .unwrap_or("identity.json");
         let lock_path = target_path.with_file_name(format!("{file_name}.lock"));
 
+        let mut opts = OpenOptions::new();
+        opts.read(true).write(true).create(true).truncate(false);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut file = opts.open(&lock_path).map_err(|e| {
+            CoreError::configuration(format!(
+                "Failed opening identity lock {}: {e}",
+                lock_path.display()
+            ))
+        })?;
+
+        // Ensure at least 1 byte exists for byte-range locking on Windows (matching Python msvcrt).
+        if file.metadata().map(|m| m.len()).unwrap_or(0) == 0 {
+            let _ = file.write_all(b"\0");
+            let _ = file.flush();
+        }
+
         let deadline = std::time::Instant::now() + Duration::from_millis(LOCK_WAIT_TIMEOUT_MS);
         loop {
-            match OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&lock_path)
-            {
-                Ok(mut f) => {
-                    let _ = writeln!(f, "pid={} ts={}", std::process::id(), now_unix_secs());
-                    return Ok(Self { lock_path });
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    if let Ok(meta) = fs::metadata(&lock_path) {
-                        if let Ok(modified) = meta.modified() {
-                            if let Ok(age) = SystemTime::now().duration_since(modified) {
-                                if age.as_secs() >= LOCK_STALE_SECS {
-                                    let _ = fs::remove_file(&lock_path);
-                                    continue;
-                                }
-                            }
-                        }
-                    }
+            match Self::try_lock_nonblocking(&file) {
+                Ok(true) => return Ok(Self { file }),
+                Ok(false) => {
                     if std::time::Instant::now() >= deadline {
                         return Err(CoreError::configuration(format!(
-                            "Timed out waiting for identity lock: {}",
+                            "Timed out acquiring interprocess identity lock: {}",
                             lock_path.display()
                         )));
                     }
@@ -192,17 +200,83 @@ impl AdvisoryFileLock {
                 }
                 Err(e) => {
                     return Err(CoreError::configuration(format!(
-                        "Failed acquiring identity lock: {e}"
+                        "Failed acquiring interprocess identity lock {}: {e}",
+                        lock_path.display()
                     )));
                 }
             }
         }
     }
+
+    #[cfg(target_os = "windows")]
+    fn try_lock_nonblocking(file: &fs::File) -> std::io::Result<bool> {
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::{ERROR_LOCK_VIOLATION, HANDLE};
+        use windows::Win32::Storage::FileSystem::{
+            LockFileEx, LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY,
+        };
+        use windows::Win32::System::IO::OVERLAPPED;
+
+        let handle = HANDLE(file.as_raw_handle());
+        let mut overlapped = OVERLAPPED::default();
+        let res = unsafe {
+            LockFileEx(
+                handle,
+                LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+                0,
+                1,
+                0,
+                &mut overlapped,
+            )
+        };
+        match res {
+            Ok(()) => Ok(true),
+            Err(e) if e.code() == ERROR_LOCK_VIOLATION.to_hresult() => Ok(false),
+            Err(e) => Err(std::io::Error::other(e.to_string())),
+        }
+    }
+
+    #[cfg(unix)]
+    fn try_lock_nonblocking(file: &fs::File) -> std::io::Result<bool> {
+        use std::os::unix::io::AsRawFd;
+        let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+        if rc == 0 {
+            return Ok(true);
+        }
+        let err = std::io::Error::last_os_error();
+        if err.kind() == std::io::ErrorKind::WouldBlock
+            || err.raw_os_error() == Some(libc::EWOULDBLOCK)
+            || err.raw_os_error() == Some(libc::EAGAIN)
+        {
+            return Ok(false);
+        }
+        Err(err)
+    }
+
+    #[cfg(not(any(unix, target_os = "windows")))]
+    fn try_lock_nonblocking(_file: &fs::File) -> std::io::Result<bool> {
+        Ok(true)
+    }
 }
 
 impl Drop for AdvisoryFileLock {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.lock_path);
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::io::AsRawHandle;
+            use windows::Win32::Foundation::HANDLE;
+            use windows::Win32::Storage::FileSystem::UnlockFileEx;
+            use windows::Win32::System::IO::OVERLAPPED;
+
+            let handle = HANDLE(self.file.as_raw_handle());
+            let mut overlapped = OVERLAPPED::default();
+            let _ = unsafe { UnlockFileEx(handle, 0, 1, 0, &mut overlapped) };
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::io::AsRawFd;
+            let _ = unsafe { libc::flock(self.file.as_raw_fd(), libc::LOCK_UN) };
+        }
     }
 }
 

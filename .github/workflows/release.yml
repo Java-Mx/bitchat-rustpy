@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.5.1)"
+        description: "Release tag (e.g. v0.6.0)"
         required: true
 
 concurrency:
@@ -155,6 +155,17 @@ jobs:
           WINDOWS_SIGNING_REQUIRED: ${{ vars.WINDOWS_SIGNING_REQUIRED }}
         run: uv run python packaging/windows/build.py
 
+      - name: Build Windows MSIX Package (Rust-Native Standalone)
+        shell: pwsh
+        env:
+          MSIX_PACKAGE_IDENTITY_NAME: ${{ vars.MSIX_PACKAGE_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+          WINDOWS_SIGNING_CERT: ${{ secrets.WINDOWS_SIGNING_CERT }}
+          WINDOWS_SIGNING_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
+        run: uv run python packaging/windows/msix/build_msix.py
+
       - name: Validate Generated WinGet Manifests (Real SHA-256)
         shell: pwsh
         run: |
@@ -252,12 +263,14 @@ jobs:
             dist/*.whl
             dist/BitChat-*-windows-x64.exe
             dist/BitChat-*-windows-x64.exe.sha256
+            dist/BitChat-*-windows-x64.msix
+            dist/BitChat-*-windows-x64.msix.sha256
             dist/BitChat-*-windows-x64.metadata.json
             packaging/windows/winget/Java-Mx.BitChat.yaml
             manifests/
 
   build-macos:
-    name: Build macOS ABI3 Wheel (Apple Silicon arm64)
+    name: Build macOS Standalone Rust Archive & ABI3 Wheel (Apple Silicon arm64)
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -290,6 +303,17 @@ jobs:
           uv run bitchat --version
           uv run pytest tests/unit/test_native_core.py tests/interoperability/test_tui_interop.py tests/interoperability/test_golden_vectors.py tests/unit/test_package.py
 
+      - name: Build Standalone Rust-Native macOS Archive (.tar.gz)
+        run: |
+          uv run --no-project python packaging/macos/build_macos.py
+          ARCHIVE=$(ls dist/BitChat-*-macos-*.tar.gz | head -n 1)
+          TMP_EXTRACT=$(mktemp -d)
+          tar -xzf "$ARCHIVE" -C "$TMP_EXTRACT"
+          BIN=$(find "$TMP_EXTRACT" -name bitchat -type f | head -n 1)
+          "$BIN" --version
+          "$BIN" --configure
+          rm -rf "$TMP_EXTRACT"
+
       - name: Build macOS ABI3 Wheel & Verify Isolated Import
         run: |
           uv build --wheel
@@ -301,6 +325,8 @@ jobs:
         with:
           name: macos-distributables
           path: |
+            dist/BitChat-*-macos-*.tar.gz
+            dist/BitChat-*-macos-*.tar.gz.sha256
             dist/*.whl
 
   publish:
@@ -343,8 +369,10 @@ jobs:
           cp -r dist-win/dist/*.whl dist/ 2>/dev/null || true
           cp -r dist-mac/*.whl dist/ 2>/dev/null || true
           cp -r dist-mac/dist/*.whl dist/ 2>/dev/null || true
+          cp -r dist-mac/BitChat* dist/ 2>/dev/null || true
+          cp -r dist-mac/dist/BitChat* dist/ 2>/dev/null || true
           for f in dist/*.whl dist/*.tar.gz; do
-            if [ -f "$f" ]; then
+            if [ -f "$f" ] && [ ! -f "$f.sha256" ]; then
               sha=$(sha256sum "$f" | awk '{print toupper($1)}')
               base=$(basename "$f")
               echo "$sha *$base" > "$f.sha256"
@@ -354,7 +382,7 @@ jobs:
           (
             cd dist
             rm -f SHA256SUMS.txt
-            for f in BitChat-*-windows-x64.exe *.deb *-x86_64.AppImage *.flatpak *.whl *.tar.gz; do
+            for f in BitChat-*-windows-x64.exe BitChat-*-windows-x64.msix *.deb *-x86_64.AppImage *.flatpak BitChat-*-macos-*.tar.gz *.whl bitchat-*.tar.gz; do
               if [ -f "$f" ]; then
                 sha=$(sha256sum "$f" | awk '{print toupper($1)}')
                 echo "$sha  $f" >> SHA256SUMS.txt
@@ -372,16 +400,20 @@ jobs:
           ls dist/SHA256SUMS.txt || { echo "ERROR: Missing SHA256SUMS.txt!"; exit 1; }
           ls dist/BitChat-*-windows-x64.exe || { echo "ERROR: Missing Windows .exe!"; exit 1; }
           ls dist/BitChat-*-windows-x64.exe.sha256 || { echo "ERROR: Missing Windows checksum!"; exit 1; }
+          ls dist/BitChat-*-windows-x64.msix || { echo "ERROR: Missing Windows .msix!"; exit 1; }
+          ls dist/BitChat-*-windows-x64.msix.sha256 || { echo "ERROR: Missing Windows MSIX checksum!"; exit 1; }
           ls dist/*.deb || { echo "ERROR: Missing Debian .deb!"; exit 1; }
           ls dist/*.deb.sha256 || { echo "ERROR: Missing Debian checksum!"; exit 1; }
           ls dist/*-x86_64.AppImage || { echo "ERROR: Missing Linux AppImage!"; exit 1; }
           ls dist/*-x86_64.AppImage.sha256 || { echo "ERROR: Missing Linux AppImage checksum!"; exit 1; }
           ls dist/*.flatpak || { echo "ERROR: Missing Linux Flatpak!"; exit 1; }
           ls dist/*.flatpak.sha256 || { echo "ERROR: Missing Linux Flatpak checksum!"; exit 1; }
+          ls dist/BitChat-*-macos-*.tar.gz || { echo "ERROR: Missing macOS standalone archive!"; exit 1; }
+          ls dist/BitChat-*-macos-*.tar.gz.sha256 || { echo "ERROR: Missing macOS standalone archive checksum!"; exit 1; }
           ls dist/*win_amd64.whl || { echo "ERROR: Missing Windows ABI3 wheel!"; exit 1; }
           ls dist/*linux_x86_64.whl || { echo "ERROR: Missing Linux ABI3 wheel!"; exit 1; }
           ls dist/*macosx*arm64.whl || { echo "ERROR: Missing macOS arm64 ABI3 wheel!"; exit 1; }
-          ls dist/*.tar.gz || { echo "ERROR: Missing Python sdist!"; exit 1; }
+          ls dist/bitchat-*.tar.gz || { echo "ERROR: Missing Python sdist!"; exit 1; }
 
           # Never permit pre-release SHA-256 placeholders in a published release
           SINGLETON_MANIFEST="packaging/windows/winget/Java-Mx.BitChat.yaml"
@@ -451,6 +483,8 @@ jobs:
             dist/*.tar.gz.sha256
             dist/BitChat-*-windows-x64.exe
             dist/BitChat-*-windows-x64.exe.sha256
+            dist/BitChat-*-windows-x64.msix
+            dist/BitChat-*-windows-x64.msix.sha256
             dist/*.deb
             dist/*.deb.sha256
             dist/*-x86_64.AppImage
