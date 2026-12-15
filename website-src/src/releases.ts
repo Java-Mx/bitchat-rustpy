@@ -62,7 +62,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Windows (x64)',
       filename: 'BitChat-0.6.0-windows-x64.exe',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-windows-x64.exe',
-      sizeLabel: 'Rust-native',
+      sizeLabel: '2.89 MB',
       note: 'Windows 10/11 x64 Inno Setup (standalone Rust-native, zero Python, unsigned). WinGet: winget install bitchat-rustpy',
     },
     {
@@ -77,7 +77,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Windows MSIX',
       filename: 'BitChat-0.6.0-windows-x64.msix',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-windows-x64.msix',
-      sizeLabel: 'Rust-native',
+      sizeLabel: '1.07 MB',
       note: 'Direct MSIX package (unsigned staging; not Microsoft Store approved). Requires trusted cert or local trust for direct install.',
     },
     {
@@ -92,7 +92,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Debian / Ubuntu (.deb)',
       filename: 'bitchat_0.6.0_amd64.deb',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat_0.6.0_amd64.deb',
-      sizeLabel: 'Rust-native',
+      sizeLabel: '1.46 MB',
       note: 'Standalone Rust binary for Debian/Ubuntu (zero Python). Install: sudo apt install ./bitchat_0.6.0_amd64.deb',
     },
     {
@@ -107,7 +107,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Linux Portable',
       filename: 'BitChat-0.6.0-x86_64.AppImage',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-x86_64.AppImage',
-      sizeLabel: 'Rust-native',
+      sizeLabel: '1.83 MB',
       note: 'Portable Rust-native x86_64 executable for Linux. Run: chmod +x BitChat-0.6.0-x86_64.AppImage && ./BitChat-0.6.0-x86_64.AppImage',
     },
     {
@@ -122,7 +122,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Linux Flatpak',
       filename: 'io.github.java_mx.bitchat.flatpak',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/io.github.java_mx.bitchat.flatpak',
-      sizeLabel: 'Rust-native',
+      sizeLabel: '1.38 MB',
       note: 'Sandboxed x86_64 Flatpak bundle. Install: flatpak install --user io.github.java_mx.bitchat.flatpak',
     },
     {
@@ -137,7 +137,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download macOS (arm64)',
       filename: 'BitChat-0.6.0-macos-arm64.tar.gz',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-macos-arm64.tar.gz',
-      sizeLabel: 'Rust-native',
+      sizeLabel: '907.23 KB',
       note: 'Standalone Rust binary for Apple Silicon (LAN & Offline active; native Rust CoreBluetooth unimplemented in v0.6.0).',
     },
     {
@@ -152,7 +152,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download macOS Wheel',
       filename: 'bitchat-0.6.0-cp312-abi3-macosx_11_0_arm64.whl',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat-0.6.0-cp312-abi3-macosx_11_0_arm64.whl',
-      sizeLabel: 'Dev/Legacy',
+      sizeLabel: '1.41 MB',
       note: 'Optional Python 3.12+ ABI3 wheel for developer tooling and legacy Textual UI compatibility.',
     },
     {
@@ -167,7 +167,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Windows (x64)',
       filename: 'bitchat-0.6.0-cp312-abi3-win_amd64.whl',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat-0.6.0-cp312-abi3-win_amd64.whl',
-      sizeLabel: 'Dev/Legacy',
+      sizeLabel: '1.64 MB',
       note: 'Optional Python 3.12+ ABI3 wheel for Windows x64. Install: pip install bitchat-0.6.0-cp312-abi3-win_amd64.whl',
     },
     {
@@ -182,7 +182,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Linux (x86_64)',
       filename: 'bitchat-0.6.0-cp312-abi3-linux_x86_64.whl',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat-0.6.0-cp312-abi3-linux_x86_64.whl',
-      sizeLabel: 'Dev/Legacy',
+      sizeLabel: '2.47 MB',
       note: 'Optional Python 3.12+ ABI3 wheel for Linux x86_64. Install: pip install bitchat-0.6.0-cp312-abi3-linux_x86_64.whl',
     },
     {
@@ -197,7 +197,7 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       buttonLabel: 'Download Source',
       filename: 'bitchat-0.6.0.tar.gz',
       url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat-0.6.0.tar.gz',
-      sizeLabel: 'Source',
+      sizeLabel: '527.88 KB',
       note: 'Complete Rust workspace + compatibility source archive (standalone binary builds with Cargo alone).',
     },
   ],
