@@ -5,7 +5,7 @@ This directory provides a **separate, dedicated Windows MSIX packaging pipeline*
 ## Target Profile
 - **Format:** MSIX (`x64`), `Windows.FullTrustApplication` (`runFullTrust`)
 - **Supported OS:** Windows 10 22H2 (`10.0.19045.0`) and Windows 11 (`10.0.26100.0`)
-- **Runtime Payload:** Reuses the existing PyInstaller onedir bundle (`dist/bitchat/`), bundling Python, Textual, and compiled Rust `bitchat._bitchat_core.pyd` with **zero** Rust/Cargo/Python developer toolchains required on end-user machines.
+- **Runtime Payload:** Bundles the standalone Rust-native executable (`dist/bitchat/bitchat.exe`, compiled from `rust/bitchat-cli` with `--no-default-features`) with **zero** CPython, zero PyInstaller `_internal/`, zero `_bitchat_core*.pyd`, and zero developer toolchains required on end-user machines.
 - **Standard-User Invariant:** Explicitly excludes `bitchat-fw-helper.exe` (which embeds `requireAdministrator`). MSIX never triggers silent UAC prompts or silently modifies Windows Defender Firewall.
 - **CLI Integration:** Registers `uap5:AppExecutionAlias` (`bitchat.exe`) so Store users can run `bitchat` directly from Windows Terminal / PowerShell.
 - **User Data & Identity Preservation:** Continues storing configuration and keys in `%USERPROFILE%\.bitchat\` (`identity.json` protected by Win32 owner-only DACL, `config.json`). MSIX upgrades preserve `%USERPROFILE%\.bitchat\`; uninstalling the MSIX package removes packaged app binaries while preserving `%USERPROFILE%\.bitchat\` so cryptographic identity keys are never accidentally destroyed.
@@ -28,15 +28,20 @@ BitChat **never** commits or invents Microsoft Partner Center Identity or Publis
 
 ## Local Build & Verification (Windows 10/11 SDK Required)
 ```powershell
-# 1. Build PyInstaller onedir payload (without Inno Setup or firewall helper)
+# 1. Build standalone Rust-native payload (without Inno Setup or firewall helper)
 uv run python packaging/windows/build.py --skip-installer --skip-winget --skip-fw-helper
 
-# 2. Stage, validate, and pack .msix
+# 2. Stage, validate, and pack .msix (signs automatically if WINDOWS_SIGNING_CERT is set)
 uv run python packaging/windows/msix/build_msix.py
 
-# 3. (Store submission prep) Sign with a trusted cert or upload unsigned MSIX to Partner Center
+# 3. Direct website distribution vs. Microsoft Store:
+#    - Windows refuses to install unsigned .msix packages downloaded from websites;
+#      direct website installs require a trusted Authenticode certificate (matching
+#      AppxManifest Publisher CN) or importing the signing certificate locally.
+#    - Microsoft Store certification requires Partner Center credentials, WACK
+#      validation, and manual Store approval (never claim Store approval before certification).
 # 4. Run Windows App Certification Kit (WACK) before Store submission:
-& "C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe" test -apptype desktop -appxpackagepath .\dist\BitChat-0.5.1-windows-x64.msix -reportoutputpath .\wack-report.xml
+& "C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe" test -apptype desktop -appxpackagepath .\dist\BitChat-0.6.0-windows-x64.msix -reportoutputpath .\wack-report.xml
 ```
 
 ## CI Workflow & Manual Approval Gate

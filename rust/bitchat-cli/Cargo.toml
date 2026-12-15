@@ -1,0 +1,19 @@
+[package]
+name = "bitchat-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Standalone Rust-native BitChat CLI application binary (zero Python runtime dependency)"
+
+[lib]
+name = "bitchat_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "bitchat"
+path = "src/main.rs"
+
+[dependencies]
+bitchat-core = { path = "../bitchat-core", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "signal"] }

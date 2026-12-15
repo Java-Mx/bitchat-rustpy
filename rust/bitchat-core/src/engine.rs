@@ -500,6 +500,11 @@ impl NativePeerStateEngine {
         if clean_nick.is_empty() {
             return true;
         }
+        // Multiple fresh installations share the generic default nickname "Anonymous";
+        // never reject valid peer announcements solely for using the default placeholder.
+        if clean_nick == "anonymous" {
+            return false;
+        }
         let clean_pid = Self::normalize_pid(peer_id_hex);
         if !self.local_nickname.is_empty()
             && clean_nick == self.local_nickname.trim().to_ascii_lowercase()

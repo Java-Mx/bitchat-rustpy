@@ -1,5 +1,5 @@
 Name:           bitchat
-Version:        0.5.1
+Version:        0.6.0
 Release:        1%{?dist}
 Summary:        Decentralized encrypted peer-to-peer BLE and LAN mesh terminal chat
 
@@ -10,35 +10,27 @@ Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 BuildRequires:  cargo
 BuildRequires:  desktop-file-utils
 BuildRequires:  gcc
-BuildRequires:  maturin
 BuildRequires:  pkgconfig(dbus-1)
-BuildRequires:  python3-devel >= 3.12
-BuildRequires:  python3-pip
-BuildRequires:  python3-wheel
 BuildRequires:  rust
 
 Requires:       bluez
 Requires:       dbus
 Requires:       hicolor-icon-theme
-Requires:       python3 >= 3.12
-Requires:       python3-bleak
-Requires:       python3-dbus-fast
-Requires:       python3-textual
 
 %description
 BitChat RustPy is a decentralized, encrypted peer-to-peer terminal chat client
 operating over Bluetooth Low Energy (BLE) and Local Area Networks (LAN) using
 the Noise Protocol Framework (X25519 / ChaCha20-Poly1305 / SHA-256) and a
-native Rust core exposed to Python via PyO3.
+standalone native Rust runtime with zero Python runtime dependency.
 
 %prep
 %autosetup -n bitchat-rustpy-%{version}
 
 %build
-maturin build --release --interpreter %{python3} --out dist
+cargo build --release --manifest-path Cargo.toml -p bitchat-cli --no-default-features
 
 %install
-python3 -m pip install --no-deps --no-build-isolation --root=%{buildroot} --prefix=%{_prefix} dist/bitchat-%{version}-*.whl
+install -Dm755 target/release/bitchat %{buildroot}%{_bindir}/bitchat
 
 install -Dm644 packaging/linux/deb/bitchat.desktop \
   %{buildroot}%{_datadir}/applications/bitchat.desktop
@@ -54,6 +46,7 @@ install -Dm644 packaging/linux/icons/hicolor/scalable/apps/bitchat.svg \
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/bitchat.desktop
+%{buildroot}%{_bindir}/bitchat --version
 
 %post
 if [ -x /usr/bin/update-desktop-database ]; then
@@ -75,14 +68,14 @@ fi
 %license LICENSE
 %doc README.md CHANGELOG.md
 %{_bindir}/bitchat
-%{python3_sitearch}/bitchat/
-%{python3_sitearch}/bitchat-%{version}.dist-info/
 %{_datadir}/applications/bitchat.desktop
 %{_datadir}/metainfo/io.github.java_mx.bitchat.metainfo.xml
 %{_datadir}/icons/hicolor/*/apps/bitchat.png
 %{_datadir}/icons/hicolor/scalable/apps/bitchat.svg
 
 %changelog
+* Tue Dec 15 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.6.0-1
+- Rust-native transition release (v0.6.0): standalone Rust executable (bitchat-cli) with zero Python runtime dependency, unified Tokio runtime, cross-runtime OS advisory file locking, pure-Rust BLE MTU fragmentation, TOFU persistence, non-blocking AsyncSessionRuntime, and Python-free cross-platform installers
 * Mon Dec 14 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.5.1-1
 - Stabilization release (v0.5.1): fixed PeersScreen DataTable mount-race crash, normalized Noise XX peer-ID casing and sequential FIFO DM flush, isolated native LAN/BLE event pump exceptions, hardened corrupt identity backup ACLs and fail-closed OSError handling, added deterministic Tokio peer task cleanup and non-blocking Rust LAN send/broadcast fast paths, fixed CLI LAN routing and Debian/Flatpak packaging, and added Windows MSIX Store pipeline
 * Tue Dec 08 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.5.0-1

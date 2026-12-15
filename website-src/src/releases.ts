@@ -44,9 +44,9 @@ export const GITHUB_RELEASES_URL = 'https://github.com/Java-Mx/bitchat-rustpy/re
 const GITHUB_LATEST_API_URL = 'https://api.github.com/repos/Java-Mx/bitchat-rustpy/releases/latest'
 
 const FALLBACK_CATALOG: ReleaseCatalog = {
-  tag: 'v0.5.1',
-  version: '0.5.1',
-  releaseUrl: 'https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.5.1',
+  tag: 'v0.6.0',
+  version: '0.6.0',
+  releaseUrl: 'https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.6.0',
   releasesFallbackUrl: GITHUB_RELEASES_URL,
   source: 'verified-fallback',
   packages: [
@@ -60,10 +60,25 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       label: 'Windows x64 Installer (.exe)',
       shortLabel: 'Windows (x64)',
       buttonLabel: 'Download Windows (x64)',
-      filename: 'BitChat-0.5.1-windows-x64.exe',
-      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/BitChat-0.5.1-windows-x64.exe',
-      sizeLabel: '15.79 MB',
-      note: 'Windows 10/11 x64 Inno Setup (user scope, unsigned). WinGet: winget install bitchat-rustpy',
+      filename: 'BitChat-0.6.0-windows-x64.exe',
+      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-windows-x64.exe',
+      sizeLabel: 'Rust-native',
+      note: 'Windows 10/11 x64 Inno Setup (standalone Rust-native, zero Python, unsigned). WinGet: winget install bitchat-rustpy',
+    },
+    {
+      id: 'win-msix',
+      platform: 'windows',
+      iconKey: 'windows',
+      platformName: 'Windows MSIX',
+      architecture: 'x64',
+      extension: '.msix',
+      label: 'Windows x64 MSIX Package (.msix)',
+      shortLabel: 'Windows MSIX (x64)',
+      buttonLabel: 'Download Windows MSIX',
+      filename: 'BitChat-0.6.0-windows-x64.msix',
+      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-windows-x64.msix',
+      sizeLabel: 'Rust-native',
+      note: 'Direct MSIX package (unsigned staging; not Microsoft Store approved). Requires trusted cert or local trust for direct install.',
     },
     {
       id: 'linux-deb',
@@ -75,10 +90,10 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       label: 'Debian / Ubuntu (.deb)',
       shortLabel: 'Debian / Ubuntu (.deb)',
       buttonLabel: 'Download Debian / Ubuntu (.deb)',
-      filename: 'bitchat_0.5.1_amd64.deb',
-      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/bitchat_0.5.1_amd64.deb',
-      sizeLabel: '14.99 MB',
-      note: 'For Debian, Ubuntu, and Debian-based Linux distributions. Install: sudo apt install ./bitchat_0.5.1_amd64.deb',
+      filename: 'bitchat_0.6.0_amd64.deb',
+      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat_0.6.0_amd64.deb',
+      sizeLabel: 'Rust-native',
+      note: 'Standalone Rust binary for Debian/Ubuntu (zero Python). Install: sudo apt install ./bitchat_0.6.0_amd64.deb',
     },
     {
       id: 'linux-appimage',
@@ -90,10 +105,10 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       label: 'Linux Portable (.AppImage)',
       shortLabel: 'Linux Portable',
       buttonLabel: 'Download Linux Portable',
-      filename: 'BitChat-0.5.1-x86_64.AppImage',
-      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/BitChat-0.5.1-x86_64.AppImage',
-      sizeLabel: '16.85 MB',
-      note: 'Portable x86_64 executable for Linux distributions. Run: chmod +x BitChat-0.5.1-x86_64.AppImage && ./BitChat-0.5.1-x86_64.AppImage',
+      filename: 'BitChat-0.6.0-x86_64.AppImage',
+      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-x86_64.AppImage',
+      sizeLabel: 'Rust-native',
+      note: 'Portable Rust-native x86_64 executable for Linux. Run: chmod +x BitChat-0.6.0-x86_64.AppImage && ./BitChat-0.6.0-x86_64.AppImage',
     },
     {
       id: 'linux-flatpak',
@@ -106,9 +121,24 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       shortLabel: 'Linux Flatpak',
       buttonLabel: 'Download Linux Flatpak',
       filename: 'io.github.java_mx.bitchat.flatpak',
-      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/io.github.java_mx.bitchat.flatpak',
-      sizeLabel: '14.28 MB',
+      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/io.github.java_mx.bitchat.flatpak',
+      sizeLabel: 'Rust-native',
       note: 'Sandboxed x86_64 Flatpak bundle. Install: flatpak install --user io.github.java_mx.bitchat.flatpak',
+    },
+    {
+      id: 'macos-tarball',
+      platform: 'macos',
+      iconKey: 'macos',
+      platformName: 'macOS',
+      architecture: 'arm64',
+      extension: '.tar.gz',
+      label: 'macOS Apple Silicon Standalone (.tar.gz)',
+      shortLabel: 'macOS (arm64)',
+      buttonLabel: 'Download macOS (arm64)',
+      filename: 'BitChat-0.6.0-macos-arm64.tar.gz',
+      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-macos-arm64.tar.gz',
+      sizeLabel: 'Rust-native',
+      note: 'Standalone Rust binary for Apple Silicon (LAN & Offline active; native Rust CoreBluetooth unimplemented in v0.6.0).',
     },
     {
       id: 'macos-wheel',
@@ -117,13 +147,13 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       platformName: 'macOS',
       architecture: 'arm64',
       extension: '.whl',
-      label: 'macOS Apple Silicon (arm64 wheel)',
-      shortLabel: 'macOS (arm64)',
-      buttonLabel: 'Download macOS (arm64)',
-      filename: 'bitchat-0.5.1-cp312-abi3-macosx_11_0_arm64.whl',
-      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/bitchat-0.5.1-cp312-abi3-macosx_11_0_arm64.whl',
-      sizeLabel: '1.41 MB',
-      note: 'LAN & Offline active; BLE Central experimental; no BLE Peripheral or .dmg/.pkg installer in v0.5.1.',
+      label: 'Python ABI3 Wheel — macOS (arm64 Dev/Legacy)',
+      shortLabel: 'macOS Wheel',
+      buttonLabel: 'Download macOS Wheel',
+      filename: 'bitchat-0.6.0-cp312-abi3-macosx_11_0_arm64.whl',
+      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat-0.6.0-cp312-abi3-macosx_11_0_arm64.whl',
+      sizeLabel: 'Dev/Legacy',
+      note: 'Optional Python 3.12+ ABI3 wheel for developer tooling and legacy Textual UI compatibility.',
     },
     {
       id: 'win-wheel',
@@ -132,13 +162,13 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       platformName: 'Windows',
       architecture: 'x64',
       extension: '.whl',
-      label: 'Python ABI3 Wheel — Windows (x64)',
+      label: 'Python ABI3 Wheel — Windows (x64 Dev/Legacy)',
       shortLabel: 'Windows Wheel',
       buttonLabel: 'Download Windows (x64)',
-      filename: 'bitchat-0.5.1-cp312-abi3-win_amd64.whl',
-      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/bitchat-0.5.1-cp312-abi3-win_amd64.whl',
-      sizeLabel: '1.64 MB',
-      note: 'Prebuilt Python 3.12+ ABI3 wheel for Windows x64. Install: pip install bitchat-0.5.1-cp312-abi3-win_amd64.whl',
+      filename: 'bitchat-0.6.0-cp312-abi3-win_amd64.whl',
+      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat-0.6.0-cp312-abi3-win_amd64.whl',
+      sizeLabel: 'Dev/Legacy',
+      note: 'Optional Python 3.12+ ABI3 wheel for Windows x64. Install: pip install bitchat-0.6.0-cp312-abi3-win_amd64.whl',
     },
     {
       id: 'linux-wheel',
@@ -147,28 +177,28 @@ const FALLBACK_CATALOG: ReleaseCatalog = {
       platformName: 'Linux Python Wheel',
       architecture: 'x86_64',
       extension: '.whl',
-      label: 'Python ABI3 Wheel — Linux (x86_64)',
+      label: 'Python ABI3 Wheel — Linux (x86_64 Dev/Legacy)',
       shortLabel: 'Linux Wheel',
       buttonLabel: 'Download Linux (x86_64)',
-      filename: 'bitchat-0.5.1-cp312-abi3-linux_x86_64.whl',
-      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/bitchat-0.5.1-cp312-abi3-linux_x86_64.whl',
-      sizeLabel: '2.47 MB',
-      note: 'Prebuilt Python 3.12+ ABI3 wheel for Linux x86_64. Install: pip install bitchat-0.5.1-cp312-abi3-linux_x86_64.whl',
+      filename: 'bitchat-0.6.0-cp312-abi3-linux_x86_64.whl',
+      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat-0.6.0-cp312-abi3-linux_x86_64.whl',
+      sizeLabel: 'Dev/Legacy',
+      note: 'Optional Python 3.12+ ABI3 wheel for Linux x86_64. Install: pip install bitchat-0.6.0-cp312-abi3-linux_x86_64.whl',
     },
     {
       id: 'sdist',
       platform: 'source',
       iconKey: 'source',
       platformName: 'Source',
-      architecture: 'Python 3.12+ / Rust',
+      architecture: 'Rust 1.80+',
       extension: '.tar.gz',
       label: 'Source Distribution (.tar.gz)',
       shortLabel: 'Source',
       buttonLabel: 'Download Source',
-      filename: 'bitchat-0.5.1.tar.gz',
-      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.5.1/bitchat-0.5.1.tar.gz',
-      sizeLabel: '511.01 KB',
-      note: 'Full Python + Rust source archive (requires Python 3.12+ and Rust toolchain).',
+      filename: 'bitchat-0.6.0.tar.gz',
+      url: 'https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat-0.6.0.tar.gz',
+      sizeLabel: 'Source',
+      note: 'Complete Rust workspace + compatibility source archive (standalone binary builds with Cargo alone).',
     },
   ],
 }
@@ -214,6 +244,41 @@ function classifyAsset(asset: GitHubAsset, version: string): ReleasePackage | nu
       url,
       sizeLabel,
       note: 'Windows 10/11 x64 Inno Setup (user scope, unsigned). WinGet: winget install bitchat-rustpy',
+    }
+  }
+  if (name.endsWith('-windows-x64.msix') || name.endsWith('.msix')) {
+    return {
+      id: 'win-msix',
+      platform: 'windows',
+      iconKey: 'windows',
+      platformName: 'Windows MSIX',
+      architecture: 'x64',
+      extension: '.msix',
+      label: 'Windows x64 MSIX Package (.msix)',
+      shortLabel: 'Windows MSIX (x64)',
+      buttonLabel: 'Download Windows MSIX',
+      filename: name,
+      url,
+      sizeLabel,
+      note: 'Direct MSIX package (distinct from Microsoft Store approval). Unsigned MSIX requires local cert trust.',
+    }
+  }
+  if (name.includes('-macos-') && name.endsWith('.tar.gz')) {
+    const isArm = name.includes('arm64')
+    return {
+      id: 'macos-tarball',
+      platform: 'macos',
+      iconKey: 'macos',
+      platformName: 'macOS',
+      architecture: isArm ? 'arm64' : 'x86_64',
+      extension: '.tar.gz',
+      label: isArm ? 'macOS Apple Silicon Standalone (.tar.gz)' : 'macOS Standalone (.tar.gz)',
+      shortLabel: isArm ? 'macOS (arm64)' : 'macOS',
+      buttonLabel: isArm ? 'Download macOS (arm64)' : 'Download macOS',
+      filename: name,
+      url,
+      sizeLabel,
+      note: `Standalone Rust binary for macOS (LAN & Offline active; native Rust CoreBluetooth unimplemented in v${version}).`,
     }
   }
   if (name.endsWith('_amd64.deb') || name.endsWith('.deb')) {
@@ -357,10 +422,12 @@ function classifyAsset(asset: GitHubAsset, version: string): ReleasePackage | nu
 
 const PACKAGE_ORDER = [
   'win-exe',
+  'win-msix',
   'linux-deb',
   'linux-rpm',
   'linux-appimage',
   'linux-flatpak',
+  'macos-tarball',
   'macos-wheel',
   'win-wheel',
   'linux-wheel',
@@ -468,9 +535,8 @@ export function recommendPackage(catalog: ReleaseCatalog, platform: DetectedPlat
   if (platform.os === 'windows') return find('win-exe') ?? find('win-wheel')
   if (platform.os === 'linux') return find('linux-deb') ?? find('linux-appimage') ?? find('linux-flatpak')
   if (platform.os === 'macos') {
-    // Only Apple Silicon arm64 wheel is published; Intel macOS builds from source.
-    if (platform.arch === 'x64') return find('sdist') ?? find('macos-wheel')
-    return find('macos-wheel') ?? find('sdist')
+    if (platform.arch === 'x64') return find('sdist') ?? find('macos-tarball') ?? find('macos-wheel')
+    return find('macos-tarball') ?? find('macos-wheel') ?? find('sdist')
   }
   return null
 }

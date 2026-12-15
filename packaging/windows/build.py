@@ -427,37 +427,69 @@ def build_firewall_helper(target_dir: Path | None = None) -> Path:
     return staged_helper
 
 
-def build_pyinstaller(spec_file: Path) -> Path:
-    """Run PyInstaller with the given spec file."""
-    print(f"[*] Running PyInstaller using spec: {spec_file}")
+def build_rust_native_binary() -> Path:
+    """Build standalone Rust-native `bitchat.exe` (zero CPython / PyInstaller)."""
+    print(
+        "[*] Building standalone Rust-native binary "
+        "(cargo build --release -p bitchat-cli)..."
+    )
     cmd = [
-        sys.executable,
-        "-m",
-        "PyInstaller",
-        str(spec_file),
-        "--clean",
-        "--noconfirm",
-        "--distpath",
-        str(DIST_DIR),
-        "--workpath",
-        str(BUILD_DIR),
+        "cargo",
+        "build",
+        "--release",
+        "--manifest-path",
+        str(REPO_ROOT / "Cargo.toml"),
+        "-p",
+        "bitchat-cli",
+        "--no-default-features",
     ]
     result = subprocess.run(cmd, cwd=str(REPO_ROOT), check=False)
     if result.returncode != 0:
         raise RuntimeError(
-            f"PyInstaller build failed with exit code {result.returncode}"
+            f"Cargo build for bitchat-cli failed with exit code {result.returncode}"
         )
 
-    exe_path = DIST_DIR / "bitchat" / "bitchat.exe"
-    if not exe_path.is_file():
-        raise FileNotFoundError(f"Expected binary not found at {exe_path}")
+    built_exe = REPO_ROOT / "target" / "release" / "bitchat.exe"
+    if not built_exe.is_file():
+        raise FileNotFoundError(
+            f"Expected standalone Rust binary not found at {built_exe}"
+        )
 
-    print(f"[+] PyInstaller build succeeded: {exe_path}")
-    return exe_path
+    bundle_dir = DIST_DIR / "bitchat"
+    if bundle_dir.exists():
+        shutil.rmtree(bundle_dir)
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+
+    staged_exe = bundle_dir / "bitchat.exe"
+    shutil.copy2(built_exe, staged_exe)
+    assert_python_free_bundle(bundle_dir)
+    print(f"[+] Standalone Rust-native binary ready: {staged_exe}")
+    return staged_exe
+
+
+def assert_python_free_bundle(bundle_dir: Path) -> None:
+    """Fail closed if any CPython / PyInstaller / PyO3 runtime artifact is present."""
+    forbidden: list[str] = []
+    if (bundle_dir / "_internal").exists():
+        forbidden.append("_internal/")
+    for pattern in (
+        "python*.dll",
+        "libpython*.so*",
+        "libpython*.dylib",
+        "_bitchat_core*.pyd",
+        "_bitchat_core*.so",
+    ):
+        for match in bundle_dir.rglob(pattern):
+            forbidden.append(str(match.relative_to(bundle_dir)))
+    if forbidden:
+        raise RuntimeError(
+            "Rust-native bundle must not contain Python runtime artifacts, found: "
+            + ", ".join(sorted(forbidden))
+        )
 
 
 def verify_executable(exe_path: Path, expected_version: str) -> None:
-    """Verify compiled binary executes --version, --help, and --startup status."""
+    """Verify compiled binary runs --version, --help, --configure, and --startup."""
     print(f"[*] Verifying compiled executable: {exe_path}")
 
     res_ver = subprocess.run(
@@ -492,6 +524,25 @@ def verify_executable(exe_path: Path, expected_version: str) -> None:
         raise ValueError(f"'BitChat' not found in help: {res_help.stdout}")
     print("[+] Executable --help verified.")
 
+    res_conf = subprocess.run(
+        [str(exe_path), "--configure"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if res_conf.returncode != 0:
+        raise RuntimeError(
+            f"Executable failed --configure (exit {res_conf.returncode}): "
+            f"{res_conf.stderr}"
+        )
+    if (
+        "System Configuration" not in res_conf.stdout
+        and "BitChat Configuration" not in res_conf.stdout
+    ):
+        raise ValueError(f"Unexpected --configure output: {res_conf.stdout}")
+    print("[+] Executable --configure verified.")
+
     res_startup = subprocess.run(
         [str(exe_path), "--startup", "status"],
         capture_output=True,
@@ -504,7 +555,7 @@ def verify_executable(exe_path: Path, expected_version: str) -> None:
             f"Executable failed --startup status (exit {res_startup.returncode}): "
             f"{res_startup.stderr}"
         )
-    if "BitChat Windows Startup Status" not in res_startup.stdout:
+    if "startup" not in res_startup.stdout.lower():
         raise ValueError(f"Unexpected --startup status output: {res_startup.stdout}")
     print("[+] Executable --startup status verified.")
 
@@ -591,16 +642,15 @@ ManifestVersion: 1.28.0
 
     short_description = (
         "Decentralized encrypted peer-to-peer mesh terminal chat client "
-        "built with Python and Rust"
+        "built in native Rust (zero Python runtime)"
     )
     description = (
-        "BitChat RustPy is a decentralized, end-to-end encrypted peer-to-peer "
-        "mesh chat application for the terminal operating over "
+        "BitChat RustPy is a standalone, native Rust decentralized, end-to-end "
+        "encrypted peer-to-peer mesh chat application operating over "
         "Bluetooth Low Energy (BLE) and local area networks (LAN).\n"
-        "  Built with Python and a native Rust core (_bitchat_core), it "
-        "features authenticated Noise XX sessions, multi-hop mesh routing,\n"
-        "  and an interactive Textual terminal user interface with no servers "
-        "or accounts required."
+        "  Powered by Rust (WinRT BLE, Tokio LAN, Noise XX, multi-hop mesh "
+        "routing, Win32 protected DACL identity storage), it requires no "
+        "Python runtime, servers, or accounts."
     )
 
     locale_yaml = f"""# Created using wingetcreate 1.12.13.0
@@ -630,10 +680,9 @@ Tags:
   - lan
   - mesh
   - p2p
-  - python
   - rust
   - terminal
-  - tui
+  - cli
 ReleaseNotesUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v{version}
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0
@@ -672,10 +721,9 @@ Tags:
   - lan
   - mesh
   - p2p
-  - python
   - rust
   - terminal
-  - tui
+  - cli
 ReleaseNotesUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v{version}
 Installers:
   - Architecture: x64
@@ -731,7 +779,11 @@ def validate_winget_manifests(manifest_dir: Path, singleton_file: Path) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description="BitChat Windows & WinGet Packager")
     parser.add_argument(
-        "--skip-pyinstaller", action="store_true", help="Skip PyInstaller build"
+        "--skip-build",
+        "--skip-pyinstaller",
+        dest="skip_build",
+        action="store_true",
+        help="Skip Cargo build of standalone Rust bitchat.exe",
     )
     parser.add_argument(
         "--skip-fw-helper",
@@ -780,15 +832,15 @@ def main() -> int:
             "WINDOWS_SIGNING_THUMBPRINT."
         )
 
-    # 1. PyInstaller
+    # 1. Standalone Rust-native binary (zero Python / PyInstaller)
     exe_path = DIST_DIR / "bitchat" / "bitchat.exe"
-    if not args.skip_pyinstaller:
-        spec_file = PACKAGING_DIR / "bitchat.spec"
-        exe_path = build_pyinstaller(spec_file)
+    if not args.skip_build:
+        exe_path = build_rust_native_binary()
         verify_executable(exe_path, version)
         verify_manifest_elevation(exe_path, expect_require_admin=False)
     else:
         if exe_path.is_file():
+            assert_python_free_bundle(exe_path.parent)
             verify_executable(exe_path, version)
             verify_manifest_elevation(exe_path, expect_require_admin=False)
         else:

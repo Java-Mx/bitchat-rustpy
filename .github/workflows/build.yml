@@ -109,9 +109,9 @@ jobs:
         shell: pwsh
         run: uv run python packaging/windows/build.py
 
-      - name: Validate Windows MSIX Staging Layout
+      - name: Build & Validate Windows MSIX Package
         shell: pwsh
-        run: uv run python packaging/windows/msix/build_msix.py --stage-only
+        run: uv run python packaging/windows/msix/build_msix.py
 
       - name: Verify Packaging Artifacts & Installer Lifecycle
         shell: pwsh
@@ -119,8 +119,12 @@ jobs:
           $version = (Get-Content pyproject.toml | Select-String '^version = "(.*)"').Matches.Groups[1].Value
           $installer = "dist/BitChat-$version-windows-x64.exe"
           $shaFile = "dist/BitChat-$version-windows-x64.exe.sha256"
+          $msix = "dist/BitChat-$version-windows-x64.msix"
+          $msixShaFile = "dist/BitChat-$version-windows-x64.msix.sha256"
           if (-not (Test-Path $installer)) { throw "Expected installer $installer was not created!" }
           if (-not (Test-Path $shaFile)) { throw "Expected checksum file $shaFile was not created!" }
+          if (-not (Test-Path $msix)) { throw "Expected MSIX package $msix was not created!" }
+          if (-not (Test-Path $msixShaFile)) { throw "Expected MSIX checksum $msixShaFile was not created!" }
           $hash = (Get-FileHash -Path $installer -Algorithm SHA256).Hash
           $recordedHash = (Get-Content $shaFile).Split(' ')[0].Trim()
           if ($hash -ne $recordedHash) { throw "Installer SHA-256 mismatch: $hash vs $recordedHash" }
@@ -129,14 +133,16 @@ jobs:
           Start-Process -FilePath (Resolve-Path $installer).Path -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$testInstallDir`" /TASKS=`"!desktopicon,!startmenuicon,!envPath,!launchapp`"" -Wait -NoNewWindow
           $installedExe = Join-Path $testInstallDir "bitchat.exe"
           if (-not (Test-Path $installedExe)) { throw "Installed binary missing at $installedExe" }
+          if (Test-Path (Join-Path $testInstallDir "_internal")) { throw "Installed bundle unexpectedly contains Python _internal/" }
           & $installedExe --version
           & $installedExe --help
+          & $installedExe --configure
           & $installedExe --startup status
           $uninstaller = Join-Path $testInstallDir "unins000.exe"
           if (Test-Path $uninstaller) {
             Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -NoNewWindow
           }
-          Write-Host "Verification succeeded for $installer ($hash)"
+          Write-Host "Verification succeeded for $installer ($hash) and $msix"
 
       - name: Upload Windows Packaging Artifacts
         uses: actions/upload-artifact@v7
@@ -145,6 +151,8 @@ jobs:
           path: |
             dist/BitChat-*-windows-x64.exe
             dist/BitChat-*-windows-x64.exe.sha256
+            dist/BitChat-*-windows-x64.msix
+            dist/BitChat-*-windows-x64.msix.sha256
             dist/BitChat-*-windows-x64.metadata.json
             manifests/
             packaging/windows/winget/
@@ -253,7 +261,7 @@ jobs:
             packaging/linux/flatpak/
 
   package-macos:
-    name: Build & Validate macOS ABI3 Wheel
+    name: Build & Validate macOS Standalone Archive & Wheel
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -275,6 +283,22 @@ jobs:
       - name: Set up Python
         run: uv python install 3.12
 
+      - name: Build & Verify Standalone Rust-Native macOS Archive
+        run: |
+          uv run --no-project python packaging/macos/build_macos.py
+          ARCHIVE=$(ls dist/BitChat-*-macos-*.tar.gz | head -n 1)
+          if [ -z "$ARCHIVE" ]; then
+            echo "Expected macOS standalone archive not found!" >&2
+            exit 1
+          fi
+          TMP_EXTRACT=$(mktemp -d)
+          tar -xzf "$ARCHIVE" -C "$TMP_EXTRACT"
+          BIN=$(find "$TMP_EXTRACT" -name bitchat -type f | head -n 1)
+          "$BIN" --version
+          "$BIN" --help
+          "$BIN" --configure
+          rm -rf "$TMP_EXTRACT"
+
       - name: Build macOS ABI3 Wheel & Verify Isolated Import
         run: |
           uv build --wheel
@@ -286,4 +310,12 @@ jobs:
           assert _core.native_core_version() == bitchat.__version__
           print('Isolated macOS wheel import verified:', _core.native_core_version())
           "
+
+      - name: Upload macOS Packaging Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-distributable
+          path: |
+            dist/BitChat-*-macos-*.tar.gz
+            dist/BitChat-*-macos-*.tar.gz.sha256
 

@@ -10,8 +10,8 @@ Security fixes are applied to the latest release on the `main` branch. Earlier p
 
 | Version | Supported | Status |
 | :--- | :--- | :--- |
-| **`0.5.1` (`main`)** | ✅ Yes | Current release (Hybrid Python/Textual Frontend + Authoritative Rust `bitchat._bitchat_core` Backend) |
-| `< 0.5.1` | ❌ No | Upgrade to `0.5.1` |
+| **`0.6.0` (`main`)** | ✅ Yes | Current release (Standalone Rust-Native `bitchat-cli` Binary + Authoritative `bitchat-core` Backend) |
+| `< 0.6.0` | ❌ No | Upgrade to `0.6.0` |
 
 ---
 
@@ -47,7 +47,7 @@ We ask researchers to act in good faith, avoid disrupting other users' devices o
 
 ## 3. Audit Status
 
-> **Important Notice:** BitChat `v0.5.1` has **not** undergone an independent third-party cryptographic or security audit. While the codebase uses standard cryptographic primitives and automated test suites, it should not be relied upon for life-safety, critical infrastructure, or high-threat adversarial operations.
+> **Important Notice:** BitChat `v0.6.0` has **not** undergone an independent third-party cryptographic or security audit. While the codebase uses standard cryptographic primitives and automated test suites, it should not be relied upon for life-safety, critical infrastructure, or high-threat adversarial operations.
 
 ---
 
@@ -76,7 +76,7 @@ We ask researchers to act in good faith, avoid disrupting other users' devices o
 
 To help users and auditors evaluate BitChat accurately, the table below distinguishes what is implemented and tested today from known limitations, unverified assumptions, and planned future work:
 
-### 5.1 Implemented Protections (`v0.5.1`)
+### 5.1 Implemented Protections (`v0.6.0`)
 
 - **Authoritative Native Rust Noise XX & Cryptographic Engine:** Direct peer sessions execute `Noise_XX_25519_ChaChaPoly_SHA256` inside `rust/bitchat-core` (`NativeNoiseSession`, `NativeHandshakeStateMachine`, `NativeNoiseCipherState`) with `zeroize::ZeroizeOnDrop` on private keys, chaining keys, and session cipher states, and no raw session key copy held eagerly in Python.
 - **Authenticated Encryption, Strict Replay Protection & Nonce Exhaustion Guard:** Established Noise sessions encrypt payloads with `ChaCha20-Poly1305` using 4-byte little-endian counter prefixes, enforce a 1,024-entry sliding replay window (including nonce `0` with no replay exception), never advance the replay window on failed AEAD decryption, and fail closed before `u32::MAX` nonce overflow. Channel/legacy symmetric encryption uses `AES-256-GCM` with 96-bit OS CSPRNG nonces.
@@ -117,7 +117,7 @@ To help users and auditors evaluate BitChat accurately, the table below distingu
 As part of the multi-stage Rust migration roadmap (see [`docs/ROADMAP.md`](docs/ROADMAP.md)):
 
 - **Stage 2 & Phase 2.2 (Completed in `v0.3.2`–`v0.4.0`):** `X25519`, `Ed25519`, `ChaCha20-Poly1305`, `AES-256-GCM`, `HKDF-SHA256`, `PBKDF2-HMAC-SHA256`, `Noise_XX` sessions (`NativeNoiseSession`), and single-FFI `NativeProtocolEngine` / `NativePeerStateEngine` run natively in Rust (`rust/bitchat-core`) with `zeroize::ZeroizeOnDrop`.
-- **Stage 4–6 (Completed in `v0.4.1`–`v0.5.1`; Stage 5 macOS BLE Peripheral Pending):** Authoritative Rust/Tokio LAN transport (`NativeLanTransportManager`), Windows WinRT & Linux BlueZ native Rust BLE drivers, all 6 application-logic domains (`NativeApplicationBackend`), and pure-Rust Stage 6 session/storage services are active; macOS CoreBluetooth Peripheral GATT parity remains unimplemented.
+- **Stage 4–6 & Rust-Native Transition (Completed in `v0.4.1`–`v0.6.0`; Stage 5 macOS Native BLE Pending):** Authoritative Rust/Tokio LAN transport (`NativeLanTransportManager`), Windows WinRT & Linux BlueZ native Rust BLE drivers (with pure-Rust MTU fragmentation), all 6 application-logic domains (`NativeApplicationBackend`), pure-Rust Stage 6 session/storage/host services, and the standalone Python-free `bitchat-cli` production binary are active; macOS CoreBluetooth Central/Peripheral GATT parity remains unimplemented.
 - **Stage 7 & Future Hardening (Planned):** Official future native Rust TUI (`Ratatui + Crossterm`) eliminating the Python boundary for secrets, plus optional passphrase-derived encryption at rest (`Argon2id` / `PBKDF2`) or OS keychain integration for `identity.json`.
 
 ---

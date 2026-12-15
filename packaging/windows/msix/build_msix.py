@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""BitChat Windows MSIX / Microsoft Store Packaging Pipeline.
+"""BitChat Windows MSIX / Microsoft Store & Direct Website Packaging Pipeline.
 
-Builds a separate x64 full-trust MSIX package from the existing PyInstaller
-onedir payload (`dist/bitchat/`) without replacing or altering the existing
-Inno Setup `.exe` installer channel.
+Builds a separate x64 full-trust MSIX package from the standalone Rust-native
+binary bundle (`dist/bitchat/bitchat.exe`) without replacing or altering the
+existing Inno Setup `.exe` installer channel.
 
 Key invariants:
+- Zero CPython, zero PyInstaller `_internal/`, and zero `_bitchat_core*.pyd`
+  in the MSIX payload.
 - Never fabricates Microsoft Partner Center Package Identity or Publisher values.
   Staging defaults are explicitly labeled unsigned/dev and rejected in
   `--store-release` mode unless real Partner Center values are provided.
 - Excludes `bitchat-fw-helper.exe` (which embeds `requireAdministrator` and is
   incompatible with Store MSIX packaging; MSIX runs strictly as standard user).
 - Preserves existing `%USERPROFILE%\\.bitchat\\` user data and identity keys.
-- Verifies that `bitchat.exe` and the compiled Rust extension `_bitchat_core.pyd`
-  are present in the staged payload.
+- Supports optional Authenticode signing when `WINDOWS_SIGNING_CERT` and
+  `WINDOWS_SIGNING_PASSWORD` are configured (Windows refuses unsigned `.msix`
+  packages downloaded directly from websites).
 """
 
 from __future__ import annotations
@@ -203,7 +206,7 @@ def validate_staged_msix_layout(
     staging_dir: Path,
     *,
     expected_version: str,
-    require_native_core: bool = True,
+    require_python_free: bool = True,
 ) -> None:
     """Validate AppxManifest.xml invariants, visual assets, and payload layout."""
     manifest_path = staging_dir / "AppxManifest.xml"
@@ -280,12 +283,17 @@ def validate_staged_msix_layout(
             "Elevated bitchat-fw-helper.exe must be excluded from MSIX packages"
         )
 
-    if require_native_core:
-        pyd_matches = list(app_dir.rglob("_bitchat_core*.pyd"))
-        if not pyd_matches:
-            raise FileNotFoundError(
-                "Staged MSIX payload missing native Rust extension "
-                f"(_bitchat_core*.pyd) under {app_dir}"
+    if require_python_free:
+        forbidden: list[str] = []
+        if (app_dir / "_internal").exists():
+            forbidden.append("_internal/")
+        for pat in ("python*.dll", "_bitchat_core*.pyd", "*.pyc"):
+            for match in app_dir.rglob(pat):
+                forbidden.append(str(match.relative_to(app_dir)))
+        if forbidden:
+            raise ValueError(
+                "Standalone Rust-native MSIX payload must not bundle CPython / "
+                "PyInstaller artifacts, found: " + ", ".join(sorted(forbidden))
             )
 
 
@@ -300,10 +308,10 @@ def stage_msix_payload(
     revision: int = 0,
     store_release: bool = False,
 ) -> Path:
-    """Assemble a clean MSIX staging directory from the PyInstaller onedir payload."""
+    """Assemble a clean MSIX staging dir from the standalone Rust-native payload."""
     if not source_bundle.is_dir():
         raise FileNotFoundError(
-            f"PyInstaller onedir payload not found at {source_bundle}. "
+            f"Standalone Rust-native payload not found at {source_bundle}. "
             "Run `uv run python packaging/windows/build.py "
             "--skip-installer --skip-winget --skip-fw-helper` first."
         )
@@ -344,7 +352,7 @@ def stage_msix_payload(
     validate_staged_msix_layout(
         staging_dir,
         expected_version=version,
-        require_native_core=True,
+        require_python_free=True,
     )
     return staging_dir
 
@@ -376,6 +384,83 @@ def calculate_sha256(file_path: Path) -> str:
     return sha.hexdigest().upper()
 
 
+def locate_signtool() -> Path | None:
+    """Find Windows SDK signtool.exe across PATH and Windows Kits directories."""
+    found = shutil.which("signtool") or shutil.which("signtool.exe")
+    if found:
+        return Path(found)
+    kits_root = (
+        Path(os.environ.get("PROGRAMFILES(X86)", "C:/Program Files (x86)"))
+        / "Windows Kits"
+        / "10"
+        / "bin"
+    )
+    if kits_root.is_dir():
+        matches = sorted(kits_root.glob("**/x64/signtool.exe"), reverse=True)
+        for match in matches:
+            if match.is_file():
+                return match
+    return None
+
+
+def sign_msix_if_configured(msix_path: Path) -> bool:
+    """Sign the MSIX package with Authenticode if signing credentials are present."""
+    import base64
+    import tempfile
+
+    cert_b64 = os.environ.get("WINDOWS_SIGNING_CERT", "").strip()
+    cert_pass = os.environ.get("WINDOWS_SIGNING_PASSWORD", "").strip()
+    timestamp_url = os.environ.get(
+        "WINDOWS_TIMESTAMP_URL", "http://timestamp.digicert.com"
+    ).strip()
+
+    if not cert_b64:
+        print(
+            "[i] WINDOWS_SIGNING_CERT not configured — MSIX left unsigned "
+            "(suitable for local staging or Partner Center upload; direct website "
+            "install requires a trusted code-signing certificate)."
+        )
+        return False
+
+    signtool_exe = locate_signtool()
+    if signtool_exe is None:
+        raise FileNotFoundError(
+            "WINDOWS_SIGNING_CERT is set but signtool.exe was not found in PATH "
+            "or Windows Kits 10 SDK."
+        )
+
+    with tempfile.NamedTemporaryFile(suffix=".pfx", delete=False) as tf:
+        tf.write(base64.b64decode(cert_b64))
+        pfx_path = Path(tf.name)
+
+    try:
+        cmd = [
+            str(signtool_exe),
+            "sign",
+            "/fd",
+            "SHA256",
+            "/tr",
+            timestamp_url,
+            "/td",
+            "SHA256",
+            "/f",
+            str(pfx_path),
+        ]
+        if cert_pass:
+            cmd.extend(["/p", cert_pass])
+        cmd.append(str(msix_path))
+        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if res.returncode != 0:
+            raise RuntimeError(
+                f"signtool sign failed for MSIX (exit {res.returncode}): "
+                f"{res.stderr or res.stdout}"
+            )
+        print(f"[+] MSIX package signed with Authenticode: {msix_path}")
+        return True
+    finally:
+        pfx_path.unlink(missing_ok=True)
+
+
 def pack_msix(staging_dir: Path, output_path: Path, makeappx_exe: Path) -> Path:
     """Pack staging_dir into an .msix package using Windows SDK makeappx.exe."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -393,6 +478,7 @@ def pack_msix(staging_dir: Path, output_path: Path, makeappx_exe: Path) -> Path:
         raise RuntimeError(
             f"makeappx pack failed (exit {res.returncode}): {res.stderr or res.stdout}"
         )
+    sign_msix_if_configured(output_path)
     sha = calculate_sha256(output_path)
     sha_file = output_path.with_name(f"{output_path.name}.sha256")
     sha_file.write_text(f"{sha} *{output_path.name}\n", encoding="utf-8")
@@ -408,7 +494,7 @@ def main() -> int:
         "--source-dir",
         type=Path,
         default=DIST_DIR / "bitchat",
-        help="Path to PyInstaller onedir payload (default: dist/bitchat)",
+        help="Path to standalone Rust-native payload (default: dist/bitchat)",
     )
     parser.add_argument(
         "--staging-dir",

@@ -8,8 +8,8 @@ Recommends: bluez, dbus
 Maintainer: BitChat Contributors <https://github.com/Java-Mx/bitchat-rustpy>
 Homepage: https://github.com/Java-Mx/bitchat-rustpy
 Description: Decentralized encrypted peer-to-peer mesh terminal chat client over BLE and LAN
- BitChat is a secure peer-to-peer terminal chat client operating over
- Bluetooth Low Energy (BLE) and local area networks (LAN). It features
- decentralized mesh networking, end-to-end encryption with Noise Protocol
- (X25519 / ChaCha20-Poly1305 / SHA-256), and an interactive terminal user
- interface built with Textual and an authoritative native Rust core.
+ BitChat is a standalone native Rust peer-to-peer terminal chat client
+ operating over Bluetooth Low Energy (BLE) and local area networks (LAN). It
+ features decentralized mesh networking, end-to-end encryption with Noise
+ Protocol (X25519 / ChaCha20-Poly1305 / SHA-256), native BlueZ D-Bus BLE, and
+ native Tokio LAN with zero Python runtime required.

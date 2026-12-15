@@ -16,7 +16,7 @@
       <li>Decentralized peer discovery over BLE advertisements and UDP broadcast</li>
       <li>End-to-end encryption utilizing the Noise Protocol Framework (Noise XX handshake)</li>
       <li>Multi-hop mesh message routing and automatic fragment reassembly</li>
-      <li>Interactive terminal user interface powered by Textual</li>
+      <li>Standalone native Rust runtime with zero Python runtime dependency</li>
       <li>Dual-stack BLE and LAN transport with automatic network loss recovery</li>
     </ul>
   </description>
@@ -28,6 +28,11 @@
     <binary>bitchat</binary>
   </provides>
   <releases>
+    <release version="0.6.0" date="2026-12-15">
+      <description>
+        <p>Rust-native transition, stabilization, and repository-wide synchronization release (v0.6.0): Ships the standalone pure-Rust production executable (bitchat-cli) with zero CPython, PyO3, or PyInstaller runtime dependency across Windows (.exe / .msix), Linux (.deb / .AppImage / .flatpak), and macOS (arm64 .tar.gz). Consolidates BLE and LAN onto a single shared Tokio runtime, adds OS advisory file locking (LockFileEx/flock), pure-Rust BLE MTU fragmentation, TOFU identity persistence and MITM fail-closed rejection, non-blocking AsyncSessionRuntime, cross-platform Rust host services (single-instance lock, startup, uninstaller, diagnostics, Windows firewall helper), fixes the fresh-install Anonymous spoofing false-positive and NativeCommandEngine action dispatch, and synchronizes all active release surfaces to v0.6.0 ahead of the future v0.7.0 native TUI milestone.</p>
+      </description>
+    </release>
     <release version="0.5.1" date="2026-12-14">
       <description>
         <p>Critical stabilization, cross-platform reliability, Rust LAN fast-path optimization, and distribution engineering release (v0.5.1): Fixed the PeersScreen DataTable mount-race crash, normalized Noise XX session peer-ID lookup casing and sequential FIFO direct-message flushing, hardened native LAN and BLE event pump loops with per-event exception isolation, hardened corrupt identity backup permissions and fail-closed OSError classification, added deterministic Tokio peer task cleanup and non-blocking try_send_payload / broadcast_payload fast paths in the Rust LAN core, fixed CLI LAN command routing and startup ConfigurationError handling, corrected Debian package metadata and fail-closed Flatpak build checks, and added Windows MSIX staging/packaging validation.</p>

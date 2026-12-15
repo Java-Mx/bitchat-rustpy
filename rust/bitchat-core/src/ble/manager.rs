@@ -6,8 +6,6 @@
 //! BLE-to-Noise progression trace.
 
 use std::collections::VecDeque;
-#[cfg(target_os = "linux")]
-use std::sync::OnceLock;
 use std::sync::{Arc, Mutex};
 
 #[cfg(feature = "python")]
@@ -80,23 +78,8 @@ use crate::ble::macos_corebt::{probe_macos_adapter, MacosBleBackend};
 use crate::ble::windows_winrt::{probe_windows_adapter, WindowsBleBackend};
 
 #[cfg(target_os = "linux")]
-static BLE_TOKIO_RT: OnceLock<Runtime> = OnceLock::new();
-
-#[cfg(target_os = "linux")]
 fn ble_runtime() -> Result<&'static Runtime, String> {
-    if let Some(rt) = BLE_TOKIO_RT.get() {
-        return Ok(rt);
-    }
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .thread_name("bitchat-ble-rt")
-        .enable_all()
-        .build()
-        .map_err(|e| format!("Failed creating native BLE Tokio runtime: {}", e))?;
-    let _ = BLE_TOKIO_RT.set(rt);
-    BLE_TOKIO_RT
-        .get()
-        .ok_or_else(|| "BLE Tokio runtime initialization race".to_string())
+    crate::runtime::shared_runtime().map_err(|e| e.message)
 }
 
 /// Probe the host's native Bluetooth hardware adapter & radio state without holding the GIL.

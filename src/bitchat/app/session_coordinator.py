@@ -165,6 +165,7 @@ class SessionCoordinator:
         self.fragment_reassembler = self.server_reassembler
         self._prune_task: asyncio.Task[Any] | None = None
         self._is_running: bool = False
+        self._stopped: bool = False
 
         # Registered transports dictionary
         self._transports: dict[str, BaseTransport] = {}
@@ -873,6 +874,7 @@ class SessionCoordinator:
                 logger.info("Ignoring start(): offline mode is active")
                 return
 
+            self._stopped = False
             self._is_running = True
             if self.active_transport_name == "bluetooth":
                 self.ble_status = "checking"
@@ -1046,6 +1048,7 @@ class SessionCoordinator:
                     self.active_transport.start(),
                     timeout=TRANSPORT_RETRY_TIMEOUT_SECONDS,
                 )
+                self._stopped = False
                 self._is_running = True
                 if self.active_transport_name == "bluetooth":
                     self.ble_status = self.active_transport.state.value
@@ -1182,6 +1185,7 @@ class SessionCoordinator:
 
     async def stop(self) -> None:
         """Shutdown coordinator, close sessions, and stop all transports."""
+        self._stopped = True
         self._is_running = False
         self.ble_status = "offline"
         self.lan_status = "offline"
@@ -1482,6 +1486,7 @@ class SessionCoordinator:
                     self.lan_status = candidate_transport.state.value
                     self.lan_error_message = None
                 self.offline_mode = False
+                self._stopped = False
                 self._is_running = True
                 state_committed_at = perf_counter()
                 state_commit_seconds = state_committed_at - state_commit_started_at
@@ -1777,6 +1782,12 @@ class SessionCoordinator:
                     "Pending message queue limit reached for %s; dropping message",
                     clean_target[:8],
                 )
+                if self.on_peer_status_changed is not None:
+                    with contextlib.suppress(Exception):
+                        self.on_peer_status_changed(
+                            clean_target,
+                            "Pending DM queue full; message dropped",
+                        )
             else:
                 pending_queue.append(text)
             is_stale_handshaking = (
@@ -2319,17 +2330,30 @@ class SessionCoordinator:
         self, remote_peer_id_hex: str, messages: list[str]
     ) -> None:
         """Flush queued direct messages strictly in FIFO order after handshake."""
-        for text in messages:
-            if not self._is_running and self.offline_mode:
+        clean_remote = remote_peer_id_hex.strip().lower()
+        for idx, text in enumerate(messages):
+            if self._stopped or self.offline_mode:
                 break
             try:
-                await self.send_direct_message(remote_peer_id_hex, text)
+                await self.send_direct_message(clean_remote, text)
             except Exception as exc:
                 logger.warning(
                     "Failed flushing queued DM to %s: %s",
-                    remote_peer_id_hex[:8],
+                    clean_remote[:8],
                     exc,
                 )
+                remaining = messages[idx:]
+                if remaining:
+                    queue = self._pending_messages.setdefault(clean_remote, [])
+                    for item in remaining:
+                        if len(queue) < MAX_PENDING_MESSAGES_PER_PEER:
+                            queue.append(item)
+                if self.on_peer_status_changed is not None:
+                    with contextlib.suppress(Exception):
+                        self.on_peer_status_changed(
+                            clean_remote,
+                            "Queued DM delivery paused (send failed)",
+                        )
                 break
 
     def _on_handshake_established(
@@ -2359,24 +2383,34 @@ class SessionCoordinator:
                 self._discard_failed_session(clean_remote, session)
                 return
 
-        # 2. Persistent TOFU contact verification (reuses trusted-contact store)
+        # 2. Persistent TOFU verification (fail-closed on load error or mismatch)
         if self.storage is not None and fingerprint:
             try:
                 config = self.storage.load_config()
-                if not config.verify_contact(clean_remote, fingerprint):
-                    logger.error(
-                        "TOFU verification failed for peer %s: fingerprint mismatch "
-                        "(expected %s, got %s)",
-                        clean_remote,
-                        config.get_contact_fingerprint(clean_remote),
-                        fingerprint,
-                    )
-                    session._state = NoiseSessionState.FAILED
-                    self._discard_failed_session(clean_remote, session)
-                    return
+            except Exception as e:
+                logger.error(
+                    "TOFU verification failed closed for peer %s (read error): %s",
+                    clean_remote,
+                    e,
+                )
+                session._state = NoiseSessionState.FAILED
+                self._discard_failed_session(clean_remote, session)
+                return
+            if not config.verify_contact(clean_remote, fingerprint):
+                logger.error(
+                    "TOFU verification failed for peer %s: fingerprint mismatch "
+                    "(expected %s, got %s)",
+                    clean_remote,
+                    config.get_contact_fingerprint(clean_remote),
+                    fingerprint,
+                )
+                session._state = NoiseSessionState.FAILED
+                self._discard_failed_session(clean_remote, session)
+                return
+            try:
                 self.storage.save_config(config)
             except Exception as e:
-                logger.warning("Error during TOFU contact verification: %s", e)
+                logger.warning("Error persisting TOFU contact fingerprint: %s", e)
 
         est_event = self._session_established_events.setdefault(
             clean_remote, asyncio.Event()

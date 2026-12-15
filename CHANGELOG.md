@@ -5,6 +5,24 @@ All notable changes to this project will be documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-15
+
+### Rust-Native Standalone Runtime & Architecture Transition
+- **Standalone Pure-Rust Production Binary (`rust/bitchat-cli/`, root `Cargo.toml`):** Added the standalone `bitchat` production executable compiled against `bitchat-core` with `default-features = false` (zero CPython, zero PyO3, zero PyInstaller), implementing full CLI flag parity (`--version`, `--help`, `--cli`, `--tui`, `--transport`, `--data-dir`, `--configure`, `--repair-firewall`, `--allow-public`, `--remediate-conflicts`, `--startup`, `--startup-launch`, `--uninstall`, `--remove-user-data`/`--purge`, `-y`/`--yes`, `--dry-run`) and an interactive live REPL powered by `AsyncSessionRuntime`. Legacy Python modules and `_bitchat_core` PyO3 bindings remain compatible for dev/test tooling ahead of the planned `v0.7.0` native Rust TUI milestone.
+- **Single Shared Tokio Runtime (`rust/bitchat-core/src/runtime.rs`, `ble/manager.rs`, `lan/manager.rs`):** Consolidated BLE and LAN background loops onto a single shared 4-thread Tokio runtime, eliminating dual `BLE_TOKIO_RT` + `LAN_TOKIO_RT` thread-pool duplication.
+- **Cross-Runtime OS Advisory File Locking & Logging Parity (`rust/bitchat-core/src/storage/identity.rs`, `storage/logging.rs`):** Replaced `create_new(true)` lockfile creation with native OS advisory locking (`LockFileEx`/`UnlockFileEx` on Windows, `libc::flock` on Unix) on `identity.json.lock` for 100% concurrency compatibility with legacy `FileConfigStorage`, and aligned redacted rotating log defaults to `10 MB × 5` backups with structured transport diagnostics.
+- **Pure-Rust Host Platform Services (`rust/bitchat-core/src/platform/`):** Implemented pure-Rust single-instance guard (`Local\BitChatAppRunningMutex` / Unix `flock`), per-user startup management (Windows `.lnk` + registry / Linux XDG / macOS LaunchAgent + `BITCHAT_STARTUP_DIR`), safe uninstaller with `--dry-run` and user-data protection, Windows firewall diagnostics + elevated `bitchat-fw-helper.exe` invocation via `ShellExecuteW("runas")`, and `--configure` capability reporting.
+
+### Session Parity, Reliability & Security Fixes
+- **Pure-Rust Outbound BLE MTU Fragmentation & Session Parity (`rust/bitchat-core/src/fragmentation.rs`, `application/session.rs`):** Added `fragment_wire_packet_for_ble()`, per-peer BLE MTU tracking with paced chunk writes/notifications, strict TOFU first-seen contact persistence with fail-closed MITM fingerprint-mismatch disconnect, delivery ACK transmission, expired Noise XX handshake and ACK timeout notices, and fixed a unicast LAN fallback-broadcast leak.
+- **Non-Blocking `AsyncSessionRuntime` Actor (`rust/bitchat-core/src/application/session.rs`):** Added a non-blocking Tokio actor over bounded `mpsc` channels driving `NativeSessionRuntime` cleanly with deterministic shutdown.
+- **Fresh-Install `"Anonymous"` Spoofing False-Positive & Command Dispatch Fixes (`rust/bitchat-core/src/engine.rs`, `application/session.rs`):** Exempted the default `"anonymous"` nickname from nickname-spoofing rejection so two fresh installs can discover and message each other out of the box, and fixed all 11 `NativeCommandEngine` action-name mismatches in `execute_command()`.
+- **Residual `v0.5.1` Python Coordinator Hardening (`src/bitchat/app/session_coordinator.py`):** Hardened TOFU `storage.load_config()` to fail closed on storage errors, fixed `_flush_pending_messages()` non-offline `stop()` handling with tail re-queueing on partial failure, and surfaced pending-queue cap notices via status callback.
+
+### Python-Free Packaging, Distribution & Synchronization
+- **Rust-Native Cross-Platform Installers (`packaging/{windows,linux,macos}/`, `.github/workflows/{ci,build,msix-store,release}.yml`):** Migrated Windows Inno Setup `.exe`, Windows `.msix` (with optional Authenticode `signtool` support and zero-Python enforcement), Linux `.deb` / `.AppImage` / `.flatpak` / RPM / Arch / Snap, and macOS standalone `arm64` `.tar.gz` + Homebrew formula (`packaging/macos/bitchat.rb`) to compile and bundle the standalone Rust `bitchat-cli` binary with automated zero-Python bundle assertions.
+- **Repository-Wide `v0.6.0` Synchronization & Audit Trail:** Published `docs/release/PRE-0.7.0-COMPREHENSIVE-ARCHITECTURE-AND-RELIABILITY-AUDIT.md`, `V0.6.0-RELEASE-NOTES.md`, `V0.6.0-IMPLEMENTATION-REPORT.md`, and `V0.6.0-RELEASE-ACCEPTANCE-REPORT.md`; staged `manifests/j/Java-Mx/BitChat/0.6.0/` (preserving `Java-Mx.BitChat` and `bitchat-rustpy`); and synchronized all active docs, website pages, and version-drift checks to `0.6.0`.
+
 ## [0.5.1] - 2026-12-14
 
 ### Critical & High-Severity Stabilization Fixes

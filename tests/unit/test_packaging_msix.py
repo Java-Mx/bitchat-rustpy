@@ -26,17 +26,17 @@ def _load_msix_module():
 
 def test_msix_four_part_version_conversion() -> None:
     mod = _load_msix_module()
-    assert mod.to_msix_four_part_version("0.5.1") == "0.5.1.0"
-    assert mod.to_msix_four_part_version("0.5.1", revision=2) == "0.5.1.2"
+    assert mod.to_msix_four_part_version("0.6.0") == "0.6.0.0"
+    assert mod.to_msix_four_part_version("0.6.0", revision=2) == "0.6.0.2"
     with pytest.raises(ValueError):
-        mod.to_msix_four_part_version("0.5.1-beta")
+        mod.to_msix_four_part_version("0.6.0-beta")
 
 
 def test_msix_store_release_rejects_staging_identity_values() -> None:
     mod = _load_msix_module()
     with pytest.raises(ValueError, match="Partner Center"):
         mod.render_appx_manifest(
-            version="0.5.1",
+            version="0.6.0",
             identity_name=mod.DEFAULT_STAGING_IDENTITY,
             publisher=mod.DEFAULT_STAGING_PUBLISHER,
             publisher_display_name=mod.DEFAULT_STAGING_PUBLISHER_DISPLAY,
@@ -45,7 +45,7 @@ def test_msix_store_release_rejects_staging_identity_values() -> None:
 
     # Real Partner Center format succeeds
     xml_text = mod.render_appx_manifest(
-        version="0.5.1",
+        version="0.6.0",
         identity_name="12345JavaMx.BitChatRustPy",
         publisher="CN=11111111-2222-3333-4444-555555555555",
         publisher_display_name="Java-Mx",
@@ -55,16 +55,14 @@ def test_msix_store_release_rejects_staging_identity_values() -> None:
     assert root.tag.endswith("Package")
 
 
-def test_msix_staging_excludes_elevated_helper_and_validates_assets(
+def test_msix_staging_excludes_elevated_helper_and_rejects_python_runtime(
     tmp_path: Path,
 ) -> None:
     mod = _load_msix_module()
     fake_bundle = tmp_path / "dist_bitchat"
-    internal = fake_bundle / "_internal" / "bitchat"
-    internal.mkdir(parents=True)
-    (fake_bundle / "bitchat.exe").write_bytes(b"MZ-fake-bitchat")
+    fake_bundle.mkdir(parents=True)
+    (fake_bundle / "bitchat.exe").write_bytes(b"MZ-standalone-rust-bitchat")
     (fake_bundle / "bitchat-fw-helper.exe").write_bytes(b"MZ-elevated-helper")
-    (internal / "_bitchat_core.pyd").write_bytes(b"MZ-fake-pyd")
 
     staging = tmp_path / "msix_stage"
     version = mod.get_authoritative_version()
@@ -79,9 +77,13 @@ def test_msix_staging_excludes_elevated_helper_and_validates_assets(
 
     assert (staging / "AppxManifest.xml").is_file()
     assert (staging / "app" / "bitchat.exe").is_file()
-    assert (staging / "app" / "_internal" / "bitchat" / "_bitchat_core.pyd").is_file()
     # Elevated firewall helper must NOT be present in MSIX payload
     assert not (staging / "app" / "bitchat-fw-helper.exe").exists()
     # All 5 required visual assets must exist with exact PNG dimensions
     for asset_name in mod.REQUIRED_VISUAL_ASSETS:
         assert (staging / "Assets" / asset_name).is_file()
+
+    # Injecting a Python DLL or _internal directory must fail validation
+    (staging / "app" / "python312.dll").write_bytes(b"MZ-cpython")
+    with pytest.raises(ValueError, match="must not bundle CPython"):
+        mod.validate_staged_msix_layout(staging, expected_version=version)
