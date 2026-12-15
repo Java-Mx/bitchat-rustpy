@@ -87,3 +87,32 @@ def test_msix_staging_excludes_elevated_helper_and_rejects_python_runtime(
     (staging / "app" / "python312.dll").write_bytes(b"MZ-cpython")
     with pytest.raises(ValueError, match="must not bundle CPython"):
         mod.validate_staged_msix_layout(staging, expected_version=version)
+
+
+def test_msix_cli_handles_empty_github_actions_env_vars(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Empty MSIX_* env vars from unset GitHub Actions vars fall back to staging defaults."""
+    mod = _load_msix_module()
+    source = tmp_path / "dist_bitchat"
+    source.mkdir()
+    (source / "bitchat.exe").write_bytes(b"MZ" + b"\x00" * 64)
+    staging = tmp_path / "staging"
+
+    monkeypatch.setenv("MSIX_PACKAGE_IDENTITY_NAME", "")
+    monkeypatch.setenv("MSIX_PUBLISHER", "")
+    monkeypatch.setenv("MSIX_PUBLISHER_DISPLAY_NAME", "")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "build_msix.py",
+            "--source-dir",
+            str(source),
+            "--staging-dir",
+            str(staging),
+            "--stage-only",
+        ],
+    )
+    assert mod.main() == 0
+    assert (staging / "AppxManifest.xml").is_file()

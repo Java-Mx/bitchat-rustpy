@@ -410,9 +410,10 @@ def sign_msix_if_configured(msix_path: Path) -> bool:
 
     cert_b64 = os.environ.get("WINDOWS_SIGNING_CERT", "").strip()
     cert_pass = os.environ.get("WINDOWS_SIGNING_PASSWORD", "").strip()
-    timestamp_url = os.environ.get(
-        "WINDOWS_TIMESTAMP_URL", "http://timestamp.digicert.com"
-    ).strip()
+    timestamp_url = (
+        os.environ.get("WINDOWS_TIMESTAMP_URL", "").strip()
+        or "http://timestamp.digicert.com"
+    )
 
     if not cert_b64:
         print(
@@ -510,18 +511,24 @@ def main() -> int:
     )
     parser.add_argument(
         "--identity-name",
-        default=os.environ.get("MSIX_PACKAGE_IDENTITY_NAME", DEFAULT_STAGING_IDENTITY),
+        default=(
+            os.environ.get("MSIX_PACKAGE_IDENTITY_NAME", "").strip()
+            or DEFAULT_STAGING_IDENTITY
+        ),
         help="Partner Center Package Identity Name",
     )
     parser.add_argument(
         "--publisher",
-        default=os.environ.get("MSIX_PUBLISHER", DEFAULT_STAGING_PUBLISHER),
+        default=(
+            os.environ.get("MSIX_PUBLISHER", "").strip() or DEFAULT_STAGING_PUBLISHER
+        ),
         help="Partner Center Publisher DN (CN=...)",
     )
     parser.add_argument(
         "--publisher-display-name",
-        default=os.environ.get(
-            "MSIX_PUBLISHER_DISPLAY_NAME", DEFAULT_STAGING_PUBLISHER_DISPLAY
+        default=(
+            os.environ.get("MSIX_PUBLISHER_DISPLAY_NAME", "").strip()
+            or DEFAULT_STAGING_PUBLISHER_DISPLAY
         ),
         help="Publisher Display Name",
     )
