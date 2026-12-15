@@ -766,26 +766,42 @@ function SmartDownloadGlassButton({
     return primaryButton
   }
 
+  const winExe = catalog.packages.find((pkg) => pkg.id === 'win-exe') ?? null
+
   return (
-    <span className="inline-flex flex-wrap items-center gap-3">
-      {primaryButton}
-      <GlassButton
-        asChild
-        size={size}
-        material="tinted"
-        pull={size === 'lg'}
-        className={SECONDARY_GLASS_CLASS}
-        icon={renderPackageIcon('windows')}
-        iconPosition="start"
+    <Menu>
+      <MenuTrigger
+        render={
+          <GlassButton
+            size={size}
+            material="tinted"
+            pull={false}
+            aria-label="Choose Windows download package"
+            className={isPrimary ? PRIMARY_GLASS_CLASS : SECONDARY_GLASS_CLASS}
+            icon={renderPackageIcon('windows')}
+            iconPosition="start"
+          >
+            Download for Windows (x64)
+          </GlassButton>
+        }
+      />
+      <MenuContent
+        side="bottom"
+        align="start"
+        sideOffset={10}
+        data-glass-skip=""
+        render={<GlassCard {...SURFACE_CARD} className={MENU_SURFACE_CLASS} />}
       >
-        <a
-          href={winMsix.url}
-          title={`${winMsix.filename} — Direct MSIX (Not Store Approved)`}
-        >
-          Download Windows MSIX (.msix)
-        </a>
-      </GlassButton>
-    </span>
+        <div className="flex flex-col">
+          <GlassMenuItem onSelect={() => navigateTo((winExe ?? rec ?? winMsix).url)}>
+            Windows x64 Installer (.exe)
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo(winMsix.url)}>
+            Windows x64 MSIX (.msix)
+          </GlassMenuItem>
+        </div>
+      </MenuContent>
+    </Menu>
   )
 }
 
