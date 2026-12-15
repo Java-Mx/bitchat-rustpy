@@ -448,6 +448,11 @@ function PackageGlassSearch({ placeholder }: { placeholder: string }) {
 }
 
 function DesktopDocsGlassMenu({ isActive }: { isActive: boolean }) {
+  const { catalog } = useReleaseAndPlatform()
+  const winMsix = useMemo(
+    () => catalog.packages.find((pkg) => pkg.id === 'win-msix') ?? null,
+    [catalog.packages]
+  )
   return (
     <Menu>
       <MenuTrigger
@@ -479,6 +484,11 @@ function DesktopDocsGlassMenu({ isActive }: { isActive: boolean }) {
           <GlassMenuItem onSelect={() => navigateTo('downloads.html')}>
             Downloads &amp; Checksums
           </GlassMenuItem>
+          {winMsix && (
+            <GlassMenuItem onSelect={() => navigateTo(winMsix.url)}>
+              Windows x64 MSIX (.msix)
+            </GlassMenuItem>
+          )}
           <GlassMenuItem onSelect={() => navigateTo('security.html')}>
             Security &amp; Cryptography
           </GlassMenuItem>
@@ -528,7 +538,87 @@ function DesktopDocsGlassMenu({ isActive }: { isActive: boolean }) {
   )
 }
 
+function DesktopDownloadGlassMenu({ label }: { label: string }) {
+  const { catalog } = useReleaseAndPlatform()
+  const byId = useMemo(() => {
+    const map = new Map<string, ReleasePackage>()
+    catalog.packages.forEach((pkg) => map.set(pkg.id, pkg))
+    return map
+  }, [catalog.packages])
+
+  const winExe = byId.get('win-exe')
+  const winMsix = byId.get('win-msix')
+  const linuxDeb = byId.get('linux-deb')
+  const linuxAppImage = byId.get('linux-appimage')
+  const macTarball = byId.get('macos-tarball') ?? byId.get('macos-wheel')
+
+  return (
+    <Menu>
+      <MenuTrigger
+        render={
+          <GlassButton
+            size="md"
+            material="tinted"
+            pull={false}
+            aria-label="Download BitChat packages menu"
+            className={PRIMARY_GLASS_CLASS}
+            icon={renderIcon('download')}
+            iconPosition="start"
+          >
+            {label}
+          </GlassButton>
+        }
+      />
+      <MenuContent
+        side="bottom"
+        align="end"
+        sideOffset={10}
+        data-glass-skip=""
+        render={<GlassCard {...SURFACE_CARD} className={MENU_SURFACE_CLASS} />}
+      >
+        <div className="flex flex-col">
+          {winExe && (
+            <GlassMenuItem onSelect={() => navigateTo(winExe.url)}>
+              Windows x64 Installer (.exe)
+            </GlassMenuItem>
+          )}
+          {winMsix && (
+            <GlassMenuItem onSelect={() => navigateTo(winMsix.url)}>
+              Windows x64 MSIX (.msix)
+            </GlassMenuItem>
+          )}
+          <GlassMenuSeparator />
+          {linuxDeb && (
+            <GlassMenuItem onSelect={() => navigateTo(linuxDeb.url)}>
+              Debian / Ubuntu (.deb)
+            </GlassMenuItem>
+          )}
+          {linuxAppImage && (
+            <GlassMenuItem onSelect={() => navigateTo(linuxAppImage.url)}>
+              Linux Portable (.AppImage)
+            </GlassMenuItem>
+          )}
+          {macTarball && (
+            <GlassMenuItem onSelect={() => navigateTo(macTarball.url)}>
+              macOS Apple Silicon ({macTarball.extension})
+            </GlassMenuItem>
+          )}
+          <GlassMenuSeparator />
+          <GlassMenuItem onSelect={() => navigateTo('downloads.html')}>
+            All Downloads &amp; Checksums
+          </GlassMenuItem>
+        </div>
+      </MenuContent>
+    </Menu>
+  )
+}
+
 function MobileNavigationGlassMenu() {
+  const { catalog } = useReleaseAndPlatform()
+  const winMsix = useMemo(
+    () => catalog.packages.find((pkg) => pkg.id === 'win-msix') ?? null,
+    [catalog.packages]
+  )
   const page = currentPageName()
   const onHome = page === 'index.html'
   const sectionHref = (hash: string) => (onHome ? hash : `index.html${hash}`)
@@ -579,6 +669,11 @@ function MobileNavigationGlassMenu() {
           <GlassMenuItem onSelect={() => navigateTo('downloads.html')}>
             Downloads &amp; Checksums
           </GlassMenuItem>
+          {winMsix && (
+            <GlassMenuItem onSelect={() => navigateTo(winMsix.url)}>
+              Windows x64 MSIX (.msix)
+            </GlassMenuItem>
+          )}
           <GlassMenuItem onSelect={() => navigateTo('docs.html')}>
             Documentation Hub
           </GlassMenuItem>
@@ -625,14 +720,20 @@ function SmartDownloadGlassButton({
   variant,
   fallbackHref,
   fallbackLabel,
+  includeWindowsMsix = false,
 }: {
   size: GlassButtonSize
   variant: ButtonVariant
   fallbackHref: string
   fallbackLabel: string
+  includeWindowsMsix?: boolean
 }) {
   const { catalog, platform } = useReleaseAndPlatform()
   const rec = useMemo(() => recommendPackage(catalog, platform), [catalog, platform])
+  const winMsix = useMemo(
+    () => catalog.packages.find((pkg) => pkg.id === 'win-msix') ?? null,
+    [catalog.packages]
+  )
 
   const href = rec ? rec.url : fallbackHref || catalog.releasesFallbackUrl
   const label = rec
@@ -640,8 +741,9 @@ function SmartDownloadGlassButton({
     : fallbackLabel || `Download ${catalog.tag}`
   const isPrimary = variant === 'primary'
   const iconKey: PackageIconKey | 'unknown' = rec ? rec.iconKey : 'unknown'
+  const showMsix = includeWindowsMsix && platform.os === 'windows' && winMsix !== null
 
-  return (
+  const primaryButton = (
     <GlassButton
       asChild
       size={size}
@@ -658,6 +760,32 @@ function SmartDownloadGlassButton({
         {label}
       </a>
     </GlassButton>
+  )
+
+  if (!showMsix || !winMsix) {
+    return primaryButton
+  }
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-3">
+      {primaryButton}
+      <GlassButton
+        asChild
+        size={size}
+        material="tinted"
+        pull={size === 'lg'}
+        className={SECONDARY_GLASS_CLASS}
+        icon={renderPackageIcon('windows')}
+        iconPosition="start"
+      >
+        <a
+          href={winMsix.url}
+          title={`${winMsix.filename} — Direct MSIX (Not Store Approved)`}
+        >
+          Download Windows MSIX (.msix)
+        </a>
+      </GlassButton>
+    </span>
   )
 }
 
@@ -854,11 +982,24 @@ function upgradeAnchorButtons() {
     const ariaLabel = anchor.getAttribute('aria-label') || undefined
     const extraClass = anchor.dataset.glassFull === 'true' ? 'w-full' : ''
     const isSmartDownload = anchor.hasAttribute('data-smart-download')
+    const isHeroSmartDownload = anchor.hasAttribute('data-hero-smart-download')
+    const isNavbarDownloadMenu =
+      anchor.closest('.nav-desktop-actions') !== null &&
+      href === 'downloads.html'
     const isPrimary = variant === 'primary'
 
     const mountHost = document.createElement('span')
     mountHost.className = extraClass ? 'bitchat-glass-slot bitchat-glass-slot--full' : 'bitchat-glass-slot'
     anchor.replaceWith(mountHost)
+
+    if (isNavbarDownloadMenu) {
+      createRoot(mountHost).render(
+        <StrictMode>
+          <DesktopDownloadGlassMenu label={label} />
+        </StrictMode>
+      )
+      return
+    }
 
     if (isSmartDownload) {
       createRoot(mountHost).render(
@@ -868,6 +1009,7 @@ function upgradeAnchorButtons() {
             variant={variant}
             fallbackHref={href}
             fallbackLabel={label}
+            includeWindowsMsix={isHeroSmartDownload}
           />
         </StrictMode>
       )
