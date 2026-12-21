@@ -96,6 +96,7 @@ pub struct LanTelemetrySnapshot {
     pub is_running: bool,
     pub phase: LanTransportPhase,
     pub has_connected_peers: bool,
+    pub has_usable_physical_interface: bool,
     pub is_discovery_running: bool,
     pub is_active_connection: bool,
     pub engine_state: String,
@@ -179,25 +180,20 @@ fn is_loopback_ip_str(ip: &str) -> bool {
 fn configure_tcp_socket_options(stream: &TcpStream) {
     let _ = stream.set_nodelay(true);
     let sock_ref = SockRef::from(stream);
+    // Keep probes aggressive enough to detect half-open peer drops on Wi-Fi / LAN
+    // loss within seconds instead of leaving stale TCP sockets alive for minutes.
     let keepalive = TcpKeepalive::new()
-        .with_time(Duration::from_secs(30))
-        .with_interval(Duration::from_secs(10));
+        .with_time(Duration::from_secs(10))
+        .with_interval(Duration::from_secs(3));
     let _ = sock_ref.set_tcp_keepalive(&keepalive);
 }
 
-/// Create a platform-correct UDP discovery listener socket.
-///
-/// - On Windows: sets `SO_EXCLUSIVEADDRUSE` (and does NOT set `SO_REUSEADDR`)
-///   so bind conflicts are detected truthfully and another process cannot
-///   silently hijack port `41234`.
-/// - On Unix (Linux / macOS): does NOT set `SO_REUSEADDR` or `SO_REUSEPORT`
-///   (UDP sockets have no `TIME_WAIT` state), preventing port hijacking and
 #[cfg(unix)]
 fn set_socket_cloexec(sock: &Socket) -> Result<(), std::io::Error> {
     use std::os::unix::io::AsRawFd;
     let fd = sock.as_raw_fd();
-    // Prevent child processes (e.g. macOS `route -n get default`) from inheriting
-    // UDP socket descriptors and keeping ports bound (EADDRINUSE) after close().
+    // Prevent child processes from inheriting UDP socket descriptors and keeping
+    // ports bound (EADDRINUSE) after close().
     let flags = unsafe { libc::fcntl(fd, libc::F_GETFD) };
     if flags < 0 {
         return Err(std::io::Error::last_os_error());
@@ -209,7 +205,17 @@ fn set_socket_cloexec(sock: &Socket) -> Result<(), std::io::Error> {
     Ok(())
 }
 
-///   ensuring bind conflicts are consistently detected across all platforms.
+/// Create a platform-correct UDP discovery listener socket.
+///
+/// - On Windows: sets `SO_EXCLUSIVEADDRUSE` (and does NOT set `SO_REUSEADDR`)
+///   so bind conflicts are detected truthfully and another process cannot
+///   silently hijack port `41234`.
+/// - On macOS (XNU/BSD): sets `SO_REUSEADDR = true` and `SO_REUSEPORT = false`
+///   so rapid close-and-rebind restarts succeed deterministically while XNU
+///   finishes PCB teardown, yet concurrent active binds to the exact same
+///   `(addr, port)` are still rejected with `EADDRINUSE`.
+/// - On Linux and other Unix platforms: sets `SO_REUSEADDR = false` so bind
+///   conflicts are consistently detected across all platforms.
 fn bind_udp_listener_socket(bind_host: &str, port: u16) -> Result<UdpSocket, std::io::Error> {
     let ip: Ipv4Addr = bind_host.parse().unwrap_or(Ipv4Addr::UNSPECIFIED);
     let addr = SocketAddr::new(IpAddr::V4(ip), port);
@@ -230,7 +236,14 @@ fn bind_udp_listener_socket(bind_host: &str, port: u16) -> Result<UdpSocket, std
         let _ = unsafe { setsockopt(SOCKET(raw), SOL_SOCKET, SO_EXCLUSIVEADDRUSE, Some(&bytes)) };
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
+    {
+        set_socket_cloexec(&sock)?;
+        sock.set_reuse_address(true)?;
+        sock.set_reuse_port(false)?;
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         set_socket_cloexec(&sock)?;
         sock.set_reuse_address(false)?;
@@ -284,8 +297,29 @@ pub struct LanRuntimeEvent {
     pub payload: Option<Vec<u8>>,
 }
 
+fn is_usable_physical_lan_interface(iface: &NativeLanInterface) -> bool {
+    iface.is_up
+        && !iface.is_virtual
+        && !iface.ipv4.is_loopback()
+        && !iface.ipv4.is_link_local()
+        && !iface.ipv4.is_unspecified()
+        && !iface.ipv4.is_multicast()
+}
+
+fn ipv4_in_subnet(ip: Ipv4Addr, iface_ip: Ipv4Addr, prefix_len: u8) -> bool {
+    if prefix_len == 0 {
+        return true;
+    }
+    if prefix_len >= 32 {
+        return ip == iface_ip;
+    }
+    let mask = !0u32 << (32 - prefix_len);
+    (u32::from(ip) & mask) == (u32::from(iface_ip) & mask)
+}
+
 struct PeerConnectionEntry {
     address: String,
+    local_ip: Option<Ipv4Addr>,
     is_inbound: bool,
     peer_id: Option<String>,
     writer_tx: mpsc::Sender<Vec<u8>>,
@@ -348,6 +382,8 @@ struct SharedLanState {
 
     interfaces: Vec<NativeLanInterface>,
     local_ipv4_set: HashSet<String>,
+    active_physical_ips: HashSet<Ipv4Addr>,
+    has_usable_physical_interface: bool,
     selected_interface_name: String,
     selected_interface_description: String,
     selected_ip: String,
@@ -406,6 +442,8 @@ impl SharedLanState {
             bound_discovery_port: 0,
             interfaces: Vec::new(),
             local_ipv4_set: HashSet::new(),
+            active_physical_ips: HashSet::new(),
+            has_usable_physical_interface: false,
             selected_interface_name: "Unavailable".to_string(),
             selected_interface_description: "Unavailable".to_string(),
             selected_ip: String::new(),
@@ -449,29 +487,81 @@ impl SharedLanState {
             .or_insert(0) += 1;
     }
 
-    fn apply_interfaces(&mut self, ifaces: Vec<NativeLanInterface>, emit_change_event: bool) {
+    fn remove_connection_and_notify(&mut self, addr: &str, reason: Option<&str>) -> bool {
+        let Some(entry) = self.connections.remove(addr) else {
+            return false;
+        };
+        let _ = entry.cancel_tx.send(true);
+        if self.connections.is_empty() && self.is_running {
+            self.engine_state = if self.udp_listening {
+                "scanning".to_string()
+            } else {
+                "ready".to_string()
+            };
+        }
+        let detail = match reason {
+            Some(r) => serde_json::json!({
+                "address": addr,
+                "reason": r,
+            })
+            .to_string(),
+            None => "{}".to_string(),
+        };
+        self.push_event("peer_disconnected", addr.to_string(), detail, None);
+        true
+    }
+
+    /// Reconcile the OS network interface snapshot with active LAN state.
+    ///
+    /// - Only usable, up, non-virtual, non-loopback, non-link-local IPv4
+    ///   interfaces qualify as active physical LAN interfaces.
+    /// - Virtual/VPN adapters (VirtualBox Host-Only, WSL vEthernet, Tailscale,
+    ///   WireGuard, etc.) never keep LAN falsely alive when physical interfaces
+    ///   disappear.
+    /// - Non-loopback peer connections bound to a vanished physical interface
+    ///   IP are immediately cancelled, removed from `self.connections`, and
+    ///   reported via `peer_disconnected` (`reason: "network_interface_lost"`).
+    /// - Connections bound to a still-active physical interface (e.g. Ethernet
+    ///   remaining up after Wi-Fi is disabled) or loopback (`127.0.0.1`) are
+    ///   preserved intact.
+    ///
+    /// Returns `true` when network connectivity recovered from having zero
+    /// usable physical interfaces to having at least one.
+    fn apply_interfaces(
+        &mut self,
+        mut ifaces: Vec<NativeLanInterface>,
+        emit_change_event: bool,
+    ) -> bool {
         let prev_ip = self.selected_ip.clone();
         let prev_iface = self.selected_interface_name.clone();
         let prev_targets = self.broadcast_targets.clone();
+        let prev_has_physical = self.has_usable_physical_interface;
+        let prev_physical_ips = self.active_physical_ips.clone();
+
+        ifaces.sort_by(|a, b| {
+            b.score
+                .cmp(&a.score)
+                .then_with(|| a.interface_index.cmp(&b.interface_index))
+                .then_with(|| a.name.cmp(&b.name))
+        });
 
         let mut local_ips = HashSet::new();
         local_ips.insert("127.0.0.1".to_string());
         local_ips.insert("0.0.0.0".to_string());
 
+        let mut active_physical_ips: HashSet<Ipv4Addr> = HashSet::new();
+        let mut active_physical_subnets: Vec<(Ipv4Addr, Option<u8>)> = Vec::new();
         let mut plan: Vec<BroadcastPlanEntry> = Vec::new();
         let mut target_labels: Vec<String> = Vec::new();
         let mut seen_target_addrs: HashSet<String> = HashSet::new();
 
         for iface in &ifaces {
             local_ips.insert(iface.ipv4.to_string());
-            if !iface.is_up
-                || iface.ipv4.is_loopback()
-                || iface.ipv4.is_link_local()
-                || iface.ipv4.is_unspecified()
-                || iface.ipv4.is_multicast()
-            {
+            if !is_usable_physical_lan_interface(iface) {
                 continue;
             }
+            active_physical_ips.insert(iface.ipv4);
+            active_physical_subnets.push((iface.ipv4, iface.prefix_len));
             let directed = iface
                 .prefix_len
                 .and_then(|p| compute_subnet_broadcast_ip(iface.ipv4, p));
@@ -479,7 +569,7 @@ impl SharedLanState {
                 source_ip: iface.ipv4,
                 directed_broadcast: directed,
                 iface_name: iface.name.clone(),
-                is_virtual: iface.is_virtual,
+                is_virtual: false,
             });
             if let Some(bcast) = directed {
                 let s = bcast.to_string();
@@ -493,9 +583,8 @@ impl SharedLanState {
             target_labels.push("255.255.255.255".to_string());
         }
 
-        if let Some(best) = ifaces.iter().find(|i| {
-            i.is_up && !i.ipv4.is_loopback() && !i.ipv4.is_link_local() && !i.ipv4.is_unspecified()
-        }) {
+        let has_usable_physical = !active_physical_ips.is_empty();
+        if let Some(best) = ifaces.iter().find(|i| is_usable_physical_lan_interface(i)) {
             self.selected_interface_name = best.name.clone();
             self.selected_interface_description = best.description.clone();
             self.selected_ip = best.ipv4.to_string();
@@ -506,28 +595,128 @@ impl SharedLanState {
             self.selected_interface_description = "Unavailable".to_string();
             self.selected_ip = String::new();
             self.selected_prefix_len = None;
-            self.selected_reason = "no_usable_ipv4_interface".to_string();
+            self.selected_reason = "no_usable_physical_ipv4_interface".to_string();
         }
+
+        let lost_physical_ips = prev_physical_ips
+            .iter()
+            .any(|old_ip| !active_physical_ips.contains(old_ip));
 
         self.interfaces = ifaces;
         self.local_ipv4_set = local_ips;
+        self.active_physical_ips = active_physical_ips;
+        self.has_usable_physical_interface = has_usable_physical;
         self.interface_broadcast_plan = plan;
         self.broadcast_targets = target_labels;
+
+        // Immediately invalidate any non-loopback connection whose local interface
+        // IP is no longer an active usable physical interface.
+        let invalidated_addrs: Vec<String> = self
+            .connections
+            .iter()
+            .filter_map(|(addr, entry)| {
+                let is_loopback = entry
+                    .local_ip
+                    .map(|ip| ip.is_loopback())
+                    .unwrap_or_else(|| is_loopback_ip_str(&entry.address));
+                if is_loopback {
+                    return None;
+                }
+                match entry.local_ip {
+                    Some(local_v4) => {
+                        if !self.active_physical_ips.contains(&local_v4) {
+                            Some(addr.clone())
+                        } else {
+                            None
+                        }
+                    }
+                    None => {
+                        if !self.has_usable_physical_interface {
+                            Some(addr.clone())
+                        } else {
+                            None
+                        }
+                    }
+                }
+            })
+            .collect();
+
+        for addr in invalidated_addrs {
+            self.remove_connection_and_notify(&addr, Some("network_interface_lost"));
+        }
+
+        // Prune stale discovered peers that belonged to lost physical interfaces.
+        if !self.has_usable_physical_interface {
+            let stale_peers: Vec<(String, String)> = self
+                .discovered_peers
+                .iter()
+                .filter(|(_, p)| !is_loopback_ip_str(&p.ip))
+                .map(|(k, p)| (k.clone(), p.peer_id.clone()))
+                .collect();
+            for (addr, peer_id) in stale_peers {
+                self.discovered_peers.remove(&addr);
+                let detail = serde_json::json!({
+                    "address": addr,
+                    "peer_id": peer_id,
+                    "reason": "network_interface_lost",
+                })
+                .to_string();
+                self.push_event("peer_lost", addr, detail, None);
+            }
+        } else if lost_physical_ips
+            && active_physical_subnets
+                .iter()
+                .any(|(_, prefix)| prefix.is_some())
+        {
+            let stale_peers: Vec<(String, String)> = self
+                .discovered_peers
+                .iter()
+                .filter(|(_, p)| {
+                    if is_loopback_ip_str(&p.ip) {
+                        return false;
+                    }
+                    let Ok(peer_ip) = p.ip.parse::<Ipv4Addr>() else {
+                        return false;
+                    };
+                    !active_physical_subnets.iter().any(|(iface_ip, prefix)| {
+                        prefix
+                            .map(|plen| ipv4_in_subnet(peer_ip, *iface_ip, plen))
+                            .unwrap_or(true)
+                    })
+                })
+                .map(|(k, p)| (k.clone(), p.peer_id.clone()))
+                .collect();
+            for (addr, peer_id) in stale_peers {
+                self.discovered_peers.remove(&addr);
+                let detail = serde_json::json!({
+                    "address": addr,
+                    "peer_id": peer_id,
+                    "reason": "network_interface_lost",
+                })
+                .to_string();
+                self.push_event("peer_lost", addr, detail, None);
+            }
+        }
 
         if emit_change_event
             && (prev_ip != self.selected_ip
                 || prev_iface != self.selected_interface_name
-                || prev_targets != self.broadcast_targets)
+                || prev_targets != self.broadcast_targets
+                || prev_has_physical != self.has_usable_physical_interface
+                || prev_physical_ips != self.active_physical_ips)
         {
             let detail = serde_json::json!({
                 "interface": self.selected_interface_name,
                 "ip": self.selected_ip,
                 "prefix_len": self.selected_prefix_len,
                 "broadcast_targets": self.broadcast_targets,
+                "has_usable_physical_interface": self.has_usable_physical_interface,
             })
             .to_string();
             self.push_event("network_interface_changed", "", detail, None);
         }
+
+        !prev_has_physical && self.has_usable_physical_interface
     }
 
     fn is_local_ip_str(&self, ip: &str) -> bool {
@@ -775,6 +964,9 @@ impl SharedLanState {
         if !self.connections.is_empty() {
             return "LAN: Connected".to_string();
         }
+        if !self.has_usable_physical_interface && !is_loopback_ip_str(&self.bind_host) {
+            return "LAN: No Active Network Interface".to_string();
+        }
         if !self.udp_listening {
             return "UDP Listener: Inactive".to_string();
         }
@@ -837,7 +1029,7 @@ async fn transmit_broadcast_round(state: &Arc<Mutex<SharedLanState>>) -> usize {
                 && st.udp_broadcasting
                 && st.bound_tcp_port > 0
                 && st.bound_discovery_port > 0
-                && st.interface_broadcast_plan.is_empty()
+                && st.selected_reason == "not_initialized"
         })
         .unwrap_or(false);
 
@@ -893,24 +1085,11 @@ async fn transmit_broadcast_round(state: &Arc<Mutex<SharedLanState>>) -> usize {
     let mut last_err: Option<String> = None;
 
     if plan.is_empty() {
-        // Fallback: no enumerated usable interface; attempt single unbound global broadcast
-        // and report transparently if it fails.
-        match bind_udp_sender_socket(Ipv4Addr::UNSPECIFIED) {
-            Ok(sock) => {
-                let dest = SocketAddr::new(IpAddr::V4(Ipv4Addr::BROADCAST), discovery_port);
-                match sock.send_to(&beacon_bytes, dest).await {
-                    Ok(_) => sent_ok += 1,
-                    Err(e) => {
-                        sent_err += 1;
-                        last_err = Some(format!("UDP send to {}: {}", dest, e));
-                    }
-                }
-            }
-            Err(e) => {
-                sent_err += 1;
-                last_err = Some(format!("UDP sender bind failed: {}", e));
-            }
-        }
+        // No usable physical network interface is currently up. Do not emit
+        // misleading global broadcasts on virtual/unroutable sockets or report
+        // broadcast success.
+        sent_err += 1;
+        last_err = Some("No active physical network interface available".to_string());
     } else {
         let mut sent_global_from_primary = false;
         for entry in plan {
@@ -1008,6 +1187,10 @@ fn prepare_peer_connection(
     peer_id: Option<String>,
 ) -> PreparedPeerConnection {
     configure_tcp_socket_options(&stream);
+    let local_ip = stream.local_addr().ok().and_then(|sa| match sa.ip() {
+        IpAddr::V4(v4) => Some(v4),
+        IpAddr::V6(_) => None,
+    });
     let (reader, writer) = stream.into_split();
     let (writer_tx, writer_rx) = mpsc::channel::<Vec<u8>>(CONNECTION_WRITE_QUEUE_CAP);
     let (cancel_tx, cancel_rx_read) = watch::channel(false);
@@ -1017,6 +1200,7 @@ fn prepare_peer_connection(
     PreparedPeerConnection {
         entry: PeerConnectionEntry {
             address: peer_address,
+            local_ip,
             is_inbound,
             peer_id,
             writer_tx,
@@ -1057,15 +1241,20 @@ fn spawn_prepared_peer_tasks(
 
     let write_handle = tokio::spawn(async move {
         let write_timeout = Duration::from_secs_f64(DEFAULT_WRITE_TIMEOUT_SECS);
+        let mut write_failed = false;
         loop {
+            if *cancel_rx_write.borrow_and_update() || *global_shutdown_write.borrow_and_update() {
+                break;
+            }
             tokio::select! {
-                _ = cancel_rx_write.changed() => {
-                    if *cancel_rx_write.borrow() {
+                biased;
+                res = cancel_rx_write.changed() => {
+                    if res.is_err() || *cancel_rx_write.borrow_and_update() {
                         break;
                     }
                 }
-                _ = global_shutdown_write.changed() => {
-                    if *global_shutdown_write.borrow() {
+                res = global_shutdown_write.changed() => {
+                    if res.is_err() || *global_shutdown_write.borrow_and_update() {
                         break;
                     }
                 }
@@ -1088,6 +1277,7 @@ fn spawn_prepared_peer_tasks(
                             }
                         }
                         _ => {
+                            write_failed = true;
                             let _ = cancel_tx_from_write.send(true);
                             break;
                         }
@@ -1096,7 +1286,11 @@ fn spawn_prepared_peer_tasks(
             }
         }
         let _ = writer.shutdown().await;
-        let _ = addr_write;
+        if write_failed {
+            if let Ok(mut st) = state_write.lock() {
+                st.remove_connection_and_notify(&addr_write, Some("write_error"));
+            }
+        }
     });
 
     let state_read = Arc::clone(&state);
@@ -1105,17 +1299,29 @@ fn spawn_prepared_peer_tasks(
     let read_handle = tokio::spawn(async move {
         let read_timeout = Duration::from_secs_f64(read_timeout_secs.max(1.0));
         let mut header = [0u8; HEADER_SIZE];
+        let mut disconnect_reason: Option<&'static str> = None;
 
         loop {
+            if *cancel_rx_read.borrow_and_update() {
+                disconnect_reason = Some("cancelled");
+                break;
+            }
+            if *global_shutdown.borrow_and_update() {
+                disconnect_reason = Some("shutdown");
+                break;
+            }
             let header_read = tokio::select! {
-                _ = cancel_rx_read.changed() => {
-                    if *cancel_rx_read.borrow() {
+                biased;
+                res = cancel_rx_read.changed() => {
+                    if res.is_err() || *cancel_rx_read.borrow_and_update() {
+                        disconnect_reason = Some("cancelled");
                         break;
                     }
                     continue;
                 }
-                _ = global_shutdown.changed() => {
-                    if *global_shutdown.borrow() {
+                res = global_shutdown.changed() => {
+                    if res.is_err() || *global_shutdown.borrow_and_update() {
+                        disconnect_reason = Some("shutdown");
                         break;
                     }
                     continue;
@@ -1125,7 +1331,14 @@ fn spawn_prepared_peer_tasks(
 
             match header_read {
                 Ok(Ok(_)) => {}
-                Ok(Err(_)) | Err(_) => break,
+                Ok(Err(_)) => {
+                    disconnect_reason = Some("read_error");
+                    break;
+                }
+                Err(_) => {
+                    disconnect_reason = Some("read_timeout");
+                    break;
+                }
             }
 
             if header[0..4] != FRAME_MAGIC {
@@ -1138,6 +1351,7 @@ fn spawn_prepared_peer_tasks(
                     .to_string();
                     st.push_event("transport_error", addr_read.clone(), detail, None);
                 }
+                disconnect_reason = Some("framing_error");
                 break;
             }
 
@@ -1153,20 +1367,24 @@ fn spawn_prepared_peer_tasks(
                     .to_string();
                     st.push_event("transport_error", addr_read.clone(), detail, None);
                 }
+                disconnect_reason = Some("framing_error");
                 break;
             }
 
             let mut body = vec![0u8; length];
             if length > 0 {
                 let body_read = tokio::select! {
-                    _ = cancel_rx_read.changed() => {
-                        if *cancel_rx_read.borrow() {
+                    biased;
+                    res = cancel_rx_read.changed() => {
+                        if res.is_err() || *cancel_rx_read.borrow_and_update() {
+                            disconnect_reason = Some("cancelled");
                             break;
                         }
                         continue;
                     }
-                    _ = global_shutdown.changed() => {
-                        if *global_shutdown.borrow() {
+                    res = global_shutdown.changed() => {
+                        if res.is_err() || *global_shutdown.borrow_and_update() {
+                            disconnect_reason = Some("shutdown");
                             break;
                         }
                         continue;
@@ -1175,7 +1393,14 @@ fn spawn_prepared_peer_tasks(
                 };
                 match body_read {
                     Ok(Ok(_)) => {}
-                    Ok(Err(_)) | Err(_) => break,
+                    Ok(Err(_)) => {
+                        disconnect_reason = Some("read_error");
+                        break;
+                    }
+                    Err(_) => {
+                        disconnect_reason = Some("read_timeout");
+                        break;
+                    }
                 }
             }
 
@@ -1217,12 +1442,12 @@ fn spawn_prepared_peer_tasks(
                             addr_read.clone()
                         };
 
-                        if let Some(removed) = st.connections.remove(&drop_addr) {
-                            let _ = removed.cancel_tx.send(true);
-                            st.push_event("peer_disconnected", drop_addr.clone(), "{}", None);
-                            if drop_addr == addr_read {
-                                break;
-                            }
+                        if st.remove_connection_and_notify(
+                            &drop_addr,
+                            Some("simultaneous_arbitration"),
+                        ) && drop_addr == addr_read
+                        {
+                            break;
                         }
                     }
                 }
@@ -1233,16 +1458,7 @@ fn spawn_prepared_peer_tasks(
 
         let _ = cancel_tx_cleanup.send(true);
         if let Ok(mut st) = state_read.lock() {
-            if st.connections.remove(&addr_read).is_some() {
-                if st.connections.is_empty() && st.is_running {
-                    st.engine_state = if st.udp_listening {
-                        "scanning".to_string()
-                    } else {
-                        "ready".to_string()
-                    };
-                }
-                st.push_event("peer_disconnected", addr_read, "{}", None);
-            }
+            st.remove_connection_and_notify(&addr_read, disconnect_reason);
         }
     });
 
@@ -1261,6 +1477,13 @@ struct GuardedUdpSocket {
     _guard: SocketDropGuard,
 }
 
+/// Pairs a TCP listener socket with a drop-notification guard so `stop_all_internal`
+/// deterministically observes TCP socket closure before returning.
+struct GuardedTcpListener {
+    listener: TcpListener,
+    _guard: SocketDropGuard,
+}
+
 /// Fires a oneshot notification when dropped.
 struct SocketDropGuard(Option<tokio::sync::oneshot::Sender<()>>);
 
@@ -1272,15 +1495,191 @@ impl Drop for SocketDropGuard {
     }
 }
 
+#[cfg(target_os = "windows")]
+mod win_net_notify {
+    use std::ffi::c_void;
+    use std::sync::Arc;
+    use tokio::sync::Notify;
+    use windows::Win32::Foundation::{HANDLE, NO_ERROR};
+    use windows::Win32::NetworkManagement::IpHelper::{
+        CancelMibChangeNotify2, NotifyIpInterfaceChange, MIB_IPINTERFACE_ROW, MIB_NOTIFICATION_TYPE,
+    };
+    use windows::Win32::Networking::WinSock::AF_INET;
+
+    unsafe extern "system" fn on_ip_interface_change(
+        callercontext: *const c_void,
+        _row: *const MIB_IPINTERFACE_ROW,
+        _notificationtype: MIB_NOTIFICATION_TYPE,
+    ) {
+        if !callercontext.is_null() {
+            let notify = unsafe { &*(callercontext as *const Notify) };
+            notify.notify_one();
+        }
+    }
+
+    pub(super) struct WinIpChangeRegistration {
+        handle: usize,
+        _notify: Arc<Notify>,
+    }
+
+    impl WinIpChangeRegistration {
+        pub(super) fn register(notify: Arc<Notify>) -> Option<Self> {
+            let mut handle = HANDLE::default();
+            let ctx = Arc::as_ptr(&notify) as *const c_void;
+            let status = unsafe {
+                NotifyIpInterfaceChange(
+                    AF_INET,
+                    Some(on_ip_interface_change),
+                    Some(ctx),
+                    false,
+                    &mut handle,
+                )
+            };
+            if status == NO_ERROR && !handle.is_invalid() {
+                Some(Self {
+                    handle: handle.0 as usize,
+                    _notify: notify,
+                })
+            } else {
+                None
+            }
+        }
+    }
+
+    impl Drop for WinIpChangeRegistration {
+        fn drop(&mut self) {
+            let handle = HANDLE(self.handle as *mut c_void);
+            if !handle.is_invalid() {
+                // CancelMibChangeNotify2 waits synchronously for any in-flight
+                // callback to finish before returning, guaranteeing `_notify`
+                // stays valid for every callback invocation.
+                let _ = unsafe { CancelMibChangeNotify2(handle) };
+            }
+        }
+    }
+}
+
+const NETWORK_MONITOR_POLL_INTERVAL: Duration = Duration::from_secs(2);
+
+fn spawn_network_monitor_task(
+    rt: &Runtime,
+    state: Arc<Mutex<SharedLanState>>,
+    mut shutdown_rx: watch::Receiver<bool>,
+) -> JoinHandle<()> {
+    rt.spawn(async move {
+        #[cfg(target_os = "windows")]
+        let (win_notify, _win_reg) = {
+            let notify = Arc::new(tokio::sync::Notify::new());
+            let reg = win_net_notify::WinIpChangeRegistration::register(Arc::clone(&notify));
+            (notify, reg)
+        };
+
+        loop {
+            if *shutdown_rx.borrow_and_update() {
+                break;
+            }
+
+            #[cfg(target_os = "windows")]
+            let should_refresh = tokio::select! {
+                biased;
+                res = shutdown_rx.changed() => {
+                    if res.is_err() || *shutdown_rx.borrow_and_update() {
+                        break;
+                    }
+                    false
+                }
+                _ = win_notify.notified() => {
+                    // Brief debounce so bursts of OS adapter events collapse cleanly.
+                    tokio::select! {
+                        biased;
+                        res = shutdown_rx.changed() => {
+                            if res.is_err() || *shutdown_rx.borrow_and_update() {
+                                break;
+                            }
+                        }
+                        _ = tokio::time::sleep(Duration::from_millis(100)) => {}
+                    }
+                    true
+                }
+                _ = tokio::time::sleep(NETWORK_MONITOR_POLL_INTERVAL) => true,
+            };
+
+            #[cfg(not(target_os = "windows"))]
+            let should_refresh = tokio::select! {
+                biased;
+                res = shutdown_rx.changed() => {
+                    if res.is_err() || *shutdown_rx.borrow_and_update() {
+                        break;
+                    }
+                    false
+                }
+                _ = tokio::time::sleep(NETWORK_MONITOR_POLL_INTERVAL) => true,
+            };
+
+            if !should_refresh || *shutdown_rx.borrow_and_update() {
+                continue;
+            }
+
+            if let Ok(ifaces) = tokio::task::spawn_blocking(enumerate_lan_interfaces_native).await {
+                let trigger_recovery_beacon = if let Ok(mut st) = state.lock() {
+                    if !st.is_running {
+                        break;
+                    }
+                    let recovered = st.apply_interfaces(ifaces, true);
+                    recovered && st.udp_broadcasting
+                } else {
+                    false
+                };
+
+                if trigger_recovery_beacon {
+                    tokio::select! {
+                        biased;
+                        res = shutdown_rx.changed() => {
+                            if res.is_err() || *shutdown_rx.borrow_and_update() {
+                                break;
+                            }
+                        }
+                        _ = transmit_broadcast_round(&state) => {}
+                    }
+                }
+            }
+        }
+    })
+}
+
 /// Authoritative Native Rust/Tokio LAN Transport Manager.
 pub struct NativeLanTransportManager {
     state: Arc<Mutex<SharedLanState>>,
     shutdown_tx: Mutex<Option<watch::Sender<bool>>>,
+    tcp_socket_dropped_rx: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
     discovery_shutdown_tx: Mutex<Option<watch::Sender<bool>>>,
     discovery_socket_dropped_rx: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
     bg_tasks: Mutex<Vec<JoinHandle<()>>>,
     peer_tasks: Arc<Mutex<Vec<JoinHandle<()>>>>,
     discovery_tasks: Mutex<Vec<JoinHandle<()>>>,
+}
+
+async fn await_tasks_and_drop_guard(
+    handles: Vec<JoinHandle<()>>,
+    socket_dropped_rx: Option<tokio::sync::oneshot::Receiver<()>>,
+) {
+    // First let watch::channel shutdown exit tasks cleanly so Tokio drops
+    // owned sockets before JoinHandle::await resolves (avoiding tokio#4730
+    // where abort() can resolve JoinHandle before Drop finishes on another
+    // worker thread).
+    for handle in handles {
+        let mut handle = handle;
+        if tokio::time::timeout(Duration::from_millis(250), &mut handle)
+            .await
+            .is_err()
+        {
+            handle.abort();
+            let _ = tokio::time::timeout(Duration::from_millis(250), handle).await;
+        }
+    }
+    if let Some(rx) = socket_dropped_rx {
+        let _ = tokio::time::timeout(Duration::from_millis(500), rx).await;
+    }
 }
 
 fn await_graceful_then_abort_tasks(
@@ -1290,30 +1689,20 @@ fn await_graceful_then_abort_tasks(
     if handles.is_empty() && socket_dropped_rx.is_none() {
         return;
     }
-    // Guard against nested block_on if invoked from Drop inside a Tokio task.
-    if tokio::runtime::Handle::try_current().is_err() {
-        if let Ok(rt) = lan_runtime() {
-            rt.block_on(async move {
-                // First let watch::channel shutdown exit tasks cleanly so Tokio
-                // drops owned sockets before JoinHandle::await resolves (avoiding
-                // tokio#4730 where abort() can resolve JoinHandle before Drop finishes
-                // on another worker thread, causing EADDRINUSE on macOS restarts).
-                for handle in handles {
-                    let mut handle = handle;
-                    if tokio::time::timeout(Duration::from_millis(250), &mut handle)
-                        .await
-                        .is_err()
-                    {
-                        handle.abort();
-                        let _ = tokio::time::timeout(Duration::from_millis(250), handle).await;
-                    }
-                }
-                if let Some(rx) = socket_dropped_rx {
-                    let _ = tokio::time::timeout(Duration::from_millis(500), rx).await;
-                }
+    match tokio::runtime::Handle::try_current() {
+        Err(_) => {
+            if let Ok(rt) = lan_runtime() {
+                rt.block_on(await_tasks_and_drop_guard(handles, socket_dropped_rx));
+                return;
+            }
+        }
+        Ok(current) if current.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => {
+            tokio::task::block_in_place(|| {
+                current.block_on(await_tasks_and_drop_guard(handles, socket_dropped_rx));
             });
             return;
         }
+        Ok(_) => {}
     }
     for handle in &handles {
         handle.abort();
@@ -1372,6 +1761,12 @@ impl NativeLanTransportManager {
             handles.extend(ptasks.drain(..));
         }
 
+        let tcp_dropped_rx = self
+            .tcp_socket_dropped_rx
+            .lock()
+            .ok()
+            .and_then(|mut slot| slot.take());
+
         if let Ok(mut st) = self.state.lock() {
             let conns: Vec<(String, PeerConnectionEntry)> = st.connections.drain().collect();
             for (_addr, entry) in conns {
@@ -1393,7 +1788,7 @@ impl NativeLanTransportManager {
                 "offline".to_string()
             };
         }
-        await_graceful_then_abort_tasks(handles, None);
+        await_graceful_then_abort_tasks(handles, tcp_dropped_rx);
     }
 
     /// Explicitly mark LAN transport as disabled (stopping it first if active) or re-enabled.
@@ -1501,9 +1896,13 @@ impl NativeLanTransportManager {
         let listen_handle = rt.spawn(async move {
             let mut buf = vec![0u8; 2048];
             loop {
+                if *disc_rx_listen.borrow_and_update() {
+                    break;
+                }
                 tokio::select! {
-                    _ = disc_rx_listen.changed() => {
-                        if *disc_rx_listen.borrow() {
+                    biased;
+                    res = disc_rx_listen.changed() => {
+                        if res.is_err() || *disc_rx_listen.borrow_and_update() {
                             break;
                         }
                     }
@@ -1529,7 +1928,15 @@ impl NativeLanTransportManager {
                                     if let Ok(mut st) = state_listen.lock() {
                                         st.last_error = Some(format!("UDP discovery recv_from error: {}", e));
                                     }
-                                    tokio::time::sleep(Duration::from_millis(50)).await;
+                                    tokio::select! {
+                                        biased;
+                                        res = disc_rx_listen.changed() => {
+                                            if res.is_err() || *disc_rx_listen.borrow_and_update() {
+                                                break;
+                                            }
+                                        }
+                                        _ = tokio::time::sleep(Duration::from_millis(50)) => {}
+                                    }
                                 }
                             }
                         }
@@ -1541,19 +1948,34 @@ impl NativeLanTransportManager {
         // Spawn periodic UDP broadcast + stale-peer pruning + interface monitor loop
         let state_bcast = Arc::clone(&self.state);
         let bcast_handle = rt.spawn(async move {
-            // Immediate initial beacon
-            let _ = transmit_broadcast_round(&state_bcast).await;
+            // Immediate initial beacon (cancellable on rapid stop)
+            if *disc_rx_bcast.borrow_and_update() {
+                return;
+            }
+            tokio::select! {
+                biased;
+                res = disc_rx_bcast.changed() => {
+                    if res.is_err() || *disc_rx_bcast.borrow_and_update() {
+                        return;
+                    }
+                }
+                _ = transmit_broadcast_round(&state_bcast) => {}
+            }
 
             let mut ticks_since_iface_refresh: u32 = 0;
             loop {
+                if *disc_rx_bcast.borrow_and_update() {
+                    break;
+                }
                 let sleep_secs = state_bcast
                     .lock()
                     .map(|s| s.broadcast_interval_secs)
                     .unwrap_or(interval_secs)
                     .max(0.05);
                 tokio::select! {
-                    _ = disc_rx_bcast.changed() => {
-                        if *disc_rx_bcast.borrow() {
+                    biased;
+                    res = disc_rx_bcast.changed() => {
+                        if res.is_err() || *disc_rx_bcast.borrow_and_update() {
                             break;
                         }
                     }
@@ -1568,7 +1990,18 @@ impl NativeLanTransportManager {
                                 }
                             }
                         }
-                        let _ = transmit_broadcast_round(&state_bcast).await;
+                        if *disc_rx_bcast.borrow_and_update() {
+                            break;
+                        }
+                        tokio::select! {
+                            biased;
+                            res = disc_rx_bcast.changed() => {
+                                if res.is_err() || *disc_rx_bcast.borrow_and_update() {
+                                    break;
+                                }
+                            }
+                            _ = transmit_broadcast_round(&state_bcast) => {}
+                        }
                         if let Ok(mut st) = state_bcast.lock() {
                             let now = now_unix_seconds();
                             st.prune_stale_peers_locked(peer_ttl_secs, now);
@@ -1618,6 +2051,7 @@ impl NativeLanTransportManager {
                 resolved_inst,
             ))),
             shutdown_tx: Mutex::new(None),
+            tcp_socket_dropped_rx: Mutex::new(None),
             discovery_shutdown_tx: Mutex::new(None),
             discovery_socket_dropped_rx: Mutex::new(None),
             bg_tasks: Mutex::new(Vec::new()),
@@ -1685,12 +2119,18 @@ impl NativeLanTransportManager {
                 CoreError::value_err(format!("LAN TCP listener failed: {}", e))
             })?;
 
-        let tcp_local_addr = tcp_listener
-            .local_addr()
-            .map_err(|e| CoreError::value_err(format!("TCP local_addr failed: {}", e)))?;
+        let tcp_local_addr = tcp_listener.local_addr().map_err(|e| {
+            let msg = format!("TCP local_addr failed: {}", e);
+            if let Ok(mut st) = self.state.lock() {
+                st.engine_state = "error".to_string();
+                st.last_error = Some(msg.clone());
+            }
+            CoreError::value_err(msg)
+        })?;
         let bound_tcp_port = tcp_local_addr.port();
 
         let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+        let shutdown_rx_net = shutdown_tx.subscribe();
         if let Ok(mut slot) = self.shutdown_tx.lock() {
             *slot = Some(shutdown_tx);
         }
@@ -1702,21 +2142,41 @@ impl NativeLanTransportManager {
             st.bound_tcp_port = bound_tcp_port;
         }
 
-        // 2. Spawn TCP accept loop
+        // 2. Spawn TCP accept loop with deterministic socket-drop notification
+        let (tcp_dropped_tx, tcp_dropped_rx) = tokio::sync::oneshot::channel::<()>();
+        if let Ok(mut slot) = self.tcp_socket_dropped_rx.lock() {
+            *slot = Some(tcp_dropped_rx);
+        }
+        let guarded_tcp = GuardedTcpListener {
+            listener: tcp_listener,
+            _guard: SocketDropGuard(Some(tcp_dropped_tx)),
+        };
         let state_accept = Arc::clone(&self.state);
         let peer_tasks_accept = Arc::clone(&self.peer_tasks);
         let shutdown_rx_children = shutdown_rx.clone();
         let accept_handle = rt.spawn(async move {
             loop {
+                if *shutdown_rx.borrow_and_update() {
+                    break;
+                }
                 tokio::select! {
-                    _ = shutdown_rx.changed() => {
-                        if *shutdown_rx.borrow() {
+                    biased;
+                    res = shutdown_rx.changed() => {
+                        if res.is_err() || *shutdown_rx.borrow_and_update() {
                             break;
                         }
                     }
-                    accepted = tcp_listener.accept() => {
+                    accepted = guarded_tcp.listener.accept() => {
                         let Ok((stream, remote_addr)) = accepted else {
-                            tokio::time::sleep(Duration::from_millis(50)).await;
+                            tokio::select! {
+                                biased;
+                                res = shutdown_rx.changed() => {
+                                    if res.is_err() || *shutdown_rx.borrow_and_update() {
+                                        break;
+                                    }
+                                }
+                                _ = tokio::time::sleep(Duration::from_millis(50)) => {}
+                            }
                             continue;
                         };
                         let peer_addr = remote_addr.to_string();
@@ -1759,9 +2219,11 @@ impl NativeLanTransportManager {
                                     ) == "keep_outbound";
                                     if keep_outbound {
                                         should_accept = false;
-                                    } else if let Some(removed) = st.connections.remove(&existing_addr) {
-                                        let _ = removed.cancel_tx.send(true);
-                                        st.push_event("peer_disconnected", existing_addr, "{}", None);
+                                    } else {
+                                        st.remove_connection_and_notify(
+                                            &existing_addr,
+                                            Some("simultaneous_arbitration"),
+                                        );
                                     }
                                 }
                             }
@@ -1803,8 +2265,14 @@ impl NativeLanTransportManager {
             }
         });
 
+        // 2b. Spawn dedicated network-interface monitor task (OS event-driven on
+        // Windows + responsive poll across all platforms).
+        let net_monitor_handle =
+            spawn_network_monitor_task(rt, Arc::clone(&self.state), shutdown_rx_net);
+
         if let Ok(mut tasks) = self.bg_tasks.lock() {
             tasks.push(accept_handle);
+            tasks.push(net_monitor_handle);
         }
 
         // 3. Start UDP discovery
@@ -2054,10 +2522,7 @@ impl NativeLanTransportManager {
                     st.engine_state = "connected".to_string();
                     return Ok(existing_addr);
                 }
-                if let Some(removed) = st.connections.remove(&existing_addr) {
-                    let _ = removed.cancel_tx.send(true);
-                    st.push_event("peer_disconnected", existing_addr, "{}", None);
-                }
+                st.remove_connection_and_notify(&existing_addr, Some("simultaneous_arbitration"));
             }
             if st.connections.len() >= max_connections {
                 drop(prepared);
@@ -2098,18 +2563,7 @@ impl NativeLanTransportManager {
         let addr = address.trim().to_string();
         if let Ok(mut st) = self.state.lock() {
             let resolved = st.find_existing_connection_addr(&addr).unwrap_or(addr);
-            if let Some(entry) = st.connections.remove(&resolved) {
-                let _ = entry.cancel_tx.send(true);
-                if st.connections.is_empty() && st.is_running {
-                    st.engine_state = if st.udp_listening {
-                        "scanning".to_string()
-                    } else {
-                        "ready".to_string()
-                    };
-                }
-                st.push_event("peer_disconnected", resolved, "{}", None);
-                return true;
-            }
+            return st.remove_connection_and_notify(&resolved, Some("user_disconnect"));
         }
         false
     }
@@ -2130,7 +2584,7 @@ impl NativeLanTransportManager {
         }
         let addr = address.trim().to_string();
         let bytes = payload.to_vec();
-        let tx = {
+        let (resolved, tx) = {
             let st = self
                 .state
                 .lock()
@@ -2138,17 +2592,22 @@ impl NativeLanTransportManager {
             let resolved = st.find_existing_connection_addr(&addr).ok_or_else(|| {
                 CoreError::value_err(format!("Cannot send: peer {} is not connected", addr))
             })?;
-            st.connections
+            let tx = st
+                .connections
                 .get(&resolved)
                 .map(|e| e.writer_tx.clone())
                 .ok_or_else(|| {
                     CoreError::value_err(format!("Cannot send: peer {} is not connected", addr))
-                })?
+                })?;
+            (resolved, tx)
         };
         match tx.try_send(bytes) {
             Ok(()) => Ok(true),
             Err(mpsc::error::TrySendError::Full(_)) => Ok(false),
             Err(mpsc::error::TrySendError::Closed(_)) => {
+                if let Ok(mut st) = self.state.lock() {
+                    st.remove_connection_and_notify(&resolved, Some("connection_closed"));
+                }
                 Err(CoreError::framing("TCP connection closed"))
             }
         }
@@ -2164,7 +2623,7 @@ impl NativeLanTransportManager {
         }
         let addr = address.trim().to_string();
         let bytes = payload.to_vec();
-        let tx = {
+        let (resolved, tx) = {
             let st = self
                 .state
                 .lock()
@@ -2172,28 +2631,39 @@ impl NativeLanTransportManager {
             let resolved = st.find_existing_connection_addr(&addr).ok_or_else(|| {
                 CoreError::value_err(format!("Cannot send: peer {} is not connected", addr))
             })?;
-            st.connections
+            let tx = st
+                .connections
                 .get(&resolved)
                 .map(|e| e.writer_tx.clone())
                 .ok_or_else(|| {
                     CoreError::value_err(format!("Cannot send: peer {} is not connected", addr))
-                })?
+                })?;
+            (resolved, tx)
         };
         // Fast path: non-blocking bounded enqueue avoids Tokio rt.block_on overhead.
         let bytes = match tx.try_send(bytes) {
             Ok(()) => return Ok(()),
             Err(mpsc::error::TrySendError::Full(returned)) => returned,
             Err(mpsc::error::TrySendError::Closed(_)) => {
+                if let Ok(mut st) = self.state.lock() {
+                    st.remove_connection_and_notify(&resolved, Some("connection_closed"));
+                }
                 return Err(CoreError::framing("TCP connection closed"));
             }
         };
         let rt = lan_runtime()?;
-        rt.block_on(async move {
+        let res = rt.block_on(async move {
             tokio::time::timeout(Duration::from_secs(5), tx.send(bytes))
                 .await
                 .map_err(|_| CoreError::framing("TCP send queue timed out"))?
                 .map_err(|_| CoreError::framing("TCP connection closed"))
-        })
+        });
+        if res.is_err() {
+            if let Ok(mut st) = self.state.lock() {
+                st.remove_connection_and_notify(&resolved, Some("connection_closed"));
+            }
+        }
+        res
     }
 
     pub fn broadcast_payload_sync(
@@ -2287,6 +2757,19 @@ impl NativeLanTransportManager {
         }
     }
 
+    /// Apply an explicit network interface snapshot to the LAN manager.
+    ///
+    /// Reconciles active physical interfaces, invalidates non-loopback
+    /// connections bound to vanished interfaces, prunes stale peers on lost
+    /// subnets, and returns `true` if physical network connectivity recovered
+    /// from an unavailable state.
+    pub fn apply_interface_snapshot(&self, ifaces: Vec<NativeLanInterface>) -> bool {
+        if let Ok(mut st) = self.state.lock() {
+            return st.apply_interfaces(ifaces, true);
+        }
+        false
+    }
+
     pub fn inject_discovery_datagram(&self, data: &[u8], sender_ip: &str) {
         if let Ok(mut st) = self.state.lock() {
             st.process_incoming_discovery(data, sender_ip);
@@ -2351,6 +2834,7 @@ impl NativeLanTransportManager {
                 is_running: false,
                 phase: LanTransportPhase::Error,
                 has_connected_peers: false,
+                has_usable_physical_interface: false,
                 is_discovery_running: false,
                 is_active_connection: false,
                 engine_state: "error".to_string(),
@@ -2388,6 +2872,7 @@ impl NativeLanTransportManager {
             is_running: st.is_running,
             phase,
             has_connected_peers: has_connected,
+            has_usable_physical_interface: st.has_usable_physical_interface,
             is_discovery_running: st.is_running && st.udp_listening,
             is_active_connection: phase.is_active_connection(),
             engine_state: st.engine_state.clone(),
@@ -2430,11 +2915,69 @@ impl Drop for NativeLanTransportManager {
 #[cfg(test)]
 impl NativeLanTransportManager {
     pub(crate) fn start_discovery_for_test(&self) -> Result<u16, CoreError> {
+        let (prev_running, prev_tcp_port, prev_engine_state) = self
+            .state
+            .lock()
+            .map(|mut st| {
+                let prev = (st.is_running, st.bound_tcp_port, st.engine_state.clone());
+                st.is_running = true;
+                st.bound_tcp_port = 41235;
+                prev
+            })
+            .unwrap_or((false, 0, "offline".to_string()));
+        match self.start_discovery_internal() {
+            Ok(port) => Ok(port),
+            Err(e) => {
+                if let Ok(mut st) = self.state.lock() {
+                    st.is_running = prev_running;
+                    st.bound_tcp_port = prev_tcp_port;
+                    st.engine_state = if prev_running {
+                        prev_engine_state
+                    } else {
+                        "error".to_string()
+                    };
+                }
+                Err(e)
+            }
+        }
+    }
+
+    pub(crate) fn insert_test_connection_with_local_ip(
+        &self,
+        peer_address: &str,
+        local_ip: Option<Ipv4Addr>,
+        peer_id: Option<&str>,
+    ) -> (watch::Receiver<bool>, mpsc::Receiver<Vec<u8>>) {
+        let (writer_tx, writer_rx) = mpsc::channel(CONNECTION_WRITE_QUEUE_CAP);
+        let (cancel_tx, cancel_rx) = watch::channel(false);
         if let Ok(mut st) = self.state.lock() {
             st.is_running = true;
-            st.bound_tcp_port = 41235;
+            st.tcp_listening = true;
+            st.connections.insert(
+                peer_address.to_string(),
+                PeerConnectionEntry {
+                    address: peer_address.to_string(),
+                    local_ip,
+                    is_inbound: false,
+                    peer_id: peer_id.map(ToString::to_string),
+                    writer_tx,
+                    cancel_tx,
+                },
+            );
+            st.engine_state = "connected".to_string();
         }
-        self.start_discovery_internal()
+        (cancel_rx, writer_rx)
+    }
+
+    pub(crate) fn active_task_counts_for_test(&self) -> (usize, usize, usize) {
+        let disc = self.discovery_tasks.lock().map(|v| v.len()).unwrap_or(0);
+        let bg = self.bg_tasks.lock().map(|v| v.len()).unwrap_or(0);
+        let peers = self
+            .peer_tasks
+            .lock()
+            .map(|v| v.iter().filter(|h| !h.is_finished()).count())
+            .unwrap_or(0);
+        (disc, bg, peers)
     }
 
     pub(crate) fn stop_for_test(&self) {
@@ -2453,6 +2996,12 @@ impl NativeLanTransportManager {
             st.is_running = true;
             st.udp_listening = true;
             st.udp_broadcasting = true;
+            if st.bound_tcp_port == 0 {
+                st.bound_tcp_port = st.configured_tcp_port.max(41235);
+            }
+            if st.bound_discovery_port == 0 {
+                st.bound_discovery_port = st.configured_discovery_port.max(41234);
+            }
             st.discovered_peers.clear();
             st.connections.clear();
             st.telemetry.outbound_sends_succeeded = 0;

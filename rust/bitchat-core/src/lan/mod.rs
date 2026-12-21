@@ -520,4 +520,690 @@ State                  : disconnected
         assert!(!live.provider_backend.is_empty());
         assert!(!live.status.is_empty());
     }
+
+    #[allow(clippy::too_many_arguments)]
+    fn make_test_iface(
+        name: &str,
+        description: &str,
+        kind: &str,
+        ip: [u8; 4],
+        prefix_len: u8,
+        is_up: bool,
+        is_virtual: bool,
+        is_default_route: bool,
+        score: i32,
+        index: u32,
+    ) -> NativeLanInterface {
+        let ipv4 = Ipv4Addr::from(ip);
+        NativeLanInterface {
+            name: name.to_string(),
+            description: description.to_string(),
+            kind: kind.to_string(),
+            ipv4,
+            prefix_len: Some(prefix_len),
+            broadcast: compute_subnet_broadcast_ip(ipv4, prefix_len),
+            gateway: if is_default_route {
+                Some(Ipv4Addr::new(ip[0], ip[1], ip[2], 1))
+            } else {
+                None
+            },
+            interface_index: index,
+            is_up,
+            is_virtual,
+            is_default_route,
+            score,
+            selection_reason: if is_virtual {
+                "virtual_or_vpn".to_string()
+            } else {
+                "physical_adapter".to_string()
+            },
+        }
+    }
+
+    #[test]
+    fn test_lan_lifecycle_restart_conflict_startup_failure_and_task_cleanup() {
+        let mgr = NativeLanTransportManager::new(
+            "1122334455667788",
+            "LifecycleNode",
+            0,
+            0,
+            "127.0.0.1",
+            8,
+            60.0,
+            false,
+            true,
+            "life0001",
+        );
+
+        // Initial stopped state
+        let snap0 = mgr.telemetry_snapshot();
+        assert!(!snap0.is_running);
+        assert_eq!(snap0.phase, LanTransportPhase::Stopped);
+        assert!(!snap0.is_active_connection);
+        assert_eq!(mgr.active_task_counts_for_test(), (0, 0, 0));
+
+        // Start full TCP + UDP engine, record assigned ports, stop cleanly
+        let (tcp_port, udp_port) = mgr.start_sync().expect("initial full start");
+        assert!(tcp_port > 0 && udp_port > 0);
+        let snap1 = mgr.telemetry_snapshot();
+        assert!(snap1.is_running);
+        assert!(snap1.tcp_listener_active);
+        assert!(snap1.udp_listener_active);
+        assert_eq!(snap1.phase, LanTransportPhase::DiscoveryOnly);
+        assert!(!snap1.is_active_connection);
+        mgr.stop_sync();
+        assert_eq!(mgr.active_task_counts_for_test(), (0, 0, 0));
+
+        // Deterministic fixed-port restart for BOTH TCP and UDP ports
+        let fixed = NativeLanTransportManager::new(
+            "1122334455667788",
+            "FixedRestartNode",
+            tcp_port,
+            udp_port,
+            "127.0.0.1",
+            8,
+            60.0,
+            false,
+            true,
+            "life0002",
+        );
+        for round in 0..8 {
+            let (tp, up) = fixed
+                .start_sync()
+                .unwrap_or_else(|e| panic!("round {round} restart failed: {e}"));
+            assert_eq!(tp, tcp_port);
+            assert_eq!(up, udp_port);
+            fixed.stop_sync();
+            let stopped = fixed.telemetry_snapshot();
+            assert!(!stopped.is_running);
+            assert!(!stopped.tcp_listener_active);
+            assert!(!stopped.udp_listener_active);
+            assert_eq!(stopped.phase, LanTransportPhase::Stopped);
+            assert_eq!(fixed.active_task_counts_for_test(), (0, 0, 0));
+        }
+
+        // Active bind conflict fails honestly and leaves zero stale running state
+        let (tp, up) = fixed.start_sync().expect("hold fixed ports");
+        assert_eq!((tp, up), (tcp_port, udp_port));
+
+        let conflict_full = NativeLanTransportManager::new(
+            "9988776655443322",
+            "ConflictFullNode",
+            0,
+            udp_port,
+            "127.0.0.1",
+            8,
+            60.0,
+            false,
+            true,
+            "life0003",
+        );
+        assert!(conflict_full.start_sync().is_err());
+        let err_snap = conflict_full.telemetry_snapshot();
+        assert!(!err_snap.is_running);
+        assert!(!err_snap.tcp_listener_active);
+        assert!(!err_snap.udp_listener_active);
+        assert_eq!(err_snap.phase, LanTransportPhase::Error);
+        assert!(err_snap.last_error.is_some());
+        assert_eq!(conflict_full.active_task_counts_for_test(), (0, 0, 0));
+
+        // Discovery-only bind conflict rolls back stale is_running state too
+        let conflict_disc = NativeLanTransportManager::new(
+            "9988776655443323",
+            "ConflictDiscNode",
+            41235,
+            udp_port,
+            "127.0.0.1",
+            8,
+            60.0,
+            false,
+            true,
+            "life0004",
+        );
+        assert!(conflict_disc.start_discovery_for_test().is_err());
+        let disc_err_snap = conflict_disc.telemetry_snapshot();
+        assert!(!disc_err_snap.is_running);
+        assert_eq!(disc_err_snap.phase, LanTransportPhase::Error);
+        assert_eq!(conflict_disc.active_task_counts_for_test(), (0, 0, 0));
+
+        fixed.stop_sync();
+    }
+
+    #[test]
+    fn test_lan_network_interface_transitions_all_nine_scenarios() {
+        let mgr = NativeLanTransportManager::new(
+            "a1b2c3d4e5f60708",
+            "IfaceNode",
+            41235,
+            41234,
+            "0.0.0.0",
+            8,
+            60.0,
+            true,
+            false,
+            "iface001",
+        );
+
+        let wifi_up = || {
+            make_test_iface(
+                "Wi-Fi",
+                "Intel(R) Wi-Fi 6E AX211",
+                "wifi",
+                [192, 168, 1, 37],
+                24,
+                true,
+                false,
+                true,
+                400,
+                10,
+            )
+        };
+        let wifi_down = || {
+            make_test_iface(
+                "Wi-Fi",
+                "Intel(R) Wi-Fi 6E AX211",
+                "wifi",
+                [192, 168, 1, 37],
+                24,
+                false,
+                false,
+                false,
+                -500,
+                10,
+            )
+        };
+        let wifi_new_ip = || {
+            make_test_iface(
+                "Wi-Fi",
+                "Intel(R) Wi-Fi 6E AX211",
+                "wifi",
+                [192, 168, 1, 99],
+                24,
+                true,
+                false,
+                true,
+                400,
+                10,
+            )
+        };
+        let eth_up = || {
+            make_test_iface(
+                "Ethernet",
+                "Realtek PCIe GbE Family Controller",
+                "ethernet",
+                [192, 168, 2, 10],
+                24,
+                true,
+                false,
+                true,
+                450,
+                11,
+            )
+        };
+        let eth_down = || {
+            make_test_iface(
+                "Ethernet",
+                "Realtek PCIe GbE Family Controller",
+                "ethernet",
+                [192, 168, 2, 10],
+                24,
+                false,
+                false,
+                false,
+                -500,
+                11,
+            )
+        };
+        let vbox_virtual = || {
+            make_test_iface(
+                "Ethernet 2",
+                "VirtualBox Host-Only Ethernet Adapter",
+                "virtual",
+                [192, 168, 56, 1],
+                24,
+                true,
+                true,
+                false,
+                -100,
+                20,
+            )
+        };
+        let wsl_virtual = || {
+            make_test_iface(
+                "vEthernet (WSL)",
+                "Hyper-V Virtual Ethernet Adapter",
+                "virtual",
+                [172, 25, 0, 1],
+                20,
+                true,
+                true,
+                false,
+                -150,
+                21,
+            )
+        };
+        let tailscale_vpn = || {
+            make_test_iface(
+                "Tailscale",
+                "Tailscale Tunnel",
+                "vpn",
+                [100, 64, 0, 5],
+                32,
+                true,
+                true,
+                false,
+                -200,
+                22,
+            )
+        };
+
+        // Scenario 1: Wi-Fi active, no Ethernet
+        let recovered1 = mgr.apply_interface_snapshot(vec![wifi_up()]);
+        assert!(recovered1);
+        let s1 = mgr.telemetry_snapshot();
+        assert!(s1.has_usable_physical_interface);
+        assert_eq!(s1.selected_interface, "Wi-Fi");
+        assert_eq!(s1.selected_ip, "192.168.1.37");
+        assert!(s1.broadcast_targets.contains(&"192.168.1.255".to_string()));
+        assert!(s1
+            .broadcast_targets
+            .contains(&"255.255.255.255".to_string()));
+        let _ = mgr.drain_events_rust(64);
+
+        // Scenario 2: Wi-Fi becomes inactive (no other physical interface)
+        let recovered2 = mgr.apply_interface_snapshot(vec![wifi_down()]);
+        assert!(!recovered2);
+        let s2 = mgr.telemetry_snapshot();
+        assert!(!s2.has_usable_physical_interface);
+        assert_eq!(s2.selected_interface, "Unavailable");
+        assert!(s2.selected_ip.is_empty());
+        assert!(s2.broadcast_targets.is_empty());
+        let evs2 = mgr.drain_events_rust(64);
+        assert!(evs2
+            .iter()
+            .any(|e| e.event_type == "network_interface_changed"));
+
+        // Scenario 3: Wi-Fi recovers
+        let recovered3 = mgr.apply_interface_snapshot(vec![wifi_up()]);
+        assert!(recovered3);
+        let s3 = mgr.telemetry_snapshot();
+        assert!(s3.has_usable_physical_interface);
+        assert_eq!(s3.selected_interface, "Wi-Fi");
+        assert_eq!(s3.selected_ip, "192.168.1.37");
+        let _ = mgr.drain_events_rust(64);
+
+        // Scenario 4: Wi-Fi inactive while Ethernet remains active -> LAN stays usable on Ethernet!
+        let recovered4 = mgr.apply_interface_snapshot(vec![wifi_down(), eth_up()]);
+        assert!(!recovered4); // was already physical-up, switched seamlessly
+        let s4 = mgr.telemetry_snapshot();
+        assert!(s4.has_usable_physical_interface);
+        assert_eq!(s4.selected_interface, "Ethernet");
+        assert_eq!(s4.selected_ip, "192.168.2.10");
+        assert!(s4.broadcast_targets.contains(&"192.168.2.255".to_string()));
+        let _ = mgr.drain_events_rust(64);
+
+        // Scenario 5: Ethernet becomes inactive too
+        let recovered5 = mgr.apply_interface_snapshot(vec![wifi_down(), eth_down()]);
+        assert!(!recovered5);
+        let s5 = mgr.telemetry_snapshot();
+        assert!(!s5.has_usable_physical_interface);
+        assert_eq!(s5.selected_interface, "Unavailable");
+        assert!(s5.broadcast_targets.is_empty());
+
+        // Scenario 6: All usable interfaces disappear completely (empty list)
+        mgr.apply_interface_snapshot(vec![wifi_up()]);
+        let recovered6 = mgr.apply_interface_snapshot(Vec::new());
+        assert!(!recovered6);
+        let s6 = mgr.telemetry_snapshot();
+        assert!(!s6.has_usable_physical_interface);
+        assert_eq!(s6.selected_interface, "Unavailable");
+        assert!(s6.broadcast_targets.is_empty());
+
+        // Scenario 7: Interface changes IP address (DHCP renewal / roam)
+        mgr.apply_interface_snapshot(vec![wifi_up()]);
+        let _ = mgr.drain_events_rust(64);
+        let (old_cancel_rx, _old_writer_rx) = mgr.insert_test_connection_with_local_ip(
+            "192.168.1.88:41235",
+            Some(Ipv4Addr::new(192, 168, 1, 37)),
+            Some("deadbeef00000001"),
+        );
+        mgr.apply_interface_snapshot(vec![wifi_new_ip()]);
+        let s7 = mgr.telemetry_snapshot();
+        assert!(s7.has_usable_physical_interface);
+        assert_eq!(s7.selected_ip, "192.168.1.99");
+        assert!(
+            *old_cancel_rx.borrow(),
+            "connection on old IP must be cancelled"
+        );
+        assert_eq!(s7.connected_peers_count, 0);
+        let _ = mgr.drain_events_rust(64);
+
+        // Scenario 8: Different interface becomes preferred (Ethernet plugged in alongside Wi-Fi)
+        mgr.apply_interface_snapshot(vec![wifi_up()]);
+        let (wifi_stay_cancel_rx, _w_rx) = mgr.insert_test_connection_with_local_ip(
+            "192.168.1.89:41235",
+            Some(Ipv4Addr::new(192, 168, 1, 37)),
+            Some("deadbeef00000002"),
+        );
+        mgr.apply_interface_snapshot(vec![wifi_up(), eth_up()]);
+        let s8 = mgr.telemetry_snapshot();
+        assert_eq!(s8.selected_interface, "Ethernet");
+        assert_eq!(s8.selected_ip, "192.168.2.10");
+        assert!(
+            !*wifi_stay_cancel_rx.borrow(),
+            "connection on still-active Wi-Fi must remain alive when Ethernet becomes preferred"
+        );
+        assert_eq!(s8.connected_peers_count, 1);
+
+        // Scenario 9: Virtual/VPN adapters (VirtualBox, WSL, Tailscale) do NOT keep LAN alive when physical disappears
+        mgr.apply_interface_snapshot(vec![
+            wifi_down(),
+            eth_down(),
+            vbox_virtual(),
+            wsl_virtual(),
+            tailscale_vpn(),
+        ]);
+        let s9 = mgr.telemetry_snapshot();
+        assert!(!s9.has_usable_physical_interface);
+        assert_eq!(s9.selected_interface, "Unavailable");
+        assert!(s9.selected_ip.is_empty());
+        assert!(s9.broadcast_targets.is_empty());
+        assert!(
+            *wifi_stay_cancel_rx.borrow(),
+            "Wi-Fi connection must be cancelled when only virtual/VPN adapters remain"
+        );
+        assert_eq!(s9.connected_peers_count, 0);
+        assert!(!s9.is_active_connection);
+        assert_ne!(s9.phase, LanTransportPhase::Connected);
+        assert_eq!(s9.status_summary, "LAN: No Active Network Interface");
+    }
+
+    #[test]
+    fn test_lan_connection_invalidation_on_interface_loss_ethernet_preservation_and_recovery() {
+        let mgr = NativeLanTransportManager::new(
+            "0102030405060708",
+            "ConnLossNode",
+            41235,
+            41234,
+            "0.0.0.0",
+            8,
+            60.0,
+            true,
+            true,
+            "connloss1",
+        );
+
+        let wifi_up = make_test_iface(
+            "Wi-Fi",
+            "Intel Wi-Fi 6E",
+            "wifi",
+            [192, 168, 1, 37],
+            24,
+            true,
+            false,
+            true,
+            400,
+            10,
+        );
+        let eth_up = make_test_iface(
+            "Ethernet",
+            "Realtek GbE",
+            "ethernet",
+            [192, 168, 2, 10],
+            24,
+            true,
+            false,
+            false,
+            450,
+            11,
+        );
+        let vbox_only = make_test_iface(
+            "Ethernet 2",
+            "VirtualBox Host-Only Ethernet Adapter",
+            "virtual",
+            [192, 168, 56, 1],
+            24,
+            true,
+            true,
+            false,
+            -100,
+            20,
+        );
+
+        mgr.set_active_udp_without_peers_for_test();
+        mgr.apply_interface_snapshot(vec![wifi_up.clone(), eth_up.clone(), vbox_only.clone()]);
+        let _ = mgr.drain_events_rust(64);
+
+        // Inject discovered peers on Wi-Fi subnet and Ethernet subnet
+        let wifi_beacon = encode_discovery_beacon(
+            "aaaaaaaaaaaaaaaa",
+            41235,
+            "WifiPeer",
+            "",
+            1,
+            "",
+            "bitchat",
+            "lan",
+        )
+        .unwrap();
+        let eth_beacon = encode_discovery_beacon(
+            "bbbbbbbbbbbbbbbb",
+            41235,
+            "EthPeer",
+            "",
+            1,
+            "",
+            "bitchat",
+            "lan",
+        )
+        .unwrap();
+        mgr.inject_discovery_datagram(&wifi_beacon, "192.168.1.50");
+        mgr.inject_discovery_datagram(&eth_beacon, "192.168.2.60");
+        assert_eq!(mgr.discovered_peers_list().len(), 2);
+
+        // Attach active connections on Wi-Fi and Ethernet
+        let (wifi_cancel_rx, _wifi_w) = mgr.insert_test_connection_with_local_ip(
+            "192.168.1.50:41235",
+            Some(Ipv4Addr::new(192, 168, 1, 37)),
+            Some("aaaaaaaaaaaaaaaa"),
+        );
+        let (eth_cancel_rx, _eth_w) = mgr.insert_test_connection_with_local_ip(
+            "192.168.2.60:41235",
+            Some(Ipv4Addr::new(192, 168, 2, 10)),
+            Some("bbbbbbbbbbbbbbbb"),
+        );
+        let _ = mgr.drain_events_rust(64);
+
+        let before = mgr.telemetry_snapshot();
+        assert_eq!(before.phase, LanTransportPhase::Connected);
+        assert_eq!(before.connected_peers_count, 2);
+        assert!(before.is_active_connection);
+
+        // Turn Wi-Fi OFF while Ethernet stays UP
+        mgr.apply_interface_snapshot(vec![eth_up.clone(), vbox_only.clone()]);
+        assert!(
+            *wifi_cancel_rx.borrow(),
+            "Wi-Fi connection must be cancelled"
+        );
+        assert!(
+            !*eth_cancel_rx.borrow(),
+            "Ethernet connection must survive Wi-Fi loss"
+        );
+        let after_wifi_off = mgr.telemetry_snapshot();
+        assert_eq!(after_wifi_off.connected_peers_count, 1);
+        assert_eq!(after_wifi_off.phase, LanTransportPhase::Connected);
+        assert!(after_wifi_off.has_usable_physical_interface);
+        assert_eq!(after_wifi_off.selected_interface, "Ethernet");
+        assert_eq!(
+            mgr.connected_peers(),
+            vec!["192.168.2.60:41235".to_string()]
+        );
+        // Wi-Fi discovered peer pruned, Ethernet discovered peer preserved
+        let remaining_disc = mgr.discovered_peers_list();
+        assert_eq!(remaining_disc.len(), 1);
+        assert_eq!(remaining_disc[0].ip, "192.168.2.60");
+
+        let evs_wifi_off = mgr.drain_events_rust(64);
+        assert!(evs_wifi_off.iter().any(|e| {
+            e.event_type == "peer_disconnected"
+                && e.peer_address == "192.168.1.50:41235"
+                && e.detail_json.contains("network_interface_lost")
+        }));
+        assert!(evs_wifi_off
+            .iter()
+            .any(|e| e.event_type == "peer_lost" && e.peer_address == "192.168.1.50:41235"));
+
+        // Now turn Ethernet OFF too -> only VirtualBox Host-Only remains
+        mgr.apply_interface_snapshot(vec![vbox_only.clone()]);
+        assert!(
+            *eth_cancel_rx.borrow(),
+            "Ethernet connection must be cancelled when Ethernet goes down"
+        );
+        let after_all_off = mgr.telemetry_snapshot();
+        assert_eq!(after_all_off.connected_peers_count, 0);
+        assert!(!after_all_off.has_connected_peers);
+        assert!(!after_all_off.is_active_connection);
+        assert!(!after_all_off.has_usable_physical_interface);
+        assert_eq!(after_all_off.phase, LanTransportPhase::DiscoveryOnly);
+        assert_eq!(
+            after_all_off.status_summary,
+            "LAN: No Active Network Interface"
+        );
+        assert!(mgr.discovered_peers_list().is_empty());
+
+        let evs_all_off = mgr.drain_events_rust(64);
+        assert!(evs_all_off.iter().any(|e| {
+            e.event_type == "peer_disconnected"
+                && e.peer_address == "192.168.2.60:41235"
+                && e.detail_json.contains("network_interface_lost")
+        }));
+
+        // Recovery when Wi-Fi comes back without restarting manager
+        let recovered = mgr.apply_interface_snapshot(vec![wifi_up, vbox_only]);
+        assert!(recovered);
+        let after_recovery = mgr.telemetry_snapshot();
+        assert!(after_recovery.has_usable_physical_interface);
+        assert_eq!(after_recovery.selected_interface, "Wi-Fi");
+        assert_eq!(after_recovery.selected_ip, "192.168.1.37");
+        assert_eq!(after_recovery.phase, LanTransportPhase::DiscoveryOnly);
+        assert!(!after_recovery.is_active_connection);
+
+        // Sending a broadcast while physical interfaces are absent must NOT fake success
+        mgr.apply_interface_snapshot(Vec::new());
+        let sent = mgr.send_broadcast_now_sync().unwrap();
+        assert_eq!(sent, 0);
+        let after_no_net_bcast = mgr.telemetry_snapshot();
+        assert_eq!(after_no_net_bcast.outbound_sends_succeeded, 0);
+        assert!(after_no_net_bcast.outbound_sends_failed >= 1);
+    }
+
+    #[test]
+    fn test_lan_status_invariants_all_six_phases_and_discovered_never_connected() {
+        let mgr = NativeLanTransportManager::new(
+            "f0e1d2c3b4a59687",
+            "PhaseNode",
+            0,
+            0,
+            "127.0.0.1",
+            4,
+            60.0,
+            true,
+            true,
+            "phase001",
+        );
+
+        // 1. Stopped
+        assert_eq!(mgr.telemetry_snapshot().phase, LanTransportPhase::Stopped);
+        assert!(!mgr.telemetry_snapshot().is_active_connection);
+
+        // 2. Disabled
+        mgr.set_disabled(true);
+        let dis = mgr.telemetry_snapshot();
+        assert_eq!(dis.phase, LanTransportPhase::Disabled);
+        assert!(!dis.is_active_connection);
+        assert_eq!(dis.status_summary, "LAN: Disabled");
+        mgr.set_disabled(false);
+
+        // 3. DiscoveryOnly (even when peers are discovered, MUST NOT report Connected!)
+        let (_tcp_p, udp_p) = mgr.start_sync().unwrap();
+        let beacon = encode_discovery_beacon(
+            "1234567890abcdef",
+            41235,
+            "NearbyPeer",
+            "",
+            1,
+            "",
+            "bitchat",
+            "lan",
+        )
+        .unwrap();
+        mgr.inject_discovery_datagram(&beacon, "10.0.0.42");
+        let disc = mgr.telemetry_snapshot();
+        assert_eq!(disc.discovered_peers_count, 1);
+        assert_eq!(disc.connected_peers_count, 0);
+        assert_eq!(disc.phase, LanTransportPhase::DiscoveryOnly);
+        assert!(!disc.is_active_connection);
+        assert!(!disc.has_connected_peers);
+
+        // 4. Listening (discovery stopped, TCP listener still bound)
+        mgr.stop_discovery_sync();
+        let list = mgr.telemetry_snapshot();
+        assert_eq!(list.phase, LanTransportPhase::Listening);
+        assert!(!list.is_active_connection);
+        assert!(list.tcp_listener_active);
+        assert!(!list.udp_listener_active);
+
+        // 5. Connected (only when >= 1 real connection entry exists)
+        let (_cancel_rx, _writer_rx) = mgr.insert_test_connection_with_local_ip(
+            "127.0.0.1:41999",
+            Some(Ipv4Addr::LOCALHOST),
+            Some("1234567890abcdef"),
+        );
+        let conn = mgr.telemetry_snapshot();
+        assert_eq!(conn.phase, LanTransportPhase::Connected);
+        assert!(conn.is_active_connection);
+        assert!(conn.has_connected_peers);
+        assert_eq!(conn.connected_peers_count, 1);
+
+        // Disconnect returns immediately to Listening (discovery was stopped)
+        assert!(mgr.disconnect_peer_sync("127.0.0.1:41999"));
+        let post_disc = mgr.telemetry_snapshot();
+        assert_eq!(post_disc.phase, LanTransportPhase::Listening);
+        assert!(!post_disc.is_active_connection);
+
+        // 6. Error (bind conflict on occupied UDP port)
+        let holder = NativeLanTransportManager::new(
+            "f0e1d2c3b4a59688",
+            "Holder",
+            0,
+            udp_p,
+            "127.0.0.1",
+            4,
+            60.0,
+            false,
+            true,
+            "phase002",
+        );
+        let (_ht, hu) = holder.start_sync().unwrap();
+        let conflicting = NativeLanTransportManager::new(
+            "f0e1d2c3b4a59689",
+            "Conflicting",
+            0,
+            hu,
+            "127.0.0.1",
+            4,
+            60.0,
+            false,
+            true,
+            "phase003",
+        );
+        assert!(conflicting.start_sync().is_err());
+        let err = conflicting.telemetry_snapshot();
+        assert_eq!(err.phase, LanTransportPhase::Error);
+        assert!(!err.is_active_connection);
+        assert!(!err.is_running);
+
+        holder.stop_sync();
+        mgr.stop_sync();
+    }
 }

@@ -50,6 +50,13 @@ pub fn render_header(f: &mut Frame<'_>, area: Rect, state: &AppState) {
         && state.lan_telemetry.phase == LanTransportPhase::Error
     {
         ("● LAN Error".to_string(), p.error)
+    } else if state.active_transport == TransportKind::Lan
+        && state.lan_started
+        && !state.lan_telemetry.has_usable_physical_interface
+        && state.lan_telemetry.selected_reason == "no_usable_physical_ipv4_interface"
+        && !state.lan_telemetry.tcp_bind_address.starts_with("127.")
+    {
+        ("○ No Network".to_string(), p.warning)
     } else if state.ble_started || state.lan_started {
         ("○ Scanning...".to_string(), p.accent)
     } else {

@@ -528,10 +528,22 @@ impl NativeSessionRuntime {
                                 Some(nick),
                                 Some(local_addrs),
                             );
+                            let initial_lan_state =
+                                if !snap.has_usable_physical_interface && !self.allow_loopback {
+                                    (
+                                        ConnectionState::Degraded,
+                                        Some(
+                                            "No active physical network interface available."
+                                                .to_string(),
+                                        ),
+                                    )
+                                } else {
+                                    (ConnectionState::Scanning, None)
+                                };
                             let _ = self.backend.connect.update_transport_state_inner(
                                 TransportKind::Lan,
-                                ConnectionState::Scanning,
-                                None,
+                                initial_lan_state.0,
+                                initial_lan_state.1,
                                 None,
                             );
                             self.backend
@@ -541,14 +553,20 @@ impl NativeSessionRuntime {
                                 log.info(
                                     "lan",
                                     &format!(
-                                        "Native Tokio LAN started (tcp={}, udp={}, ip={})",
-                                        tcp_port, udp_port, snap.selected_ip
+                                        "Native Tokio LAN started (tcp={}, udp={}, ip={}, physical_iface={})",
+                                        tcp_port, udp_port, snap.selected_ip, snap.has_usable_physical_interface
                                     ),
                                 );
                             }
-                            Ok(format!(
-                                "LAN discovery listening (TCP :{tcp_port}, UDP :{udp_port}; awaiting peers)."
-                            ))
+                            if !snap.has_usable_physical_interface && !self.allow_loopback {
+                                Ok(format!(
+                                    "LAN listening (TCP :{tcp_port}, UDP :{udp_port}; no active physical network interface)."
+                                ))
+                            } else {
+                                Ok(format!(
+                                    "LAN discovery listening (TCP :{tcp_port}, UDP :{udp_port}; awaiting peers)."
+                                ))
+                            }
                         }
                         Err(err) => {
                             self.lan_started = false;
@@ -1404,6 +1422,63 @@ impl NativeSessionRuntime {
                     None,
                     None,
                 );
+                if self.lan_started && self.lan.connected_peers().is_empty() {
+                    let snap = self.lan.telemetry_snapshot();
+                    let (state, note) =
+                        if !snap.has_usable_physical_interface && !self.allow_loopback {
+                            (
+                                ConnectionState::Degraded,
+                                Some("No active physical network interface available.".to_string()),
+                            )
+                        } else {
+                            (ConnectionState::Scanning, None)
+                        };
+                    let _ = self.backend.connect.update_transport_state_inner(
+                        TransportKind::Lan,
+                        state,
+                        note,
+                        None,
+                    );
+                }
+            }
+            "network_interface_changed" => {
+                let snap = self.lan.telemetry_snapshot();
+                let mut local_addrs = Vec::new();
+                if !snap.selected_ip.is_empty() && snap.listening_port > 0 {
+                    local_addrs.push(format!("{}:{}", snap.selected_ip, snap.listening_port));
+                    local_addrs.push(snap.selected_ip.clone());
+                }
+                if self.allow_loopback && snap.listening_port > 0 {
+                    local_addrs.push(format!("127.0.0.1:{}", snap.listening_port));
+                }
+                let nick = self.backend.settings.committed().nickname.clone();
+                self.backend.connect.set_local_identity_context_inner(
+                    Some(self.identity.peer_id().to_string()),
+                    local_addrs.clone(),
+                );
+                self.backend.peers.set_local_identity_inner(
+                    Some(self.identity.peer_id().to_string()),
+                    Some(nick),
+                    Some(local_addrs),
+                );
+                if self.lan_started {
+                    let (state, note) = if snap.has_connected_peers {
+                        (ConnectionState::Connected, None)
+                    } else if !snap.has_usable_physical_interface && !self.allow_loopback {
+                        (
+                            ConnectionState::Degraded,
+                            Some("No active physical network interface available.".to_string()),
+                        )
+                    } else {
+                        (ConnectionState::Scanning, None)
+                    };
+                    let _ = self.backend.connect.update_transport_state_inner(
+                        TransportKind::Lan,
+                        state,
+                        note,
+                        None,
+                    );
+                }
             }
             "transport_error" | "error" => {
                 self.backend.telemetry.record_diagnostic_inner(

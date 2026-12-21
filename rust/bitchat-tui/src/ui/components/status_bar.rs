@@ -114,17 +114,41 @@ pub fn render_status_bar(f: &mut Frame<'_>, area: Rect, state: &mut AppState) {
                         p.success,
                     )
                 }
-                LanTransportPhase::DiscoveryOnly => (
-                    format!(
-                        "○ LAN Scanning • TCP :{} • UDP :{} • 0 peers",
-                        lan.listening_port, lan.discovery_port
-                    ),
-                    p.accent,
-                ),
-                LanTransportPhase::Listening => (
-                    format!("○ LAN Listening • TCP :{} • 0 peers", lan.listening_port),
-                    p.accent,
-                ),
+                LanTransportPhase::DiscoveryOnly => {
+                    if !lan.has_usable_physical_interface
+                        && lan.selected_reason == "no_usable_physical_ipv4_interface"
+                        && !lan.tcp_bind_address.starts_with("127.")
+                    {
+                        (
+                            "○ LAN No Active Network • Waiting for Wi-Fi / Ethernet".to_string(),
+                            p.warning,
+                        )
+                    } else {
+                        (
+                            format!(
+                                "○ LAN Scanning • TCP :{} • UDP :{} • 0 peers",
+                                lan.listening_port, lan.discovery_port
+                            ),
+                            p.accent,
+                        )
+                    }
+                }
+                LanTransportPhase::Listening => {
+                    if !lan.has_usable_physical_interface
+                        && lan.selected_reason == "no_usable_physical_ipv4_interface"
+                        && !lan.tcp_bind_address.starts_with("127.")
+                    {
+                        (
+                            "○ LAN No Active Network • Waiting for Wi-Fi / Ethernet".to_string(),
+                            p.warning,
+                        )
+                    } else {
+                        (
+                            format!("○ LAN Listening • TCP :{} • 0 peers", lan.listening_port),
+                            p.accent,
+                        )
+                    }
+                }
                 LanTransportPhase::Starting => ("○ LAN Starting...".to_string(), p.warning),
                 LanTransportPhase::Error => ("● LAN Error • Startup Failed".to_string(), p.error),
                 LanTransportPhase::Stopped => {
