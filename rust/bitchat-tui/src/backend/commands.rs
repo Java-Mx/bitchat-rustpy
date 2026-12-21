@@ -30,6 +30,8 @@ pub enum BackendRequest {
     ExportDiagnostics,
     QueryStartupStatus,
     SetStartupEnabled(bool),
+    QueryPathStatus,
+    SetPathEnabled(bool),
     RepairFirewall {
         allow_public: bool,
         remediate_conflicts: bool,

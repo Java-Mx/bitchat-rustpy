@@ -17,6 +17,7 @@ use _bitchat_core::commands::get_suggestions_inner;
 use _bitchat_core::connect::TransportKind;
 use _bitchat_core::lan::LanTelemetrySnapshot;
 use _bitchat_core::peers::{PeerLifecycleState, PeerRecord};
+use _bitchat_core::platform::path_integration::PathIntegrationStatus;
 use _bitchat_core::settings::{SaveState, SettingsSchema};
 use _bitchat_core::telemetry::{BleTelemetrySummary, DiagnosticEntry};
 use ratatui::layout::Rect;
@@ -223,13 +224,21 @@ pub struct SettingsScreenState {
     pub status_message: Option<String>,
     pub startup_enabled: bool,
     pub startup_initial: bool,
+    pub path_enabled: bool,
+    pub path_initial: bool,
+    pub path_supported: bool,
+    pub path_managed_by_os: bool,
     pub scroll_offset: usize,
     pub follow_focus: bool,
     pub last_viewport_height: usize,
 }
 
 impl SettingsScreenState {
-    pub fn from_settings(cfg: &SettingsSchema, startup_enabled: bool) -> Self {
+    pub fn from_settings(
+        cfg: &SettingsSchema,
+        startup_enabled: bool,
+        path_status: &PathIntegrationStatus,
+    ) -> Self {
         Self {
             active_category: 0,
             focus: SettingsFocus::Categories,
@@ -244,6 +253,10 @@ impl SettingsScreenState {
             status_message: None,
             startup_enabled,
             startup_initial: startup_enabled,
+            path_enabled: path_status.enabled,
+            path_initial: path_status.enabled,
+            path_supported: path_status.supported,
+            path_managed_by_os: path_status.managed_by_os,
             scroll_offset: 0,
             follow_focus: true,
             last_viewport_height: 16,
@@ -251,7 +264,12 @@ impl SettingsScreenState {
     }
 
     pub fn is_dirty(&self) -> bool {
-        self.draft != self.initial_committed || self.startup_enabled != self.startup_initial
+        let path_dirty = self.path_supported
+            && !self.path_managed_by_os
+            && self.path_enabled != self.path_initial;
+        self.draft != self.initial_committed
+            || self.startup_enabled != self.startup_initial
+            || path_dirty
     }
 
     pub fn field_count_for_category(&self) -> usize {
@@ -262,7 +280,7 @@ impl SettingsScreenState {
             3 => 5, // UDP Port, TCP Port, Refresh Network, Retry LAN, Repair Firewall
             4 => 1, // Show Timestamps
             5 => 3, // Base Theme, Accent Palette, Display Density
-            6 => 1, // Start automatically on sign-in
+            6 => 2, // Start automatically on sign-in, Add BitChat to PATH
             7 => 1 + crate::input::configurable_descriptors().len() + 1, // Debug logging + all configurable actions + Restore All Defaults
             _ => 0,
         }
@@ -371,6 +389,7 @@ pub struct AppState {
     pub ble_probe: Option<BleProbeDiagnostics>,
     pub startup_enabled: bool,
     pub startup_detail: String,
+    pub path_status: PathIntegrationStatus,
 
     // Live theme preview override (reverted cleanly if modal/settings cancelled)
     pub preview_base_theme: Option<String>,
@@ -435,7 +454,9 @@ pub struct AppState {
 
 impl AppState {
     pub fn from_snapshot(snap: SessionUiSnapshot, version: impl Into<String>) -> Self {
-        let settings_state = SettingsScreenState::from_settings(&snap.settings, false);
+        let path_status = PathIntegrationStatus::default();
+        let settings_state =
+            SettingsScreenState::from_settings(&snap.settings, false, &path_status);
         Self {
             version: version.into(),
             should_quit: false,
@@ -476,6 +497,7 @@ impl AppState {
             ble_probe: None,
             startup_enabled: false,
             startup_detail: "Not queried yet".to_string(),
+            path_status: PathIntegrationStatus::default(),
             preview_base_theme: None,
             preview_accent: None,
             preview_density: None,

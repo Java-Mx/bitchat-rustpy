@@ -1240,3 +1240,85 @@ fn peers_and_commands_screens_scroll_consistently_with_keyboard_and_mouse() {
     let _ = render_to_terminal(&mut state, 90, 24);
     assert_eq!(state.commands_scroll, 0);
 }
+
+#[test]
+fn settings_path_integration_supports_toggle_save_cancel_and_msix_readonly() {
+    use _bitchat_core::platform::path_integration::{InstallMode, PathIntegrationStatus};
+    use bitchat_tui::app::state::SettingsFocus;
+
+    // 1. Traditional executable install: toggle marks dirty, Save emits SetPathEnabled
+    let mut state = AppState::for_testing();
+    state.screen = Screen::Chat;
+    state.modal = Some(Modal::Settings);
+    state.path_status = PathIntegrationStatus {
+        supported: true,
+        managed_by_os: false,
+        enabled: false,
+        install_mode: InstallMode::WindowsTraditional.as_str().into(),
+        target_path: r"C:\Program Files\BitChat".into(),
+        alias_name: "bitchat".into(),
+        requires_terminal_restart: true,
+        detail: r"Not yet on User PATH (C:\Program Files\BitChat).".into(),
+    };
+    state.settings_state = bitchat_tui::app::state::SettingsScreenState::from_settings(
+        &state.settings,
+        state.startup_enabled,
+        &state.path_status,
+    );
+    state.settings_state.active_category = 6; // About & Diagnostics
+    state.settings_state.focus = SettingsFocus::Fields;
+    state.settings_state.field_index = 1; // Add BitChat to PATH
+
+    let frame = render_to_string(&mut state, 120, 40);
+    assert!(frame.contains("Add BitChat to PATH:"));
+    assert!(frame.contains("CLI / PATH Status:"));
+    assert!(!state.settings_state.is_dirty());
+
+    // Toggle on -> dirty
+    let reqs = handle_key_event(&mut state, key(KeyCode::Enter));
+    assert!(reqs.is_empty());
+    assert!(state.settings_state.path_enabled);
+    assert!(state.settings_state.is_dirty());
+
+    // Focus Save button and trigger -> emits SetPathEnabled(true)
+    state.settings_state.focus = SettingsFocus::Footer;
+    state.settings_state.footer_index = 0; // Save
+    let save_reqs = handle_key_event(&mut state, key(KeyCode::Enter));
+    assert!(
+        save_reqs
+            .iter()
+            .any(|r| matches!(r, BackendRequest::SetPathEnabled(true))),
+        "Expected SetPathEnabled(true) in {save_reqs:?}"
+    );
+
+    // 2. MSIX install: read-only App Execution Alias, toggle must NOT mark dirty or emit SetPathEnabled
+    let mut msix_state = AppState::for_testing();
+    msix_state.screen = Screen::Chat;
+    msix_state.modal = Some(Modal::Settings);
+    msix_state.path_status = PathIntegrationStatus {
+        supported: true,
+        managed_by_os: true,
+        enabled: true,
+        install_mode: InstallMode::WindowsMsix.as_str().into(),
+        target_path: "bitchat.exe".into(),
+        alias_name: "bitchat.exe".into(),
+        requires_terminal_restart: false,
+        detail: "Managed by Windows App Execution Alias (`bitchat.exe`). Manage in Windows Settings -> Apps -> Advanced app settings -> App execution aliases.".into(),
+    };
+    msix_state.settings_state = bitchat_tui::app::state::SettingsScreenState::from_settings(
+        &msix_state.settings,
+        msix_state.startup_enabled,
+        &msix_state.path_status,
+    );
+    msix_state.settings_state.active_category = 6;
+    msix_state.settings_state.focus = SettingsFocus::Fields;
+    msix_state.settings_state.field_index = 1;
+
+    let msix_frame = render_to_string(&mut msix_state, 120, 40);
+    assert!(msix_frame.contains("Managed by Windows App Execution Alias"));
+    let _ = handle_key_event(&mut msix_state, key(KeyCode::Enter));
+    assert!(
+        !msix_state.settings_state.is_dirty(),
+        "MSIX PATH setting must be read-only and never mark settings dirty"
+    );
+}

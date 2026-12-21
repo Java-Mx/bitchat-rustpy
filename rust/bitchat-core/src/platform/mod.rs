@@ -9,6 +9,7 @@
 //! - `capabilities`: System hardware, BLE, LAN, and firewall diagnostic report (`--configure`)
 
 pub mod capabilities;
+pub mod path_integration;
 pub mod single_instance;
 pub mod startup;
 pub mod uninstaller;

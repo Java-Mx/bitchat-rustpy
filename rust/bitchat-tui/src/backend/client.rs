@@ -223,6 +223,14 @@ impl TuiBackendClient {
                     let result = rt.set_startup_enabled(enabled).await.map_err(|e| e.message);
                     let _ = tx.send(BackendEvent::StartupStatus(result));
                 }
+                BackendRequest::QueryPathStatus => {
+                    let result = rt.path_status().await.map_err(|e| e.message);
+                    let _ = tx.send(BackendEvent::PathStatus(result));
+                }
+                BackendRequest::SetPathEnabled(enabled) => {
+                    let result = rt.set_path_enabled(enabled).await.map_err(|e| e.message);
+                    let _ = tx.send(BackendEvent::PathStatus(result));
+                }
                 BackendRequest::RepairFirewall {
                     allow_public,
                     remediate_conflicts,

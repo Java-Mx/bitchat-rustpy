@@ -7,6 +7,7 @@ use _bitchat_core::application::session::{
     SessionNotice, SessionUiSnapshot,
 };
 use _bitchat_core::connect::TransportKind;
+use _bitchat_core::platform::path_integration::PathIntegrationStatus;
 use _bitchat_core::platform::startup::NativeStartupStatus;
 use _bitchat_core::platform::windows_firewall::FirewallRepairOutcome;
 use _bitchat_core::settings::SettingsSchema;
@@ -57,6 +58,8 @@ pub enum BackendEvent {
     DiagnosticsExported(Result<PathBuf, String>),
     /// Current per-user OS startup registration status.
     StartupStatus(Result<NativeStartupStatus, String>),
+    /// Current platform-aware CLI PATH / MSIX App Execution Alias status.
+    PathStatus(Result<PathIntegrationStatus, String>),
     /// Result of Windows Defender Firewall repair invocation.
     FirewallRepair(FirewallRepairOutcome),
 }

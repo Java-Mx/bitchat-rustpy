@@ -34,6 +34,9 @@ use crate::lan::{
     DEFAULT_BROADCAST_INTERVAL_SECS, DEFAULT_MAX_CONNECTIONS,
 };
 use crate::peers::{PeerLifecycleState, PeerRecord};
+use crate::platform::path_integration::{
+    path_integration_status, set_path_integration, PathIntegrationStatus,
+};
 use crate::platform::startup::{
     disable_startup, enable_startup, startup_status, NativeStartupStatus,
 };
@@ -2339,6 +2342,11 @@ enum SessionActorRequest {
         bool,
         tokio::sync::oneshot::Sender<Result<NativeStartupStatus, CoreError>>,
     ),
+    PathStatus(tokio::sync::oneshot::Sender<Result<PathIntegrationStatus, CoreError>>),
+    SetPathEnabled(
+        bool,
+        tokio::sync::oneshot::Sender<Result<PathIntegrationStatus, CoreError>>,
+    ),
     RepairFirewall(
         bool,
         bool,
@@ -2437,6 +2445,12 @@ impl AsyncSessionRuntime {
                                 disable_startup(None)
                             };
                             let _ = reply.send(res);
+                        }
+                        SessionActorRequest::PathStatus(reply) => {
+                            let _ = reply.send(path_integration_status(None));
+                        }
+                        SessionActorRequest::SetPathEnabled(enabled, reply) => {
+                            let _ = reply.send(set_path_integration(enabled, None));
                         }
                         SessionActorRequest::RepairFirewall(
                             allow_public,
@@ -2712,6 +2726,29 @@ impl AsyncSessionRuntime {
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.tx
             .send(SessionActorRequest::SetStartupEnabled(enabled, tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))?
+    }
+
+    pub async fn path_status(&self) -> Result<PathIntegrationStatus, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::PathStatus(tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))?
+    }
+
+    pub async fn set_path_enabled(
+        &self,
+        enabled: bool,
+    ) -> Result<PathIntegrationStatus, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::SetPathEnabled(enabled, tx))
             .await
             .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
         rx.await

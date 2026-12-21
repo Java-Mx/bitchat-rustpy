@@ -990,7 +990,7 @@ fn build_category_lines(
         6 => {
             push_wrapped(
                 &mut lines,
-                "Application metadata and operating system startup integration.",
+                "Application metadata, OS startup integration, and command-line PATH availability.",
                 Style::default().fg(p.muted_text),
             );
             lines.push(Line::raw(""));
@@ -1004,6 +1004,27 @@ fn build_category_lines(
                 } else {
                     "○ Disabled".to_string()
                 },
+                false,
+            );
+            let path_label = if ss.path_managed_by_os {
+                if ss.path_enabled {
+                    "● Managed by MSIX Alias (bitchat.exe)".to_string()
+                } else {
+                    "○ MSIX App Execution Alias (Windows Settings)".to_string()
+                }
+            } else if !ss.path_supported {
+                "○ Unavailable on this installation".to_string()
+            } else if ss.path_enabled {
+                "● Enabled (Reopen terminal after changes)".to_string()
+            } else {
+                "○ Disabled".to_string()
+            };
+            push_toggle_or_action(
+                &mut lines,
+                &mut hits,
+                1,
+                "Add BitChat to PATH:",
+                path_label,
                 false,
             );
             push_kv(
@@ -1022,6 +1043,12 @@ fn build_category_lines(
                 &mut lines,
                 "Startup Status:",
                 &state.startup_detail,
+                Style::default().fg(p.dim_text),
+            );
+            push_kv(
+                &mut lines,
+                "CLI / PATH Status:",
+                &state.path_status.detail,
                 Style::default().fg(p.dim_text),
             );
         }

@@ -790,6 +790,28 @@ pub fn handle_backend_event(state: &mut AppState, event: BackendEvent) -> Vec<Ba
             }
             Vec::new()
         }
+        BackendEvent::PathStatus(res) => {
+            match res {
+                Ok(st) => {
+                    let prev_enabled = state.path_status.enabled;
+                    let changed =
+                        state.path_status.install_mode != "unknown" && prev_enabled != st.enabled;
+                    state.settings_state.path_enabled = st.enabled;
+                    state.settings_state.path_initial = st.enabled;
+                    state.settings_state.path_supported = st.supported;
+                    state.settings_state.path_managed_by_os = st.managed_by_os;
+                    if changed {
+                        state.push_toast("info", "CLI PATH Updated", st.detail.clone());
+                    }
+                    state.path_status = st;
+                }
+                Err(err) => {
+                    state.path_status.detail = err.clone();
+                    state.push_toast("warning", "PATH Integration", err);
+                }
+            }
+            Vec::new()
+        }
         BackendEvent::FirewallRepair(outcome) => {
             let sev = if outcome.succeeded {
                 "success"
@@ -1079,11 +1101,17 @@ fn open_edit_theme_modal(state: &mut AppState) {
 }
 
 fn open_settings_modal(state: &mut AppState, category_idx: usize) -> Vec<BackendRequest> {
-    state.settings_state =
-        SettingsScreenState::from_settings(&state.settings, state.startup_enabled);
+    state.settings_state = SettingsScreenState::from_settings(
+        &state.settings,
+        state.startup_enabled,
+        &state.path_status,
+    );
     state.settings_state.active_category = category_idx.min(SETTINGS_CATEGORIES.len() - 1);
     open_modal_save_focus(state, Modal::Settings);
-    let mut reqs = vec![BackendRequest::QueryStartupStatus];
+    let mut reqs = vec![
+        BackendRequest::QueryStartupStatus,
+        BackendRequest::QueryPathStatus,
+    ];
     if state.settings_state.active_category == 2 {
         reqs.push(BackendRequest::ProbeBleDiagnostics);
     } else if state.settings_state.active_category == 3 {
@@ -2082,6 +2110,22 @@ fn adjust_settings_field(state: &mut AppState, delta: i32) -> Vec<BackendRequest
         (6, 0) => {
             state.settings_state.startup_enabled = !state.settings_state.startup_enabled;
         }
+        (6, 1) => {
+            if state.settings_state.path_managed_by_os {
+                state.settings_state.status_message = Some(
+                    "MSIX uses Windows App Execution Alias (bitchat.exe); manage in Windows Settings -> App execution aliases."
+                        .to_string(),
+                );
+                return Vec::new();
+            }
+            if !state.settings_state.path_supported {
+                state.settings_state.status_message = Some(
+                    "Automatic PATH integration is not supported on this installation.".to_string(),
+                );
+                return Vec::new();
+            }
+            state.settings_state.path_enabled = !state.settings_state.path_enabled;
+        }
         (7, 0) => {
             draft.debug = !draft.debug;
         }
@@ -2237,6 +2281,7 @@ fn activate_settings_footer(state: &mut AppState, btn_idx: usize) -> Vec<Backend
             state.clear_theme_preview();
             state.settings_state.draft = state.settings_state.initial_committed.clone();
             state.settings_state.startup_enabled = state.settings_state.startup_initial;
+            state.settings_state.path_enabled = state.settings_state.path_initial;
             state.settings_state.save_state = SaveState::AllChangesSaved;
             state.settings_state.status_message = None;
             close_modal_restore_focus(state);
@@ -2273,6 +2318,14 @@ fn save_settings_draft(state: &mut AppState) -> Vec<BackendRequest> {
     if state.settings_state.startup_enabled != state.settings_state.startup_initial {
         reqs.push(BackendRequest::SetStartupEnabled(
             state.settings_state.startup_enabled,
+        ));
+    }
+    if state.settings_state.path_supported
+        && !state.settings_state.path_managed_by_os
+        && state.settings_state.path_enabled != state.settings_state.path_initial
+    {
+        reqs.push(BackendRequest::SetPathEnabled(
+            state.settings_state.path_enabled,
         ));
     }
     reqs
@@ -2927,6 +2980,7 @@ fn activate_unsaved_changes_button(
         if target == UnsavedChangesTarget::SettingsModal {
             state.settings_state.draft = state.settings_state.initial_committed.clone();
             state.settings_state.startup_enabled = state.settings_state.startup_initial;
+            state.settings_state.path_enabled = state.settings_state.path_initial;
             state.settings_state.save_state = SaveState::AllChangesSaved;
             state.settings_state.status_message = None;
         }
