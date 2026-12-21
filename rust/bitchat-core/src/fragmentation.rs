@@ -10,7 +10,11 @@ use pyo3::types::PyBytes;
 use rand::RngCore;
 
 use crate::errors::CoreError;
-use crate::protocol::{decode_packet_slice, encode_packet_bytes, PROTOCOL_VERSION, SENDER_ID_SIZE};
+use crate::protocol::{
+    decode_packet_slice, encode_packet_bytes, is_valid_message_type, FIXED_HEADER_SIZE,
+    FLAG_HAS_RECIPIENT, FLAG_HAS_SIGNATURE, MIN_PACKET_SIZE, PROTOCOL_VERSION, RECIPIENT_ID_SIZE,
+    SENDER_ID_SIZE, SIGNATURE_SIZE,
+};
 
 pub const FRAGMENTATION_THRESHOLD: usize = 500;
 pub const FRAGMENT_CHUNK_SIZE: usize = 150;
@@ -66,12 +70,20 @@ pub fn fragment_wire_packet_for_ble(
     let timestamp = decoded.3;
     let sender_id = decoded.5;
 
-    // Packet header (21B without recipient/sig) + fragment header (13B) = 34B overhead.
-    // Ensure at least 16 payload bytes per fragment chunk even at minimal ATT MTU.
-    let overhead = 21 + FRAGMENT_HEADER_SIZE;
-    let chunk_size = effective_limit
-        .saturating_sub(overhead)
-        .clamp(16, FRAGMENT_CHUNK_SIZE);
+    // Exact unpadded outer packet header (14B fixed + 8B sender_id = 22B) +
+    // fragment header (13B) = 35B overhead.
+    // Whenever `effective_limit > overhead` (ATT MTU >= 39), pick the exact chunk
+    // size so every emitted fragment wire packet fits inside ONE GATT write/notify
+    // without ATT-level splitting. For minimal ATT MTUs (23..38, write limit 20..35)
+    // where even the 35B BitChat fragment header exceeds one ATT PDU, emit compact
+    // 16B-payload unpadded fragments (51B total) that are reassembled across ATT
+    // writes/notifications by `BlePduStreamReassembler`.
+    let overhead = MIN_PACKET_SIZE + FRAGMENT_HEADER_SIZE;
+    let chunk_size = if effective_limit > overhead {
+        (effective_limit - overhead).min(FRAGMENT_CHUNK_SIZE)
+    } else {
+        16
+    };
     let total = encoded_packet.len().div_ceil(chunk_size);
     if total > MAX_FRAGMENTS_PER_ASSEMBLY {
         return Err(CoreError::fragment_limit(format!(
@@ -647,9 +659,218 @@ impl NativeFragmentReassembler {
         count
     }
 
+    pub fn remove_peer_assemblies(&mut self, sender_id: &[u8]) -> usize {
+        if sender_id.len() != SENDER_ID_SIZE {
+            return 0;
+        }
+        let mut s = [0u8; SENDER_ID_SIZE];
+        s.copy_from_slice(sender_id);
+        let keys: Vec<AssemblyKey> = self
+            .assemblies
+            .keys()
+            .filter(|(sid, _)| *sid == s)
+            .copied()
+            .collect();
+        let count = keys.len();
+        for k in keys {
+            self.remove_assembly(&k);
+        }
+        count
+    }
+
     pub fn clear(&mut self) {
         self.assemblies.clear();
         self.lru_order.clear();
+    }
+}
+
+/// Maximum bytes buffered per BLE link for multi-ATT-PDU packet reassembly.
+pub const MAX_BLE_PDU_BUFFER_BYTES: usize = 4096;
+/// Maximum tracked concurrent BLE links in `BlePduStreamReassembler`.
+pub const MAX_BLE_PDU_LINKS: usize = 128;
+/// Maximum idle time (seconds) for an incomplete ATT PDU sequence before discarding.
+pub const MAX_BLE_PDU_IDLE_SECS: f64 = 10.0;
+
+#[derive(Debug, Clone)]
+struct LinkPduBuffer {
+    bytes: Vec<u8>,
+    updated_at: f64,
+}
+
+/// Bounded per-BLE-link ATT PDU reassembler for BitChat wire packets.
+///
+/// - Fast path: if a link buffer is empty and an incoming GATT write or
+///   notification already decodes cleanly as a complete BitChat wire packet
+///   (normal case for negotiated ATT MTU >= 39), it is returned immediately
+///   with zero buffering.
+/// - Minimal-MTU path (ATT MTU 23..38, write limit 20..35 bytes): BitChat's
+///   35-byte unpadded fragment header cannot fit inside one 20-byte ATT write,
+///   so the sender chunks each unpadded wire packet across consecutive ATT PDUs.
+///   This reassembler inspects the self-delimiting 14-byte BitChat wire header
+///   to accumulate chunks until the exact `expected_unpadded_size` arrives,
+///   enforcing strict bounds and resetting cleanly on malformed headers,
+///   overflow, timeout, or link disconnect.
+#[derive(Debug, Default)]
+pub struct BlePduStreamReassembler {
+    links: HashMap<String, LinkPduBuffer>,
+}
+
+impl BlePduStreamReassembler {
+    pub fn new() -> Self {
+        Self {
+            links: HashMap::new(),
+        }
+    }
+
+    fn expected_unpadded_len(hdr: &[u8]) -> Option<usize> {
+        if hdr.len() < FIXED_HEADER_SIZE {
+            return None;
+        }
+        if hdr[0] != PROTOCOL_VERSION || !is_valid_message_type(hdr[1]) {
+            return None;
+        }
+        let flags = hdr[11];
+        let payload_len = u16::from_be_bytes([hdr[12], hdr[13]]) as usize;
+        let has_recipient = (flags & FLAG_HAS_RECIPIENT) != 0;
+        let has_signature = (flags & FLAG_HAS_SIGNATURE) != 0;
+        let total = FIXED_HEADER_SIZE
+            + SENDER_ID_SIZE
+            + if has_recipient { RECIPIENT_ID_SIZE } else { 0 }
+            + payload_len
+            + if has_signature { SIGNATURE_SIZE } else { 0 };
+        if total > MAX_BLE_PDU_BUFFER_BYTES {
+            return None;
+        }
+        Some(total)
+    }
+
+    /// Feed one raw GATT write or notification payload from `link_id`.
+    /// Returns zero or more complete BitChat wire packets ready for protocol decoding.
+    pub fn push_pdu(&mut self, link_id: &str, pdu: &[u8], now: f64) -> Vec<Vec<u8>> {
+        if pdu.is_empty() {
+            return Vec::new();
+        }
+        let key = link_id.trim().to_ascii_uppercase();
+
+        // Expire stale incomplete buffer on this link before processing new bytes.
+        if let Some(existing) = self.links.get(&key) {
+            if now > 0.0
+                && existing.updated_at > 0.0
+                && (now - existing.updated_at) > MAX_BLE_PDU_IDLE_SECS
+            {
+                self.links.remove(&key);
+            }
+        }
+
+        // Fast path: no pending partial PDU and this single ATT PDU is already a complete packet.
+        if !self.links.contains_key(&key) && decode_packet_slice(pdu).is_ok() {
+            return vec![pdu.to_vec()];
+        }
+
+        // Evict oldest link if cap reached.
+        if !self.links.contains_key(&key) && self.links.len() >= MAX_BLE_PDU_LINKS {
+            if let Some(oldest) = self
+                .links
+                .iter()
+                .min_by(|a, b| a.1.updated_at.total_cmp(&b.1.updated_at))
+                .map(|(k, _)| k.clone())
+            {
+                self.links.remove(&oldest);
+            }
+        }
+
+        // If an already-buffered prefix fails header validation when a brand-new
+        // valid packet arrives, discard the corrupted prefix instead of poisoning the link.
+        if let Some(existing) = self.links.get(&key) {
+            if existing.bytes.len() + pdu.len() > MAX_BLE_PDU_BUFFER_BYTES {
+                self.links.remove(&key);
+                if decode_packet_slice(pdu).is_ok() {
+                    return vec![pdu.to_vec()];
+                }
+            }
+        }
+
+        let entry = self
+            .links
+            .entry(key.clone())
+            .or_insert_with(|| LinkPduBuffer {
+                bytes: Vec::with_capacity(pdu.len().max(64)),
+                updated_at: now,
+            });
+        entry.bytes.extend_from_slice(pdu);
+        entry.updated_at = now;
+
+        let mut completed = Vec::new();
+        let mut should_remove = false;
+
+        loop {
+            if entry.bytes.is_empty() {
+                should_remove = true;
+                break;
+            }
+            if decode_packet_slice(&entry.bytes).is_ok() {
+                completed.push(std::mem::take(&mut entry.bytes));
+                should_remove = true;
+                break;
+            }
+            if entry.bytes.len() < FIXED_HEADER_SIZE {
+                // Validate first two bytes early if available so garbage never lingers.
+                if entry.bytes[0] != PROTOCOL_VERSION
+                    || (entry.bytes.len() >= 2 && !is_valid_message_type(entry.bytes[1]))
+                {
+                    should_remove = true;
+                }
+                break;
+            }
+            let Some(expected) = Self::expected_unpadded_len(&entry.bytes) else {
+                // Malformed header: clear corrupt prefix, and if the current PDU alone
+                // is a valid packet, deliver it rather than losing it.
+                should_remove = true;
+                if decode_packet_slice(pdu).is_ok() {
+                    completed.push(pdu.to_vec());
+                }
+                break;
+            };
+            if entry.bytes.len() < expected {
+                break;
+            }
+            if entry.bytes.len() == expected {
+                if decode_packet_slice(&entry.bytes).is_ok() {
+                    completed.push(std::mem::take(&mut entry.bytes));
+                }
+                should_remove = true;
+                break;
+            }
+            // Buffer has more bytes than `expected`: check whether bytes[..expected] is
+            // a complete unpadded packet followed by the next packet, or invalid padding.
+            if decode_packet_slice(&entry.bytes[..expected]).is_ok() {
+                let pkt = entry.bytes.drain(..expected).collect::<Vec<u8>>();
+                completed.push(pkt);
+                continue;
+            }
+            // Otherwise buffer exceeded expected unpadded length and did not decode cleanly
+            // (invalid padding or oversized corruption): reset cleanly.
+            should_remove = true;
+            break;
+        }
+
+        if should_remove {
+            self.links.remove(&key);
+        }
+        completed
+    }
+
+    pub fn clear_link(&mut self, link_id: &str) {
+        let key = link_id.trim().to_ascii_uppercase();
+        self.links.remove(&key);
+    }
+
+    pub fn clear_all(&mut self) {
+        self.links.clear();
+    }
+
+    pub fn active_links(&self) -> usize {
+        self.links.len()
     }
 }
 

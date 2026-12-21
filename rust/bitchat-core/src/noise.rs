@@ -481,10 +481,9 @@ impl NativeNoiseSymmetricState {
 
     pub fn decrypt_and_hash_internal(&mut self, ciphertext: &[u8]) -> Result<Vec<u8>, CoreError> {
         if self.cipher_state.has_key_internal() {
-            if ciphertext.is_empty() {
-                self.mix_hash_internal(b"");
-                return Ok(Vec::new());
-            }
+            // Noise Protocol Framework §5.2: once a cipher key is set, even an empty
+            // handshake payload MUST carry a valid 16-byte AEAD authentication tag.
+            // Never short-circuit empty ciphertext; fail closed on missing/stripped tags.
             let pt = self
                 .cipher_state
                 .decrypt_internal(ciphertext, &self.hash)
@@ -710,11 +709,27 @@ impl NativeNoiseHandshakeState {
         res
     }
 
+    fn expected_writer_for_pattern(pattern: usize) -> HandshakeRole {
+        if pattern.is_multiple_of(2) {
+            HandshakeRole::Initiator
+        } else {
+            HandshakeRole::Responder
+        }
+    }
+
     pub fn write_message_internal(&mut self, payload: &[u8]) -> Result<Vec<u8>, CoreError> {
         if self.is_complete_internal() {
             return Err(CoreError::noise_state(
                 "Handshake is complete; cannot write more messages",
             ));
+        }
+        let expected_writer = Self::expected_writer_for_pattern(self.current_pattern);
+        if self.role != expected_writer {
+            return Err(CoreError::noise_state(format!(
+                "Out-of-turn Noise write: role {} cannot write XX message {}",
+                self.role.as_str(),
+                self.current_pattern + 1
+            )));
         }
 
         let mut message_buffer = Vec::with_capacity(96 + payload.len());
@@ -797,6 +812,14 @@ impl NativeNoiseHandshakeState {
                 "Handshake is complete; cannot read more messages",
             ));
         }
+        let expected_writer = Self::expected_writer_for_pattern(self.current_pattern);
+        if self.role == expected_writer {
+            return Err(CoreError::noise_state(format!(
+                "Out-of-turn Noise read: role {} cannot read XX message {}",
+                self.role.as_str(),
+                self.current_pattern + 1
+            )));
+        }
 
         let tokens = XX_PATTERNS[self.current_pattern];
         let mut offset = 0usize;
@@ -810,8 +833,13 @@ impl NativeNoiseHandshakeState {
                             offset
                         )));
                     }
-                    let mut eph_bytes = [0u8; DH_KEY_SIZE];
-                    eph_bytes.copy_from_slice(&message[offset..offset + DH_KEY_SIZE]);
+                    let eph_bytes =
+                        validate_x25519_public_key_slice(&message[offset..offset + DH_KEY_SIZE])
+                            .map_err(|_| {
+                                CoreError::authentication(
+                                    "Remote ephemeral public key failed Curve25519 validation",
+                                )
+                            })?;
                     offset += DH_KEY_SIZE;
                     self.remote_ephemeral_public = Some(eph_bytes);
                     self.symmetric_state.mix_hash_internal(&eph_bytes);

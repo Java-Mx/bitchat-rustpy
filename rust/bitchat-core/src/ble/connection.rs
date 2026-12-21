@@ -354,7 +354,7 @@ pub struct BlePeerRegistry {
     pub peer_id_to_address: HashMap<String, String>,
     pub address_to_peer_id: HashMap<String, String>,
     pub connected_central: HashMap<String, (usize, BleWriteMode)>,
-    pub server_clients: HashSet<String>,
+    pub server_clients: HashMap<String, usize>,
 }
 
 impl BlePeerRegistry {

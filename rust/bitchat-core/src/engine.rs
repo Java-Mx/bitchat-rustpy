@@ -18,7 +18,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use pyo3::prelude::*;
 use zeroize::Zeroize;
 
-use crate::crypto::x25519_public_from_private_slice;
+use crate::crypto::{validate_x25519_public_key_slice, x25519_public_from_private_slice};
 use crate::errors::CoreError;
 use crate::fragmentation::{
     NativeFragmentReassembler, MSG_FRAGMENT_CONTINUE, MSG_FRAGMENT_END, MSG_FRAGMENT_START,
@@ -234,6 +234,11 @@ pub fn encode_bitchat_message_payload_raw(
 }
 
 pub(crate) fn decode_chat_payload_lossy(payload: &[u8]) -> String {
+    let raw = decode_chat_payload_raw_inner(payload);
+    crate::telemetry::sanitize_terminal_text(&raw, true)
+}
+
+fn decode_chat_payload_raw_inner(payload: &[u8]) -> String {
     // 1. Nested BitchatPacket (bitchat-tui notification_handlers.rs:1454 format)
     if payload.len() >= 21 && payload[0] == PROTOCOL_VERSION && payload[1] == MSG_MESSAGE {
         if let Ok((_ver, msg_type, _ttl, _ts, _flags, _sender, _recip, inner_payload, _sig)) =
@@ -1282,6 +1287,17 @@ impl NativeProtocolEngine {
                 }
             }
             MSG_NOISE_HANDSHAKE_INIT => {
+                // Validate M1 structure and Curve25519 ephemeral key BEFORE resetting
+                // or mutating any existing session. Prevents unauthenticated 1-byte or
+                // low-order spoofed packets from tearing down an established session.
+                if payload.len() != 32 || validate_x25519_public_key_slice(&payload).is_err() {
+                    result.drop_reason = Some(
+                        "Rejected malformed or invalid NoiseHandshakeInit ephemeral key"
+                            .to_string(),
+                    );
+                    return Ok(result);
+                }
+
                 let is_pending = self
                     .sessions
                     .get(&sender_hex)
@@ -1378,10 +1394,23 @@ impl NativeProtocolEngine {
                 }
             }
             MSG_NOISE_HANDSHAKE_RESP => {
-                if !self.sessions.contains_key(&sender_hex) {
-                    result.drop_reason =
-                        Some("Unexpected NoiseHandshakeResp from unknown peer".to_string());
-                    return Ok(result);
+                let existing_state = self.sessions.get(&sender_hex).map(|s| s.state_str());
+                match existing_state {
+                    None => {
+                        result.drop_reason =
+                            Some("Unexpected NoiseHandshakeResp from unknown peer".to_string());
+                        return Ok(result);
+                    }
+                    Some("established") => {
+                        // Ignore stray, duplicated, or spoofed handshake responses for an
+                        // already-established Noise session without tearing it down.
+                        result.drop_reason = Some(
+                            "Ignored stray NoiseHandshakeResp for already established session"
+                                .to_string(),
+                        );
+                        return Ok(result);
+                    }
+                    _ => {}
                 }
 
                 let step = {
@@ -1640,9 +1669,19 @@ impl NativeProtocolEngine {
         if let Some(mut sess) = self.sessions.remove(&clean) {
             sess.close_internal(now);
         }
+        if let Ok(peer_arr) = parse_peer_id_hex_bytes(&clean) {
+            let _ = self.reassembler.remove_peer_assemblies(&peer_arr);
+        }
         let _ = self.peer_state.drain_pending_internal(&clean);
         self.peer_state
             .observe_peer(&clean, None, None, Some(false), now);
+    }
+
+    pub fn is_session_established(&self, peer_id_hex: &str) -> bool {
+        let clean = peer_id_hex.trim().to_ascii_lowercase();
+        self.sessions
+            .get(&clean)
+            .is_some_and(|s| s.is_established_internal())
     }
 
     pub fn get_session_state(&self, peer_id_hex: &str) -> Option<String> {

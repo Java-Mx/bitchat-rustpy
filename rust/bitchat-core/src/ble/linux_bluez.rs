@@ -240,12 +240,14 @@ impl BluezGattCharacteristicIface {
     }
 
     fn read_value(&self, _options: HashMap<String, OwnedValue>) -> Vec<u8> {
-        self.value.lock().map(|g| g.clone()).unwrap_or_default()
+        // Security: never expose another peer's last written/notified handshake
+        // or ciphertext bytes via unauthenticated GATT Read.
+        Vec::new()
     }
 
     fn write_value(&self, value: Vec<u8>, options: HashMap<String, OwnedValue>) {
-        if let Ok(mut guard) = self.value.lock() {
-            *guard = value.clone();
+        if value.is_empty() || value.len() > crate::ble::types::MAX_GATT_WRITE_BYTES {
+            return;
         }
         let client_id = owned_val_string(&options, "device")
             .map(|dev_path| {
@@ -257,14 +259,12 @@ impl BluezGattCharacteristicIface {
                 }
             })
             .unwrap_or_else(|| "bluez_client".to_string());
-        if !value.is_empty() {
-            let _ = self
-                .event_tx
-                .try_send(BleRuntimeEvent::ServerWriteReceived {
-                    client_id,
-                    payload: value,
-                });
-        }
+        let _ = self
+            .event_tx
+            .try_send(BleRuntimeEvent::ServerWriteReceived {
+                client_id,
+                payload: value,
+            });
     }
 
     fn start_notify(&self) {
@@ -275,6 +275,7 @@ impl BluezGattCharacteristicIface {
             .event_tx
             .try_send(BleRuntimeEvent::ServerClientSubscribed {
                 client_id: "bluez_client".to_string(),
+                mtu: None,
             });
     }
 
@@ -964,6 +965,12 @@ impl LinuxBluezBackend {
             self.gatt_status_text.clone(),
             adv_status,
         ))
+    }
+
+    pub async fn notify_client(&self, _client_id: &str, data: &[u8]) -> Result<bool, String> {
+        // BlueZ D-Bus GattCharacteristic1 PropertiesChanged delivers notifications
+        // to subscribed clients via the daemon's notification path.
+        self.notify_clients(data).await.map(|n| n > 0)
     }
 
     pub async fn notify_clients(&self, data: &[u8]) -> Result<usize, String> {

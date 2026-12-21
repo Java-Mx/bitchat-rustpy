@@ -28,12 +28,14 @@ use windows::Devices::Bluetooth::GenericAttributeProfile::{
     GattCharacteristic, GattCharacteristicProperties,
     GattClientCharacteristicConfigurationDescriptorValue, GattCommunicationStatus,
     GattLocalCharacteristic, GattLocalCharacteristicParameters, GattProtectionLevel,
-    GattReadRequestedEventArgs, GattServiceProvider, GattServiceProviderAdvertisementStatus,
-    GattServiceProviderAdvertisementStatusChangedEventArgs,
+    GattProtocolError, GattReadRequestedEventArgs, GattServiceProvider,
+    GattServiceProviderAdvertisementStatus, GattServiceProviderAdvertisementStatusChangedEventArgs,
     GattServiceProviderAdvertisingParameters, GattSession, GattValueChangedEventArgs,
     GattWriteOption, GattWriteRequestedEventArgs,
 };
-use windows::Devices::Bluetooth::{BluetoothAdapter, BluetoothError, BluetoothLEDevice};
+use windows::Devices::Bluetooth::{
+    BluetoothAdapter, BluetoothConnectionStatus, BluetoothError, BluetoothLEDevice,
+};
 use windows::Devices::Radios::RadioState;
 use windows::Foundation::{EventRegistrationToken, TypedEventHandler};
 use windows::Storage::Streams::{DataReader, DataWriter, IBuffer};
@@ -45,7 +47,8 @@ use crate::ble::advertisement::{
 use crate::ble::types::{
     now_unix_seconds, BleAdapterSnapshot, BleRuntimeEvent, BleWriteMode, PeripheralDiagnostics,
     BITCHAT_CHARACTERISTIC_UUID_STR, BITCHAT_CHARACTERISTIC_UUID_U128, BITCHAT_MANUFACTURER_ID,
-    BITCHAT_SERVICE_UUID_STR, BITCHAT_SERVICE_UUID_U128, DEFAULT_BLE_MTU, MIN_BLE_MTU,
+    BITCHAT_SERVICE_UUID_STR, BITCHAT_SERVICE_UUID_U128, DEFAULT_BLE_MTU, MAX_GATT_WRITE_BYTES,
+    MIN_BLE_MTU,
 };
 
 fn format_winrt_hresult(err: &windows::core::Error) -> String {
@@ -295,10 +298,28 @@ pub fn probe_windows_adapter() -> BleAdapterSnapshot {
     }
 }
 
+fn bluetooth_error_label(err: BluetoothError) -> &'static str {
+    match err {
+        BluetoothError::Success => "Success",
+        BluetoothError::RadioNotAvailable => "RadioNotAvailable",
+        BluetoothError::ResourceInUse => "ResourceInUse",
+        BluetoothError::DeviceNotConnected => "DeviceNotConnected",
+        BluetoothError::OtherError => "OtherError",
+        BluetoothError::DisabledByPolicy => "DisabledByPolicy",
+        BluetoothError::NotSupported => "NotSupported",
+        BluetoothError::DisabledByUser => "DisabledByUser",
+        BluetoothError::ConsentRequired => "ConsentRequired",
+        BluetoothError::TransportNotSupported => "TransportNotSupported",
+        _ => "UnknownBluetoothError",
+    }
+}
+
 struct ActiveCentralLink {
     device: BluetoothLEDevice,
+    _session: Option<GattSession>,
     characteristic: GattCharacteristic,
     value_changed_token: EventRegistrationToken,
+    conn_status_token: Option<EventRegistrationToken>,
     mtu: usize,
     write_mode: BleWriteMode,
 }
@@ -306,14 +327,19 @@ struct ActiveCentralLink {
 struct PeripheralRuntime {
     provider: GattServiceProvider,
     characteristic: GattLocalCharacteristic,
+    write_token: Option<EventRegistrationToken>,
+    read_token: Option<EventRegistrationToken>,
+    sub_token: Option<EventRegistrationToken>,
+    adv_status_token: Option<EventRegistrationToken>,
+    last_adv_error: Arc<Mutex<Option<BluetoothError>>>,
     gatt_active: bool,
     gatt_status_text: String,
-    last_value: Arc<Mutex<Vec<u8>>>,
 }
 
 /// Authoritative native Windows WinRT BLE backend owned by Rust.
 pub struct WindowsBleBackend {
     event_tx: mpsc::Sender<BleRuntimeEvent>,
+    discovery_tx: mpsc::Sender<BleRuntimeEvent>,
     watcher: Option<BluetoothLEAdvertisementWatcher>,
     watcher_active: Arc<AtomicBool>,
     watcher_received_token: Option<EventRegistrationToken>,
@@ -326,9 +352,13 @@ pub struct WindowsBleBackend {
 }
 
 impl WindowsBleBackend {
-    pub fn new(event_tx: mpsc::Sender<BleRuntimeEvent>) -> Self {
+    pub fn new(
+        event_tx: mpsc::Sender<BleRuntimeEvent>,
+        discovery_tx: mpsc::Sender<BleRuntimeEvent>,
+    ) -> Self {
         Self {
             event_tx,
+            discovery_tx,
             watcher: None,
             watcher_active: Arc::new(AtomicBool::new(false)),
             watcher_received_token: None,
@@ -384,7 +414,10 @@ impl WindowsBleBackend {
             .SetScanningMode(BluetoothLEScanningMode::Active)
             .map_err(|e| format!("Failed setting Active BLE scanning mode: {}", e))?;
 
-        let tx_recv = self.event_tx.clone();
+        // Route high-volume scan advertisements into the dedicated discovery
+        // channel so untrusted BLE scan floods can NEVER starve Noise handshake
+        // or disconnect events on `self.event_tx`.
+        let tx_recv = self.discovery_tx.clone();
         let recv_handler = TypedEventHandler::<
             BluetoothLEAdvertisementWatcher,
             BluetoothLEAdvertisementReceivedEventArgs,
@@ -663,17 +696,41 @@ impl WindowsBleBackend {
             Some(BITCHAT_CHARACTERISTIC_UUID_STR),
         )?;
 
-        // Query negotiated ATT MTU via GattSession when available.
+        // Query negotiated ATT MTU and retain GattSession with MaintainConnection(true)
+        // so Windows does not drop an idle link mid-handshake or between messages.
         let mut mtu = DEFAULT_BLE_MTU;
+        let mut gatt_session: Option<GattSession> = None;
         if let Ok(dev_id) = device.BluetoothDeviceId() {
             if let Ok(session_op) = GattSession::FromDeviceIdAsync(&dev_id) {
                 if let Ok(session) = session_op.get() {
+                    let _ = session.SetMaintainConnection(true);
                     if let Ok(pdu) = session.MaxPduSize() {
                         mtu = (pdu as usize).max(MIN_BLE_MTU);
                     }
+                    gatt_session = Some(session);
                 }
             }
         }
+
+        // Subscribe to OS ConnectionStatusChanged so remote disconnect/power-off
+        // immediately emits BleRuntimeEvent::PeerDisconnected for session cleanup.
+        let tx_conn = self.event_tx.clone();
+        let addr_for_conn = addr_norm.clone();
+        let conn_handler = TypedEventHandler::<BluetoothLEDevice, windows::core::IInspectable>::new(
+            move |sender, _args| {
+                if let Some(dev) = sender.as_ref() {
+                    if dev.ConnectionStatus().ok() == Some(BluetoothConnectionStatus::Disconnected)
+                    {
+                        let _ = tx_conn.try_send(BleRuntimeEvent::PeerDisconnected {
+                            address: addr_for_conn.clone(),
+                            reason: "os_connection_lost".to_string(),
+                        });
+                    }
+                }
+                Ok(())
+            },
+        );
+        let conn_status_token = device.ConnectionStatusChanged(&conn_handler).ok();
 
         // Attach ValueChanged handler BEFORE writing CCCD so early notifications are never missed.
         let tx_notify = self.event_tx.clone();
@@ -685,10 +742,21 @@ impl WindowsBleBackend {
                 };
                 if let Ok(buf) = args.CharacteristicValue() {
                     if let Ok(bytes) = ibuffer_to_vec(&buf) {
-                        if !bytes.is_empty() {
-                            let _ = tx_notify.try_send(BleRuntimeEvent::NotificationReceived {
-                                address: addr_for_cb.clone(),
-                                payload: bytes,
+                        if !bytes.is_empty()
+                            && bytes.len() <= MAX_GATT_WRITE_BYTES
+                            && tx_notify
+                                .try_send(BleRuntimeEvent::NotificationReceived {
+                                    address: addr_for_cb.clone(),
+                                    payload: bytes,
+                                })
+                                .is_err()
+                        {
+                            let _ = tx_notify.try_send(BleRuntimeEvent::Error {
+                                stage: "gatt_notify_rx".to_string(),
+                                message: format!(
+                                    "BLE data event queue full; dropped notification from {}",
+                                    addr_for_cb
+                                ),
                             });
                         }
                     }
@@ -696,19 +764,37 @@ impl WindowsBleBackend {
                 Ok(())
             },
         );
-        let value_changed_token = characteristic
-            .ValueChanged(&value_handler)
-            .map_err(|e| format!("Failed attaching ValueChanged handler: {}", e))?;
+        let value_changed_token = characteristic.ValueChanged(&value_handler).map_err(|e| {
+            if let Some(tok) = conn_status_token {
+                let _ = device.RemoveConnectionStatusChanged(tok);
+            }
+            format!("Failed attaching ValueChanged handler: {}", e)
+        })?;
 
         let cccd_status = characteristic
             .WriteClientCharacteristicConfigurationDescriptorAsync(
                 GattClientCharacteristicConfigurationDescriptorValue::Notify,
             )
-            .map_err(|e| format!("Failed starting CCCD Notify write: {}", e))?
+            .map_err(|e| {
+                let _ = characteristic.RemoveValueChanged(value_changed_token);
+                if let Some(tok) = conn_status_token {
+                    let _ = device.RemoveConnectionStatusChanged(tok);
+                }
+                format!("Failed starting CCCD Notify write: {}", e)
+            })?
             .get()
-            .map_err(|e| format!("CCCD Notify subscription failed: {}", e))?;
+            .map_err(|e| {
+                let _ = characteristic.RemoveValueChanged(value_changed_token);
+                if let Some(tok) = conn_status_token {
+                    let _ = device.RemoveConnectionStatusChanged(tok);
+                }
+                format!("CCCD Notify subscription failed: {}", e)
+            })?;
         if cccd_status != GattCommunicationStatus::Success {
             let _ = characteristic.RemoveValueChanged(value_changed_token);
+            if let Some(tok) = conn_status_token {
+                let _ = device.RemoveConnectionStatusChanged(tok);
+            }
             return Err(format!(
                 "CCCD Notify subscription rejected with status {:?} on {}",
                 cccd_status, addr_norm
@@ -719,8 +805,10 @@ impl WindowsBleBackend {
             addr_norm.clone(),
             ActiveCentralLink {
                 device,
+                _session: gatt_session,
                 characteristic,
                 value_changed_token,
+                conn_status_token,
                 mtu,
                 write_mode,
             },
@@ -736,6 +824,9 @@ impl WindowsBleBackend {
     pub fn disconnect_peer(&mut self, address: &str) {
         let addr_norm = address.trim().to_ascii_uppercase();
         if let Some(link) = self.central_links.remove(&addr_norm) {
+            if let Some(tok) = link.conn_status_token {
+                let _ = link.device.RemoveConnectionStatusChanged(tok);
+            }
             let _ = link
                 .characteristic
                 .RemoveValueChanged(link.value_changed_token);
@@ -744,6 +835,7 @@ impl WindowsBleBackend {
                 .WriteClientCharacteristicConfigurationDescriptorAsync(
                     GattClientCharacteristicConfigurationDescriptorValue::None,
                 );
+            drop(link._session);
             drop(link.device);
             let _ = self.event_tx.try_send(BleRuntimeEvent::PeerDisconnected {
                 address: addr_norm,
@@ -1015,11 +1107,9 @@ impl WindowsBleBackend {
         };
         self.peripheral_diag.characteristic_created = true;
 
-        let last_value = Arc::new(Mutex::new(Vec::<u8>::new()));
-
-        // Attach WriteRequested handler
+        // Attach WriteRequested handler with strict payload size bounds and
+        // explicit ATT protocol error responses on oversize or backpressure.
         let tx_write = self.event_tx.clone();
-        let last_val_w = Arc::clone(&last_value);
         let write_handler =
             TypedEventHandler::<GattLocalCharacteristic, GattWriteRequestedEventArgs>::new(
                 move |_sender, args| {
@@ -1036,23 +1126,35 @@ impl WindowsBleBackend {
                         .unwrap_or_else(|| "winrt_client".to_string());
                     if let Ok(req_op) = args.GetRequestAsync() {
                         if let Ok(req) = req_op.get() {
+                            let needs_resp =
+                                req.Option().ok() == Some(GattWriteOption::WriteWithResponse);
+                            let mut protocol_err: Option<u8> = None;
                             if let Ok(buf) = req.Value() {
-                                if let Ok(bytes) = ibuffer_to_vec(&buf) {
-                                    if let Ok(mut guard) = last_val_w.lock() {
-                                        *guard = bytes.clone();
-                                    }
-                                    if !bytes.is_empty() {
-                                        let _ = tx_write.try_send(
-                                            BleRuntimeEvent::ServerWriteReceived {
-                                                client_id,
+                                let raw_len = buf.Length().unwrap_or(0) as usize;
+                                if raw_len > MAX_GATT_WRITE_BYTES {
+                                    protocol_err =
+                                        GattProtocolError::InvalidAttributeValueLength().ok();
+                                } else if raw_len > 0 {
+                                    if let Ok(bytes) = ibuffer_to_vec(&buf) {
+                                        if tx_write
+                                            .try_send(BleRuntimeEvent::ServerWriteReceived {
+                                                client_id: client_id.clone(),
                                                 payload: bytes,
-                                            },
-                                        );
+                                            })
+                                            .is_err()
+                                        {
+                                            protocol_err =
+                                                GattProtocolError::InsufficientResources().ok();
+                                        }
                                     }
                                 }
                             }
-                            if req.Option().ok() == Some(GattWriteOption::WriteWithResponse) {
-                                let _ = req.Respond();
+                            if needs_resp {
+                                if let Some(code) = protocol_err {
+                                    let _ = req.RespondWithProtocolError(code);
+                                } else {
+                                    let _ = req.Respond();
+                                }
                             }
                         }
                     }
@@ -1062,10 +1164,23 @@ impl WindowsBleBackend {
                     Ok(())
                 },
             );
-        let _ = characteristic.WriteRequested(&write_handler);
+        let write_token = match characteristic.WriteRequested(&write_handler) {
+            Ok(tok) => Some(tok),
+            Err(e) => {
+                let hr = format_winrt_hresult(&e);
+                return Err(self.record_peripheral_failure(
+                    "characteristic_create",
+                    "winrt.GattLocalCharacteristic.WriteRequested",
+                    format!("Failed — WriteRequested handler ({})", hr),
+                    format!("Failed attaching WriteRequested handler: {}", e),
+                    None,
+                    Some(hr),
+                ));
+            }
+        };
 
-        // Attach ReadRequested handler
-        let last_val_r = Arc::clone(&last_value);
+        // Attach ReadRequested handler (Security: never echo another peer's last
+        // written or notified handshake/ciphertext bytes to unauthenticated readers).
         let read_handler =
             TypedEventHandler::<GattLocalCharacteristic, GattReadRequestedEventArgs>::new(
                 move |_sender, args| {
@@ -1075,8 +1190,7 @@ impl WindowsBleBackend {
                     let deferral = args.GetDeferral().ok();
                     if let Ok(req_op) = args.GetRequestAsync() {
                         if let Ok(req) = req_op.get() {
-                            let bytes = last_val_r.lock().map(|g| g.clone()).unwrap_or_default();
-                            if let Ok(buf) = slice_to_ibuffer(&bytes) {
+                            if let Ok(buf) = slice_to_ibuffer(&[]) {
                                 let _ = req.RespondWithValue(&buf);
                             }
                         }
@@ -1087,73 +1201,97 @@ impl WindowsBleBackend {
                     Ok(())
                 },
             );
-        let _ = characteristic.ReadRequested(&read_handler);
+        let read_token = characteristic.ReadRequested(&read_handler).ok();
 
-        // Attach SubscribedClientsChanged handler (diffing against previous set so unsubscribes are emitted)
+        // Attach SubscribedClientsChanged handler (diffing against previous set and
+        // capturing each subscribed client's negotiated MaxPduSize for MTU-safe notifies).
         let tx_sub = self.event_tx.clone();
         let prev_subscribers = Arc::new(Mutex::new(HashSet::<String>::new()));
         let sub_handler =
             TypedEventHandler::<GattLocalCharacteristic, windows::core::IInspectable>::new(
                 move |sender, _args| {
-                    let mut current_clients = HashSet::<String>::new();
+                    let mut current_clients = HashMap::<String, Option<usize>>::new();
                     if let Some(ch) = sender.as_ref() {
                         if let Ok(clients) = ch.SubscribedClients() {
                             let count = clients.Size().unwrap_or(0);
                             for idx in 0..count {
                                 if let Ok(client) = clients.GetAt(idx) {
-                                    let cid = client
-                                        .Session()
-                                        .ok()
+                                    let session = client.Session().ok();
+                                    let cid = session
+                                        .as_ref()
                                         .and_then(|s| s.DeviceId().ok())
                                         .and_then(|d| d.Id().ok())
                                         .map(|h| h.to_string())
                                         .unwrap_or_else(|| format!("winrt_client_{}", idx));
-                                    current_clients.insert(cid);
+                                    let mtu = session
+                                        .as_ref()
+                                        .and_then(|s| s.MaxPduSize().ok())
+                                        .map(|p| (p as usize).max(MIN_BLE_MTU));
+                                    current_clients.insert(cid, mtu);
                                 }
                             }
                         }
                     }
+                    let current_keys: HashSet<String> = current_clients.keys().cloned().collect();
                     if let Ok(mut prev) = prev_subscribers.lock() {
-                        for cid in current_clients.difference(&prev) {
+                        for cid in current_keys.difference(&prev) {
                             let _ = tx_sub.try_send(BleRuntimeEvent::ServerClientSubscribed {
                                 client_id: cid.clone(),
+                                mtu: current_clients.get(cid).copied().flatten(),
                             });
                         }
-                        for cid in prev.difference(&current_clients) {
+                        for cid in prev.difference(&current_keys) {
                             let _ = tx_sub.try_send(BleRuntimeEvent::ServerClientUnsubscribed {
                                 client_id: cid.clone(),
                             });
                         }
-                        *prev = current_clients;
+                        *prev = current_keys;
                     }
                     Ok(())
                 },
             );
-        let _ = characteristic.SubscribedClientsChanged(&sub_handler);
+        let sub_token = characteristic.SubscribedClientsChanged(&sub_handler).ok();
 
-        // Attach AdvertisementStatusChanged handler
+        // Attach AdvertisementStatusChanged handler capturing BOTH Status and BluetoothError.
         let tx_adv = self.event_tx.clone();
+        let last_adv_error: Arc<Mutex<Option<BluetoothError>>> = Arc::new(Mutex::new(None));
+        let last_adv_error_cb = Arc::clone(&last_adv_error);
         let adv_status_handler = TypedEventHandler::<
             GattServiceProvider,
             GattServiceProviderAdvertisementStatusChangedEventArgs,
         >::new(move |_sender, args| {
             if let Some(args) = args.as_ref() {
+                let err_opt = args.Error().ok();
+                if let Ok(mut guard) = last_adv_error_cb.lock() {
+                    *guard = err_opt;
+                }
                 if let Ok(status) = args.Status() {
                     let active = matches!(
                         status,
                         GattServiceProviderAdvertisementStatus::Started
                             | GattServiceProviderAdvertisementStatus::StartedWithoutAllAdvertisementData
                     );
+                    let status_text = match err_opt {
+                        Some(err) if err != BluetoothError::Success => format!(
+                            "{} (BluetoothError={} / {})",
+                            gatt_adv_status_label(status),
+                            err.0,
+                            bluetooth_error_label(err)
+                        ),
+                        _ => gatt_adv_status_label(status),
+                    };
                     let _ = tx_adv.try_send(BleRuntimeEvent::AdvertisingStateChanged {
                         gatt_active: active,
                         companion_active: false,
-                        status_text: gatt_adv_status_label(status),
+                        status_text,
                     });
                 }
             }
             Ok(())
         });
-        let _ = provider.AdvertisementStatusChanged(&adv_status_handler);
+        let adv_status_token = provider
+            .AdvertisementStatusChanged(&adv_status_handler)
+            .ok();
 
         let adv_params = match GattServiceProviderAdvertisingParameters::new() {
             Ok(p) => p,
@@ -1195,6 +1333,18 @@ impl WindowsBleBackend {
         if let Err(e) = provider.StartAdvertisingWithParameters(&adv_params) {
             let hr = format_winrt_hresult(&e);
             let _ = provider.StopAdvertising();
+            if let Some(tok) = adv_status_token {
+                let _ = provider.RemoveAdvertisementStatusChanged(tok);
+            }
+            if let Some(tok) = sub_token {
+                let _ = characteristic.RemoveSubscribedClientsChanged(tok);
+            }
+            if let Some(tok) = read_token {
+                let _ = characteristic.RemoveReadRequested(tok);
+            }
+            if let Some(tok) = write_token {
+                let _ = characteristic.RemoveWriteRequested(tok);
+            }
             return Err(self.record_peripheral_failure(
                 "gatt_advertising_start",
                 "winrt.GattServiceProvider.StartAdvertisingWithParameters",
@@ -1205,17 +1355,29 @@ impl WindowsBleBackend {
             ));
         }
 
-        // Poll up to 400ms for WinRT asynchronous Created(0)/Stopped(1) -> Started(2)/Aborted(3) transition.
+        // Wait up to 1500ms for WinRT asynchronous advertisement startup.
+        // Empirically verified on Windows 11 (Build 26300, Intel Wireless Bluetooth):
+        // WinRT frequently emits a transient `Aborted (3)` with `BluetoothError::Success (0)`
+        // at +9..20ms during HCI controller arbitration before transitioning to
+        // `Started (2)` at +23..120ms. Never tear down the provider on transient
+        // `Aborted (Error=0)`; break early ONLY once `Started`/`StartedWithoutAllAdvertisementData`
+        // is reached, or once a non-zero `BluetoothError` is confirmed.
         let mut gatt_status = provider
             .AdvertisementStatus()
             .unwrap_or(GattServiceProviderAdvertisementStatus::Stopped);
-        for _ in 0..40 {
-            if !matches!(
+        for tick in 0..150 {
+            if matches!(
                 gatt_status,
-                GattServiceProviderAdvertisementStatus::Created
-                    | GattServiceProviderAdvertisementStatus::Stopped
+                GattServiceProviderAdvertisementStatus::Started
+                    | GattServiceProviderAdvertisementStatus::StartedWithoutAllAdvertisementData
             ) {
                 break;
+            }
+            if gatt_status == GattServiceProviderAdvertisementStatus::Aborted && tick >= 20 {
+                let observed_err = last_adv_error.lock().ok().and_then(|g| *g);
+                if matches!(observed_err, Some(err) if err != BluetoothError::Success) {
+                    break;
+                }
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
             gatt_status = provider
@@ -1230,8 +1392,6 @@ impl WindowsBleBackend {
         );
 
         // Decoupled OPTIONAL companion manufacturer advertisement publisher.
-        // Started independently so its status is reported accurately even when
-        // unpackaged Win32 GattServiceProvider returns status 3 (Aborted).
         let (companion_publisher, companion_active, companion_status_text) =
             self.try_start_companion_publisher(gatt_active);
         self.companion_publisher = companion_publisher;
@@ -1239,18 +1399,39 @@ impl WindowsBleBackend {
         self.peripheral_diag.companion_advertisement_status = companion_status_text.clone();
 
         if !gatt_active {
+            let observed_err = last_adv_error.lock().ok().and_then(|g| *g);
             let _ = provider.StopAdvertising();
+            if let Some(tok) = adv_status_token {
+                let _ = provider.RemoveAdvertisementStatusChanged(tok);
+            }
+            if let Some(tok) = sub_token {
+                let _ = characteristic.RemoveSubscribedClientsChanged(tok);
+            }
+            if let Some(tok) = read_token {
+                let _ = characteristic.RemoveReadRequested(tok);
+            }
+            if let Some(tok) = write_token {
+                let _ = characteristic.RemoveWriteRequested(tok);
+            }
+            let err_suffix = match observed_err {
+                Some(err) => format!(
+                    " [BluetoothError={} ({})]",
+                    err.0,
+                    bluetooth_error_label(err)
+                ),
+                None => String::new(),
+            };
             let short_status = if gatt_status == GattServiceProviderAdvertisementStatus::Aborted {
-                "Failed — Windows status 3 (Aborted)".to_string()
+                format!("Failed — Windows status 3 (Aborted){}", err_suffix)
             } else {
                 format!(
-                    "Failed — Windows status {} ({})",
-                    gatt_status.0, gatt_status_text
+                    "Failed — Windows status {} ({}){}",
+                    gatt_status.0, gatt_status_text, err_suffix
                 )
             };
             let err_msg = format!(
-                "Windows GATT Service Provider failed to advertise: {}",
-                gatt_status_text
+                "Windows GATT Service Provider failed to advertise: {}{}",
+                gatt_status_text, err_suffix
             );
             return Err(self.record_peripheral_failure(
                 "gatt_advertising_start",
@@ -1275,9 +1456,13 @@ impl WindowsBleBackend {
         self.peripheral = Some(PeripheralRuntime {
             provider,
             characteristic,
+            write_token,
+            read_token,
+            sub_token,
+            adv_status_token,
+            last_adv_error,
             gatt_active,
             gatt_status_text: gatt_status_text.clone(),
-            last_value,
         });
 
         Ok((
@@ -1407,14 +1592,63 @@ impl WindowsBleBackend {
         (Some(publisher), true, format!("Active ({})", label))
     }
 
+    /// Send a GATT notification strictly to ONE subscribed peripheral client,
+    /// verifying `GattCommunicationStatus::Success` rather than broadcasting
+    /// unicast handshake or encrypted DM traffic to unrelated subscribers.
+    pub fn notify_client(&self, client_id: &str, data: &[u8]) -> Result<bool, String> {
+        let p = self
+            .peripheral
+            .as_ref()
+            .ok_or_else(|| "Windows GATT Peripheral server is not running".to_string())?;
+        let clients = p
+            .characteristic
+            .SubscribedClients()
+            .map_err(|e| format!("Failed querying SubscribedClients: {}", e))?;
+        let count = clients.Size().unwrap_or(0);
+        let mut matched_client = None;
+        for idx in 0..count {
+            if let Ok(client) = clients.GetAt(idx) {
+                let cid = client
+                    .Session()
+                    .ok()
+                    .and_then(|s| s.DeviceId().ok())
+                    .and_then(|d| d.Id().ok())
+                    .map(|h| h.to_string())
+                    .unwrap_or_else(|| format!("winrt_client_{}", idx));
+                if cid.eq_ignore_ascii_case(client_id) {
+                    matched_client = Some(client);
+                    break;
+                }
+            }
+        }
+        let Some(target) = matched_client else {
+            return Err(format!(
+                "Subscribed GATT client '{}' is not connected",
+                client_id
+            ));
+        };
+        let buf = slice_to_ibuffer(data)?;
+        let res = p
+            .characteristic
+            .NotifyValueForSubscribedClientAsync(&buf, &target)
+            .map_err(|e| format!("NotifyValueForSubscribedClientAsync failed: {}", e))?
+            .get()
+            .map_err(|e| format!("Targeted GATT notification delivery error: {}", e))?;
+        let status = res.Status().ok();
+        if status != Some(GattCommunicationStatus::Success) {
+            return Err(format!(
+                "Targeted GATT notification to '{}' failed with status {:?}",
+                client_id, status
+            ));
+        }
+        Ok(true)
+    }
+
     pub fn notify_clients(&self, data: &[u8]) -> Result<usize, String> {
         let p = self
             .peripheral
             .as_ref()
             .ok_or_else(|| "Windows GATT Peripheral server is not running".to_string())?;
-        if let Ok(mut guard) = p.last_value.lock() {
-            *guard = data.to_vec();
-        }
         let buf = slice_to_ibuffer(data)?;
         let results = p
             .characteristic
@@ -1422,8 +1656,22 @@ impl WindowsBleBackend {
             .map_err(|e| format!("NotifyValueAsync failed: {}", e))?
             .get()
             .map_err(|e| format!("GATT notification delivery error: {}", e))?;
-        let count = results.Size().unwrap_or(0) as usize;
-        Ok(count)
+        let total = results.Size().unwrap_or(0) as usize;
+        let mut succeeded = 0usize;
+        for idx in 0..total {
+            if let Ok(item) = results.GetAt(idx as u32) {
+                if item.Status().ok() == Some(GattCommunicationStatus::Success) {
+                    succeeded += 1;
+                }
+            }
+        }
+        if total > 0 && succeeded == 0 {
+            return Err(format!(
+                "GATT NotifyValueAsync failed for all {} subscribed client(s)",
+                total
+            ));
+        }
+        Ok(succeeded)
     }
 
     pub fn stop_peripheral(&mut self) {
@@ -1431,6 +1679,18 @@ impl WindowsBleBackend {
             let _ = pub_.Stop();
         }
         if let Some(p) = self.peripheral.take() {
+            if let Some(tok) = p.adv_status_token {
+                let _ = p.provider.RemoveAdvertisementStatusChanged(tok);
+            }
+            if let Some(tok) = p.sub_token {
+                let _ = p.characteristic.RemoveSubscribedClientsChanged(tok);
+            }
+            if let Some(tok) = p.read_token {
+                let _ = p.characteristic.RemoveReadRequested(tok);
+            }
+            if let Some(tok) = p.write_token {
+                let _ = p.characteristic.RemoveWriteRequested(tok);
+            }
             let _ = p.provider.StopAdvertising();
         }
         self.peripheral_diag.gatt_advertising_active = false;
@@ -1456,17 +1716,27 @@ impl WindowsBleBackend {
                     diag.init_state = "Active".to_string();
                     diag.gatt_advertisement_status = gatt_adv_status_label(status);
                 } else if status == GattServiceProviderAdvertisementStatus::Aborted {
+                    let observed_err = p.last_adv_error.lock().ok().and_then(|g| *g);
+                    let err_suffix = match observed_err {
+                        Some(err) => format!(
+                            " [BluetoothError={} ({})]",
+                            err.0,
+                            bluetooth_error_label(err)
+                        ),
+                        None => String::new(),
+                    };
                     diag.init_state = "Failed".to_string();
                     diag.gatt_advertisement_status =
-                        "Failed — Windows status 3 (Aborted)".to_string();
+                        format!("Failed — Windows status 3 (Aborted){}", err_suffix);
                     diag.last_gatt_error_code = Some(status.0);
                     diag.last_gatt_stage = Some("gatt_advertising_start".to_string());
                     diag.last_gatt_error_source =
                         Some("winrt.GattServiceProviderAdvertisementStatus".to_string());
                     if diag.last_gatt_error.is_none() {
                         diag.last_gatt_error = Some(format!(
-                            "Windows GATT Service Provider failed to advertise: {}",
-                            gatt_adv_status_label(status)
+                            "Windows GATT Service Provider failed to advertise: {}{}",
+                            gatt_adv_status_label(status),
+                            err_suffix
                         ));
                     }
                 } else {

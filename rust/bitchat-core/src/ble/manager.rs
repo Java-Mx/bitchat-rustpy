@@ -29,7 +29,7 @@ type PyDiscoveredPeerTuple = (
 );
 
 /// Pure-Rust BLE telemetry snapshot for direct Rust consumers (CLI, TUI, tests).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct BleTelemetrySnapshot {
     pub backend_name: String,
     pub rust_ble_active: bool,
@@ -64,7 +64,8 @@ use crate::ble::advertisement::compute_ble_write_chunk_size;
 use crate::ble::connection::BlePeerRegistry;
 use crate::ble::types::{
     now_unix_seconds, BleAdapterSnapshot, BleDiagnosticEntry, BleDiscoveredPeer, BleRuntimeEvent,
-    BleWriteMode, PeripheralDiagnostics, DEFAULT_BLE_MTU, MAX_BLE_EVENTS, MAX_DIAGNOSTIC_TRACE,
+    BleWriteMode, PeripheralDiagnostics, DEFAULT_BLE_MTU, MAX_BLE_DISCOVERY_EVENTS, MAX_BLE_EVENTS,
+    MAX_DIAGNOSTIC_TRACE, MIN_BLE_MTU,
 };
 #[cfg(feature = "python")]
 use crate::ble::types::{BITCHAT_CHARACTERISTIC_UUID_STR, BITCHAT_SERVICE_UUID_STR};
@@ -157,22 +158,27 @@ enum PlatformBackendImpl {
 }
 
 impl PlatformBackendImpl {
-    fn new(event_tx: mpsc::Sender<BleRuntimeEvent>) -> Self {
+    fn new(
+        event_tx: mpsc::Sender<BleRuntimeEvent>,
+        discovery_tx: mpsc::Sender<BleRuntimeEvent>,
+    ) -> Self {
         #[cfg(target_os = "windows")]
         {
-            Self::Windows(WindowsBleBackend::new(event_tx))
+            Self::Windows(WindowsBleBackend::new(event_tx, discovery_tx))
         }
         #[cfg(target_os = "linux")]
         {
+            let _ = discovery_tx;
             Self::Linux(LinuxBluezBackend::new(event_tx))
         }
         #[cfg(target_os = "macos")]
         {
+            let _ = discovery_tx;
             Self::Macos(MacosBleBackend::new(event_tx))
         }
         #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
         {
-            let _ = event_tx;
+            let _ = (event_tx, discovery_tx);
             Self::Unsupported
         }
     }
@@ -370,6 +376,29 @@ impl PlatformBackendImpl {
         }
     }
 
+    fn notify_client(&self, client_id: &str, data: &[u8]) -> Result<bool, String> {
+        #[cfg(target_os = "windows")]
+        {
+            let Self::Windows(b) = self;
+            b.notify_client(client_id, data)
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let Self::Linux(b) = self;
+            ble_runtime()?.block_on(b.notify_client(client_id, data))
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let Self::Macos(b) = self;
+            b.notify_client(client_id, data)
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+        {
+            let _ = (client_id, data);
+            Err("Native BLE peripheral notify not supported on this platform".to_string())
+        }
+    }
+
     fn notify_clients(&self, data: &[u8]) -> Result<usize, String> {
         #[cfg(target_os = "windows")]
         {
@@ -494,6 +523,7 @@ struct SharedState {
 pub struct NativeBleTransportManager {
     state: Arc<Mutex<SharedState>>,
     event_rx: Arc<Mutex<mpsc::Receiver<BleRuntimeEvent>>>,
+    discovery_rx: Arc<Mutex<mpsc::Receiver<BleRuntimeEvent>>>,
 }
 
 impl NativeBleTransportManager {
@@ -518,7 +548,8 @@ impl NativeBleTransportManager {
 
     pub fn new(local_peer_id: &str, local_nickname: &str) -> Self {
         let (tx, rx) = mpsc::channel(MAX_BLE_EVENTS);
-        let mut backend = PlatformBackendImpl::new(tx);
+        let (disc_tx, disc_rx) = mpsc::channel(MAX_BLE_DISCOVERY_EVENTS);
+        let mut backend = PlatformBackendImpl::new(tx, disc_tx);
         backend.set_identity(local_peer_id);
         let mut diagnostics = VecDeque::with_capacity(32);
         diagnostics.push_back(BleDiagnosticEntry {
@@ -554,6 +585,7 @@ impl NativeBleTransportManager {
                 diagnostics,
             })),
             event_rx: Arc::new(Mutex::new(rx)),
+            discovery_rx: Arc::new(Mutex::new(disc_rx)),
         }
     }
 
@@ -758,80 +790,162 @@ impl NativeBleTransportManager {
         Ok(())
     }
 
+    pub fn notify_client_sync(&self, client_id: &str, data: &[u8]) -> Result<bool, CoreError> {
+        let mut s = self
+            .state
+            .lock()
+            .map_err(|_| CoreError::ble("BLE state lock poisoned"))?;
+        let mtu = s
+            .registry
+            .server_clients
+            .iter()
+            .find(|(cid, _)| cid.eq_ignore_ascii_case(client_id))
+            .map(|(_, m)| *m)
+            .unwrap_or(MIN_BLE_MTU);
+        let chunk_size = compute_ble_write_chunk_size(mtu);
+        for chunk in data.chunks(chunk_size) {
+            s.backend
+                .notify_client(client_id, chunk)
+                .map_err(CoreError::ble)?;
+        }
+        s.packets_sent = s.packets_sent.saturating_add(1);
+        Ok(true)
+    }
+
     pub fn notify_clients_sync(&self, data: &[u8]) -> Result<usize, CoreError> {
         let mut s = self
             .state
             .lock()
             .map_err(|_| CoreError::ble("BLE state lock poisoned"))?;
-        let count = s.backend.notify_clients(data).map_err(CoreError::ble)?;
+        let min_mtu = s
+            .registry
+            .server_clients
+            .values()
+            .copied()
+            .min()
+            .unwrap_or(MIN_BLE_MTU);
+        let chunk_size = compute_ble_write_chunk_size(min_mtu);
+        let mut last_count = 0usize;
+        for chunk in data.chunks(chunk_size) {
+            last_count = s.backend.notify_clients(chunk).map_err(CoreError::ble)?;
+        }
         s.packets_sent = s.packets_sent.saturating_add(1);
-        Ok(count)
+        Ok(last_count)
+    }
+
+    pub fn is_central_peer_connected(&self, address: &str) -> bool {
+        let norm = address.trim().to_ascii_uppercase();
+        self.state
+            .lock()
+            .map(|s| s.registry.connected_central.contains_key(&norm))
+            .unwrap_or(false)
+    }
+
+    pub fn is_server_client_connected(&self, client_id: &str) -> bool {
+        self.state
+            .lock()
+            .map(|s| {
+                s.registry
+                    .server_clients
+                    .keys()
+                    .any(|cid| cid.eq_ignore_ascii_case(client_id))
+            })
+            .unwrap_or(false)
+    }
+
+    pub fn server_client_mtu(&self, client_id: &str) -> Option<usize> {
+        self.state.lock().ok().and_then(|s| {
+            s.registry
+                .server_clients
+                .iter()
+                .find(|(cid, _)| cid.eq_ignore_ascii_case(client_id))
+                .map(|(_, mtu)| *mtu)
+        })
     }
 
     pub fn drain_events_rust(&self) -> Vec<BleRuntimeEvent> {
         let mut out = Vec::new();
-        let Ok(mut rx) = self.event_rx.lock() else {
-            return out;
-        };
-        while let Ok(ev) = rx.try_recv() {
-            match &ev {
-                BleRuntimeEvent::PeerDiscovered {
-                    address,
-                    name,
-                    peer_id,
-                    rssi,
-                    service_uuids,
-                    matched_by,
-                } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.registry.upsert_discovered(BleDiscoveredPeer {
-                            address: address.clone(),
-                            name: name.clone(),
-                            peer_id: peer_id.clone(),
-                            rssi: *rssi,
-                            service_uuids: service_uuids.clone(),
-                            last_seen: now_unix_seconds(),
-                            matched_by: matched_by.clone(),
-                        });
-                    }
-                }
-                BleRuntimeEvent::PeerDisconnected { address, .. } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.registry.connected_central.remove(address);
-                    }
-                }
-                BleRuntimeEvent::NotificationReceived { .. } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.packets_received = s.packets_received.saturating_add(1);
-                    }
-                }
-                BleRuntimeEvent::ServerWriteReceived { client_id, .. } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.packets_received = s.packets_received.saturating_add(1);
-                        s.registry.server_clients.insert(client_id.clone());
-                    }
-                }
-                BleRuntimeEvent::ServerClientSubscribed { client_id } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.registry.server_clients.insert(client_id.clone());
-                    }
-                }
-                BleRuntimeEvent::ServerClientUnsubscribed { client_id } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.registry.server_clients.remove(client_id);
-                    }
-                }
-                BleRuntimeEvent::Error { stage, message } => {
-                    if let Ok(mut s) = self.state.lock() {
-                        s.last_error = Some(message.clone());
-                        Self::push_diagnostic(&mut s, stage, "local", "error", message);
-                    }
-                }
-                _ => {}
+        // Priority 1: drain all critical GATT data & lifecycle events first so
+        // untrusted BLE advertisement traffic can never starve Noise handshakes.
+        if let Ok(mut rx) = self.event_rx.lock() {
+            while let Ok(ev) = rx.try_recv() {
+                self.record_drained_event(&ev);
+                out.push(ev);
             }
-            out.push(ev);
+        }
+        // Priority 2: drain bounded discovery events.
+        if let Ok(mut disc_rx) = self.discovery_rx.lock() {
+            while let Ok(ev) = disc_rx.try_recv() {
+                self.record_drained_event(&ev);
+                out.push(ev);
+            }
         }
         out
+    }
+
+    fn record_drained_event(&self, ev: &BleRuntimeEvent) {
+        match ev {
+            BleRuntimeEvent::PeerDiscovered {
+                address,
+                name,
+                peer_id,
+                rssi,
+                service_uuids,
+                matched_by,
+            } => {
+                if let Ok(mut s) = self.state.lock() {
+                    s.registry.upsert_discovered(BleDiscoveredPeer {
+                        address: address.clone(),
+                        name: name.clone(),
+                        peer_id: peer_id.clone(),
+                        rssi: *rssi,
+                        service_uuids: service_uuids.clone(),
+                        last_seen: now_unix_seconds(),
+                        matched_by: matched_by.clone(),
+                    });
+                }
+            }
+            BleRuntimeEvent::PeerDisconnected { address, .. } => {
+                if let Ok(mut s) = self.state.lock() {
+                    s.registry
+                        .connected_central
+                        .remove(&address.to_ascii_uppercase());
+                }
+            }
+            BleRuntimeEvent::NotificationReceived { .. } => {
+                if let Ok(mut s) = self.state.lock() {
+                    s.packets_received = s.packets_received.saturating_add(1);
+                }
+            }
+            BleRuntimeEvent::ServerWriteReceived { client_id, .. } => {
+                if let Ok(mut s) = self.state.lock() {
+                    s.packets_received = s.packets_received.saturating_add(1);
+                    s.registry
+                        .server_clients
+                        .entry(client_id.clone())
+                        .or_insert(MIN_BLE_MTU);
+                }
+            }
+            BleRuntimeEvent::ServerClientSubscribed { client_id, mtu } => {
+                if let Ok(mut s) = self.state.lock() {
+                    s.registry
+                        .server_clients
+                        .insert(client_id.clone(), mtu.unwrap_or(MIN_BLE_MTU));
+                }
+            }
+            BleRuntimeEvent::ServerClientUnsubscribed { client_id } => {
+                if let Ok(mut s) = self.state.lock() {
+                    s.registry.server_clients.remove(client_id);
+                }
+            }
+            BleRuntimeEvent::Error { stage, message } => {
+                if let Ok(mut s) = self.state.lock() {
+                    s.last_error = Some(message.clone());
+                    Self::push_diagnostic(&mut s, stage, "local", "error", message);
+                }
+            }
+            _ => {}
+        }
     }
 
     pub fn telemetry_snapshot(&self) -> BleTelemetrySnapshot {
@@ -1179,11 +1293,11 @@ impl NativeBleTransportManager {
                         Some(b),
                     ));
                 }
-                BleRuntimeEvent::ServerClientSubscribed { client_id } => {
+                BleRuntimeEvent::ServerClientSubscribed { client_id, mtu } => {
                     out.push((
                         "server_subscribed".to_string(),
                         client_id,
-                        String::new(),
+                        mtu.map(|m| m.to_string()).unwrap_or_default(),
                         None,
                     ));
                 }

@@ -23,6 +23,8 @@ pub const MAX_BLE_CHUNK_SIZE: usize = 512;
 pub const MAX_BUFFERED_NOTIFICATIONS: usize = 64;
 pub const MAX_PENDING_WRITES: usize = 128;
 pub const MAX_BLE_EVENTS: usize = 512;
+pub const MAX_BLE_DISCOVERY_EVENTS: usize = 256;
+pub const MAX_GATT_WRITE_BYTES: usize = 1024;
 pub const MAX_DIAGNOSTIC_TRACE: usize = 128;
 pub const MAX_DISCOVERED_PEERS: usize = 256;
 
@@ -143,6 +145,7 @@ pub enum BleRuntimeEvent {
     },
     ServerClientSubscribed {
         client_id: String,
+        mtu: Option<usize>,
     },
     ServerClientUnsubscribed {
         client_id: String,

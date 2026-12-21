@@ -217,6 +217,10 @@ mod platform {
             Err("CoreBluetooth Peripheral GATT server is not implemented on macOS".to_string())
         }
 
+        pub fn notify_client(&self, _client_id: &str, _data: &[u8]) -> Result<bool, String> {
+            Err("CoreBluetooth Peripheral GATT server is not implemented on macOS".to_string())
+        }
+
         pub fn notify_clients(&self, _data: &[u8]) -> Result<usize, String> {
             Err("CoreBluetooth Peripheral GATT server is not implemented on macOS".to_string())
         }
