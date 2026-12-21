@@ -1231,37 +1231,63 @@ fn spawn_prepared_peer_tasks(
     }
 }
 
+/// Fires a oneshot notification when dropped. Declare before owned sockets so
+/// Rust's reverse drop order guarantees `close(fd)` completes before signalling.
+struct SocketDropGuard(Option<tokio::sync::oneshot::Sender<()>>);
+
+impl Drop for SocketDropGuard {
+    fn drop(&mut self) {
+        if let Some(tx) = self.0.take() {
+            let _ = tx.send(());
+        }
+    }
+}
+
 /// Authoritative Native Rust/Tokio LAN Transport Manager.
 pub struct NativeLanTransportManager {
     state: Arc<Mutex<SharedLanState>>,
     shutdown_tx: Mutex<Option<watch::Sender<bool>>>,
     discovery_shutdown_tx: Mutex<Option<watch::Sender<bool>>>,
+    discovery_socket_dropped_rx: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
     bg_tasks: Mutex<Vec<JoinHandle<()>>>,
     peer_tasks: Arc<Mutex<Vec<JoinHandle<()>>>>,
     discovery_tasks: Mutex<Vec<JoinHandle<()>>>,
 }
 
-fn await_aborted_tasks(handles: Vec<JoinHandle<()>>) {
-    if handles.is_empty() {
+fn await_graceful_then_abort_tasks(
+    handles: Vec<JoinHandle<()>>,
+    socket_dropped_rx: Option<tokio::sync::oneshot::Receiver<()>>,
+) {
+    if handles.is_empty() && socket_dropped_rx.is_none() {
         return;
     }
-    for handle in &handles {
-        handle.abort();
-    }
-    // Wait briefly for aborted tasks to finish dropping their sockets so an
-    // immediate restart never races on SO_EXCLUSIVEADDRUSE / EADDRINUSE.
     // Guard against nested block_on if invoked from Drop inside a Tokio task.
     if tokio::runtime::Handle::try_current().is_err() {
         if let Ok(rt) = lan_runtime() {
             rt.block_on(async move {
-                let _ = tokio::time::timeout(Duration::from_millis(500), async move {
-                    for handle in handles {
-                        let _ = handle.await;
+                // First let watch::channel shutdown exit tasks cleanly so Tokio
+                // drops owned sockets before JoinHandle::await resolves (avoiding
+                // tokio#4730 where abort() can resolve JoinHandle before Drop finishes
+                // on another worker thread, causing EADDRINUSE on macOS restarts).
+                for handle in handles {
+                    let mut handle = handle;
+                    if tokio::time::timeout(Duration::from_millis(250), &mut handle)
+                        .await
+                        .is_err()
+                    {
+                        handle.abort();
+                        let _ = tokio::time::timeout(Duration::from_millis(250), handle).await;
                     }
-                })
-                .await;
+                }
+                if let Some(rx) = socket_dropped_rx {
+                    let _ = tokio::time::timeout(Duration::from_millis(500), rx).await;
+                }
             });
+            return;
         }
+    }
+    for handle in &handles {
+        handle.abort();
     }
 }
 
@@ -1277,7 +1303,12 @@ impl NativeLanTransportManager {
             .lock()
             .map(|mut tasks| tasks.drain(..).collect())
             .unwrap_or_default();
-        await_aborted_tasks(handles);
+        let dropped_rx = self
+            .discovery_socket_dropped_rx
+            .lock()
+            .ok()
+            .and_then(|mut slot| slot.take());
+        await_graceful_then_abort_tasks(handles, dropped_rx);
 
         if let Ok(mut st) = self.state.lock() {
             let was_active = st.udp_listening || st.udp_broadcasting;
@@ -1333,7 +1364,7 @@ impl NativeLanTransportManager {
                 "offline".to_string()
             };
         }
-        await_aborted_tasks(handles);
+        await_graceful_then_abort_tasks(handles, None);
     }
 
     /// Explicitly mark LAN transport as disabled (stopping it first if active) or re-enabled.
@@ -1428,9 +1459,15 @@ impl NativeLanTransportManager {
             st.push_event("discovery_started", "", detail, None);
         }
 
-        // Spawn UDP discovery receive loop
+        // Spawn UDP discovery receive loop with explicit socket-drop signal.
+        let (sock_dropped_tx, sock_dropped_rx) = tokio::sync::oneshot::channel::<()>();
+        if let Ok(mut slot) = self.discovery_socket_dropped_rx.lock() {
+            *slot = Some(sock_dropped_rx);
+        }
         let state_listen = Arc::clone(&self.state);
         let listen_handle = rt.spawn(async move {
+            let _sock_drop_guard = SocketDropGuard(Some(sock_dropped_tx));
+            let listener_sock = listener_sock;
             let mut buf = vec![0u8; 2048];
             loop {
                 tokio::select! {
@@ -1551,6 +1588,7 @@ impl NativeLanTransportManager {
             ))),
             shutdown_tx: Mutex::new(None),
             discovery_shutdown_tx: Mutex::new(None),
+            discovery_socket_dropped_rx: Mutex::new(None),
             bg_tasks: Mutex::new(Vec::new()),
             peer_tasks: Arc::new(Mutex::new(Vec::new())),
             discovery_tasks: Mutex::new(Vec::new()),
