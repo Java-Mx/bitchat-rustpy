@@ -61,4 +61,4 @@ zbus = { version = "5", default-features = false, features = ["tokio"] }
 # Independent Noise Protocol Framework oracle for Noise_XX_25519_ChaChaPoly_SHA256 (TEST-ONLY; never shipped in runtime wheels)
 snow = { version = "=0.10.3", default-features = false, features = ["ring-resolver"] }
 # Property-based regression testing (TEST-ONLY; never shipped in runtime wheels)
-proptest = "=1.6.0"
+proptest = "=1.12.0"
