@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Performance &amp; Benchmarks — BitChat v0.7.0</title>
+  <meta name="description" content="Reproducible release-mode Rust benchmarks for BitChat v0.7.0: protocol codec, Noise XX cryptography, BLE fragmentation, mesh routing, Tokio LAN loopback throughput, startup time, binary size, and memory usage." />
+  <link rel="canonical" href="https://java-mx.github.io/bitchat-rustpy/performance.html" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="BitChat" />
+  <meta property="og:title" content="Performance &amp; Benchmarks — BitChat v0.7.0" />
+  <meta property="og:description" content="Measured Rust-only v0.7.0 release benchmarks vs cited historical Python and Python+Rust hybrid baselines." />
+  <meta property="og:url" content="https://java-mx.github.io/bitchat-rustpy/performance.html" />
+  <meta property="og:image" content="https://java-mx.github.io/bitchat-rustpy/assets/img/diagrams/og-card.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Performance &amp; Benchmarks — BitChat v0.7.0" />
+  <meta name="twitter:description" content="Measured Rust-only v0.7.0 release benchmarks: 3.25 MB standalone binary, 0 Python DLLs, 5.21M packet decodes/sec, 98.7k encrypted DMs/sec." />
+
+  <link rel="icon" type="image/svg+xml" href="assets/img/brand/Bitchat-Icon-Framed.svg" />
+  <link rel="alternate icon" type="image/x-icon" href="assets/img/brand/bitchat.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" />
+  <link rel="stylesheet" href="assets/liquid-glass/bitchat-glass.css" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand-link" aria-label="BitChat Home">
+        <img src="assets/branding/bitchat-pixel-navbar-dark.svg" alt="BitChat" width="108" height="12" class="brand-wordmark" />
+        <span class="brand-badge">v0.7.0</span>
+      </a>
+      <nav aria-label="Primary Navigation">
+        <ul class="nav-links">
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="index.html#how-it-works">How It Works</a></li>
+          <li><a href="index.html#features">Features</a></li>
+          <li><a href="index.html#architecture">Architecture</a></li>
+          <li><a href="performance.html" class="active">Performance</a></li>
+          <li><a href="roadmap.html">Roadmap</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <div class="nav-desktop-actions">
+          <a href="docs.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-docs-menu>Documentation</a>
+          <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
+          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
+        </div>
+        <div class="mobile-menu-slot" data-glass-menu-toggle>
+          <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary glass-btn--icon" aria-label="Open navigation menu" aria-expanded="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="mobile-nav" aria-label="Mobile Navigation">
+      <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="performance.html" class="active">Performance</a></li>
+        <li><a href="downloads.html">Downloads</a></li>
+        <li><a href="docs.html">Documentation</a></li>
+        <li><a href="roadmap.html">Roadmap</a></li>
+        <li><a href="security.html">Security</a></li>
+        <li><a href="about.html">About</a></li>
+      </ul>
+      <div class="mobile-nav-actions">
+        <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
+        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="band page-hero-band">
+      <div class="container">
+        <span class="eyebrow">Engineering Benchmarks • BitChat v0.7.0 — Stable Release</span>
+        <h1 class="hero-title" style="max-width: 24ch;">Measured Rust-Only Performance</h1>
+        <p class="statement-lg" style="max-width: 72ch;">
+          Every metric on this page is derived from real release-mode executions of <code>rust/bitchat-core</code> and <code>bitchat.exe</code> on a single Windows 11 x64 host (Intel Core i7-1250U, <code>rustc 1.99.1</code>), contrasted transparently against cited historical Python and Python+Rust hybrid measurements from <code>v0.3.3</code>.
+        </p>
+        <div class="hero-meta-row" style="margin-top: 20px;">
+          <span class="chip chip--cobalt">100% Native Rust</span>
+          <span class="chip">0 Python Runtime Dependencies</span>
+          <span class="chip">3.25 MB Standalone Binary</span>
+          <span class="chip">Single-Machine Environment-Specific Results</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-header" style="margin-bottom: 24px;">
+          <span class="eyebrow">Interactive Instrument Dials</span>
+          <h2>Key v0.7.0 Release Measurements</h2>
+          <p class="muted-copy">
+            Click any dial (or press Enter/Space) to replay its mechanical needle sweep. Scales are fixed to sensible engineering ranges; animations respect <code>prefers-reduced-motion</code>.
+          </p>
+        </div>
+
+        <div id="bitchat-performance-dials" data-benchmarks-url="assets/data/benchmarks-v0.7.0.json">
+          <noscript>
+            <div class="perf-note-box">
+              JavaScript is disabled. All measured v0.7.0 values are presented in full in the engineering tables below and in <a href="assets/data/benchmarks-v0.7.0.json">benchmarks-v0.7.0.json</a>.
+            </div>
+          </noscript>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-header" style="margin-bottom: 20px;">
+          <span class="eyebrow">Three-Generation Comparison</span>
+          <h2>Protocol, Cryptography, Fragmentation &amp; Mesh Microbenchmarks</h2>
+          <p class="muted-copy">
+            Historical Pure Python and Python+Rust Hybrid (<code>v0.3.3</code> via PyO3) latency figures are cited verbatim from <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer"><code>docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md</code></a> (Section 14, Windows 11 AMD64, Python 3.14.7). Because the Python production runtime is retired in <code>v0.7.0</code>, historical Python workloads cannot be re-executed on the current branch; <code>v0.7.0</code> columns show newly reproduced release-mode Rust runs on <code>2026-12-21</code>.
+          </p>
+        </div>
+
+        <div class="perf-table-wrap">
+          <table class="perf-table">
+            <thead>
+              <tr>
+                <th>Workload</th>
+                <th class="num">Historical Python<br /><small style="font-weight:400;text-transform:none;">(v0.3.3 report)</small></th>
+                <th class="num">Historical Python + Rust<br /><small style="font-weight:400;text-transform:none;">(v0.3.3 PyO3 report)</small></th>
+                <th class="num">v0.7.0 Rust-Only<br /><small style="font-weight:400;text-transform:none;">(live --release)</small></th>
+                <th class="num">v0.7.0 Throughput</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Protocol Packet Encode (256 B)</td>
+                <td class="num">2.12 µs</td>
+                <td class="num">1.18 µs</td>
+                <td class="num rust-highlight">0.43 µs</td>
+                <td class="num">2,313,904 ops/s</td>
+              </tr>
+              <tr>
+                <td>Protocol Packet Decode (256 B)</td>
+                <td class="num">7.15 µs</td>
+                <td class="num">4.00 µs</td>
+                <td class="num rust-highlight">0.19 µs</td>
+                <td class="num">5,211,998 ops/s</td>
+              </tr>
+              <tr>
+                <td>Noise XX Full 3-Message Handshake</td>
+                <td class="num">680.36 µs</td>
+                <td class="num">669.89 µs</td>
+                <td class="num rust-highlight">602.38 µs</td>
+                <td class="num">1,660 handshakes/s</td>
+              </tr>
+              <tr>
+                <td>Noise AEAD Encrypt + Decrypt (220 B)</td>
+                <td class="num">87.55 µs</td>
+                <td class="num">7.38 µs</td>
+                <td class="num rust-highlight">9.12 µs</td>
+                <td class="num">109,706 ops/s (23.02 MB/s)</td>
+              </tr>
+              <tr>
+                <td>BLE Fragment + Reassemble (2 KB payload)</td>
+                <td class="num">104.48 µs</td>
+                <td class="num">38.18 µs</td>
+                <td class="num rust-highlight">10.84 µs</td>
+                <td class="num">92,289 ops/s</td>
+              </tr>
+              <tr>
+                <td>SHA-256 LRU Packet Deduplication</td>
+                <td class="num">4.46 µs</td>
+                <td class="num">1.06 µs</td>
+                <td class="num rust-highlight">0.81 µs</td>
+                <td class="num">1,233,395 ops/s</td>
+              </tr>
+              <tr>
+                <td>Mesh Routing Evaluation (Single-Pass)</td>
+                <td class="num">7.45 µs</td>
+                <td class="num">4.33 µs</td>
+                <td class="num rust-highlight">1.35 µs</td>
+                <td class="num">738,372 ops/s</td>
+              </tr>
+              <tr>
+                <td>LAN TCP StreamFramer (20 × 256 B batch)</td>
+                <td class="num">30.17 µs</td>
+                <td class="num">1.19 µs</td>
+                <td class="num rust-highlight">1.97 µs</td>
+                <td class="num">10,151,125 frames/s</td>
+              </tr>
+              <tr>
+                <td>Full Inbound Encrypted DM Pipeline (220 B)</td>
+                <td class="num">176.25 µs</td>
+                <td class="num">24.20 µs</td>
+                <td class="num rust-highlight">10.14 µs</td>
+                <td class="num">98,657 msgs/s</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="section-header" style="margin-bottom: 20px;">
+          <span class="eyebrow">Transport, Footprint &amp; Runtime</span>
+          <h2>LAN Throughput, Binary Size, Startup &amp; Memory</h2>
+          <p class="muted-copy">
+            Measured directly on the compiled <code>v0.7.0</code> release artifacts (<code>opt-level=3</code>, thin LTO, stripped symbols) on Windows 11 x64.
+          </p>
+        </div>
+
+        <div class="perf-table-wrap">
+          <table class="perf-table">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Scope &amp; Measurement Condition</th>
+                <th class="num">Historical Baseline</th>
+                <th class="num">v0.7.0 Rust-Only</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>LAN Loopback Unicast Throughput</td>
+                <td>Two <code>NativeLanTransportManager</code> Tokio nodes, 1,000 × 256 B framed TCP packets over <code>127.0.0.1</code></td>
+                <td class="num">Not measured</td>
+                <td class="num rust-highlight">32,394 frames/s (7.91 MB/s)</td>
+              </tr>
+              <tr>
+                <td>LAN Loopback Broadcast Throughput</td>
+                <td>1 sender → 2 connected Tokio loopback peers, 991 / 991 verified deliveries (256 B frames)</td>
+                <td class="num">Not measured</td>
+                <td class="num rust-highlight">43,701 deliv/s (10.67 MB/s)</td>
+              </tr>
+              <tr>
+                <td>Windows x64 Standalone Executable</td>
+                <td><code>target/release/bitchat.exe</code> (includes full Ratatui TUI + WinRT BLE + Tokio LAN + Noise XX)</td>
+                <td class="num">17.76 MB (v0.3.3 PyInstaller EXE)</td>
+                <td class="num rust-highlight">3.25 MB (3,403,264 B)</td>
+              </tr>
+              <tr>
+                <td>Opt-In Firewall Helper Binary</td>
+                <td><code>target/release/bitchat-fw-helper.exe</code> (scoped Win32 COM helper, separate process)</td>
+                <td class="num">0.36 MB (v0.6.0)</td>
+                <td class="num rust-highlight">0.36 MB (379,392 B)</td>
+              </tr>
+              <tr>
+                <td>Cold CLI Startup (<code>bitchat --version</code>)</td>
+                <td>Median of 15 fresh process spawns on Windows 11 x64 (min 55.61 ms, mean 62.06 ms)</td>
+                <td class="num">Retired (not reproducible)</td>
+                <td class="num rust-highlight">58.42 ms median</td>
+              </tr>
+              <tr>
+                <td>Peak Working Set RAM</td>
+                <td><code>GetProcessMemoryInfo</code> during full <code>bitchat.exe --configure</code> (WinRT BLE + OS network + firewall probe)</td>
+                <td class="num">Retired (not reproducible)</td>
+                <td class="num rust-highlight">13.12 MB (13,754,368 B)</td>
+              </tr>
+              <tr>
+                <td>Production Python Dependencies</td>
+                <td>PE binary import scan + <code>cargo tree --workspace</code></td>
+                <td class="num">CPython + Textual + Bleak + PyO3</td>
+                <td class="num rust-highlight">0 (Zero Python DLLs)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="container">
+        <div class="perf-note-box">
+          <h3 style="margin-top:0;color:#FFFFFF;">Methodology, Limitations &amp; Reproducibility</h3>
+          <ul style="margin:10px 0 14px 18px;padding:0;display:flex;flex-direction:column;gap:6px;">
+            <li><strong>Test Machine:</strong> 12th Gen Intel(R) Core(TM) i7-1250U, Microsoft Windows 11 Home Single Language (AMD64), <code>rustc 1.99.1 (58cf8f9c3 2026-10-13)</code>, Cargo <code>--release</code> profile (<code>opt-level = 3</code>, <code>lto = "thin"</code>, <code>codegen-units = 1</code>, <code>strip = "symbols"</code>).</li>
+            <li><strong>Single-Machine Scope:</strong> Throughput and latency numbers reflect one laptop under local CPU/thermal conditions and are not universal guarantees across hardware or over-the-air BLE radios.</li>
+            <li><strong>Historical Citations:</strong> Pure Python and Python+Rust hybrid values come from the published <code>v0.3.3</code> report (same OS/arch class, earlier CPU thermal state and compiler version). Minor differences in isolated microbenchmarks (such as AEAD or StreamFramer) reflect normal single-machine thermal/clock variance and updated Rust crate hardening (e.g., stricter validation in <code>v0.7.0</code>).</li>
+            <li><strong>Reproduce Locally:</strong> Run <code>cargo run --release -p bitchat-core --example bench_v070</code> from the repository root.</li>
+          </ul>
+          <div class="bitchat-btn-group">
+            <a href="assets/data/benchmarks-v0.7.0.json" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md">Raw Benchmark JSON</a>
+            <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md">Read Methodology Report</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="padding-top:0;">
+        <span>BitChat v0.7.0 — Stable Release (Rust-Only) • MIT License</span>
+        <nav class="footer-inline-links" aria-label="Footer navigation">
+          <a href="index.html">Home</a>
+          <a href="performance.html">Performance</a>
+          <a href="downloads.html">Downloads</a>
+          <a href="roadmap.html">Roadmap</a>
+          <a href="docs.html">Docs</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
+
+  <div class="back-to-top-slot" data-glass-back-top></div>
+
+  <script type="module" src="assets/liquid-glass/bitchat-glass.js"></script>
+  <script src="assets/js/main.js"></script>
+</body>
+</html>

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>About — BitChat v0.6.0</title>
-  <meta name="description" content="About BitChat: open-source decentralised peer-to-peer messaging built with an authoritative Rust core and Python/Textual terminal frontend." />
+  <title>About — BitChat v0.7.0</title>
+  <meta name="description" content="About BitChat v0.7.0: 100% native Rust open-source decentralised peer-to-peer messaging with embedded Ratatui TUI, WinRT/BlueZ BLE, Tokio LAN, and Noise XX." />
   <link rel="canonical" href="https://java-mx.github.io/bitchat-rustpy/about.html" />
   <link rel="icon" type="image/svg+xml" href="assets/img/brand/Bitchat-Icon-Framed.svg" />
   <link rel="alternate icon" type="image/x-icon" href="assets/img/brand/bitchat.ico" />
@@ -21,7 +21,7 @@
     <div class="container nav-inner">
       <a href="index.html" class="brand-link" aria-label="BitChat Home">
         <img src="assets/branding/bitchat-pixel-navbar-dark.svg" alt="BitChat" width="108" height="12" class="brand-wordmark" />
-        <span class="brand-badge">v0.6.0</span>
+        <span class="brand-badge">v0.7.0</span>
       </a>
       <nav aria-label="Primary Navigation">
         <ul class="nav-links">
@@ -29,6 +29,7 @@
           <li><a href="index.html#how-it-works">How It Works</a></li>
           <li><a href="index.html#features">Features</a></li>
           <li><a href="index.html#architecture">Architecture</a></li>
+          <li><a href="performance.html">Performance</a></li>
           <li><a href="roadmap.html">Roadmap</a></li>
         </ul>
       </nav>
@@ -36,7 +37,7 @@
         <div class="nav-desktop-actions">
           <a href="docs.html" class="glass-btn glass-btn--md glass-btn--primary active" data-glass-docs-menu>Documentation</a>
           <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.6.0</a>
+          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
         </div>
         <div class="mobile-menu-slot" data-glass-menu-toggle>
           <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary glass-btn--icon" aria-label="Open navigation menu" aria-expanded="false">
@@ -50,6 +51,7 @@
     <div class="mobile-nav" aria-label="Mobile Navigation">
       <ul>
         <li><a href="index.html">Overview</a></li>
+        <li><a href="performance.html">Performance</a></li>
         <li><a href="downloads.html">Downloads</a></li>
         <li><a href="docs.html">Documentation</a></li>
         <li><a href="roadmap.html">Roadmap</a></li>
@@ -58,7 +60,7 @@
       </ul>
       <div class="mobile-nav-actions">
         <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.6.0</a>
+        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
       </div>
     </div>
   </header>
@@ -76,8 +78,8 @@
     <section class="band band--void">
       <div class="container">
         <figure class="diagram-figure" style="margin-top:0; margin-bottom:32px;">
-          <img src="assets/img/diagrams/architecture.svg" alt="BitChat v0.6.0 Rust-native architecture diagram" width="960" height="440" />
-          <figcaption>Authoritative Rust backend (rust/bitchat-core) paired with the production Python/Textual terminal frontend.</figcaption>
+          <img src="assets/img/diagrams/architecture.svg" alt="BitChat v0.7.0 Rust-only architecture diagram" width="960" height="440" />
+          <figcaption>100% Rust-only architecture: native Ratatui/Crossterm TUI (rust/bitchat-tui) linked directly to rust/bitchat-core.</figcaption>
         </figure>
 
         <article class="article-body">
@@ -86,12 +88,12 @@
             BitChat RustPy implements the BitChat peer-to-peer wire protocol so nearby devices can discover each other and exchange messages directly without central infrastructure, accounts, or internet access. It operates over Bluetooth Low Energy (BLE) and Local Area Networks (LAN), and also supports zero-radio Offline Mode.
           </p>
 
-          <h2>2. Standalone Rust-Native Architecture (v0.6.0)</h2>
+          <h2>2. Rust-Only Native Architecture (v0.7.0 — Stable Release)</h2>
           <p>
-            In release <code>v0.6.0</code>, BitChat ships a standalone pure-Rust production binary (<code>rust/bitchat-cli</code> linked directly against <code>rust/bitchat-core</code> with <code>default-features = false</code>) with zero CPython, zero PyO3, and zero PyInstaller in production installers. Rust owns the wire protocol, Noise XX cryptography, mesh routing, unified Tokio BLE and LAN engines, hardened local JSON storage, and OS host services, while legacy Python/Textual tooling remains compatible for development ahead of the planned <code>v0.7.0</code> Ratatui + Crossterm native TUI.
+            In release <code>v0.7.0</code>, BitChat completes its full migration to a 100% native Rust application. The single standalone binary (<code>rust/bitchat-cli</code> linked directly to <code>rust/bitchat-tui</code> and <code>rust/bitchat-core</code>) eliminates CPython, PyO3, Textual, Bleak, and PyInstaller completely from production builds. Rust owns the interactive Ratatui/Crossterm terminal UI, wire protocol, Noise XX cryptography, mesh routing, unified Tokio BLE and LAN engines, hardened local JSON storage, and OS host services.
           </p>
           <p>
-            An experimental Crossterm-only Rust TUI is preserved separately under <code>prototypes/rust-frontend/</code> outside production builds. A dedicated official native Rust frontend built with Ratatui + Crossterm is planned for Stage 7 once it reaches parity and explicit project-owner approval.
+            The earlier experimental prototype under <code>prototypes/rust-frontend/</code> and the legacy Python runtime (<code>src/bitchat/</code>) have been retired. User configuration and cryptographic keys in <code>~/.bitchat/</code> remain fully compatible across upgrades.
           </p>
 
           <h2>3. License &amp; Open Governance</h2>
@@ -106,9 +108,10 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top:0;">
-        <span>BitChat RustPy v0.6.0 — MIT License</span>
+        <span>BitChat v0.7.0 — Stable Release (Rust-Only) — MIT License</span>
         <nav class="footer-inline-links" aria-label="Footer navigation">
           <a href="index.html">Home</a>
+          <a href="performance.html">Performance</a>
           <a href="downloads.html">Downloads</a>
           <a href="roadmap.html">Roadmap</a>
           <a href="docs.html">Docs</a>

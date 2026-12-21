@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Roadmap — BitChat v0.6.0</title>
-  <meta name="description" content="BitChat engineering roadmap: standalone Rust-native v0.6.0 transition, audited Stage 5 BLE and Stage 6 storage, and planned v0.7.0 Ratatui + Crossterm native TUI." />
+  <title>Roadmap — BitChat v0.7.0</title>
+  <meta name="description" content="BitChat engineering roadmap: 100% Rust-only v0.7.0 Stable Release with native Ratatui TUI, audited Stage 5 BLE, Stage 6 storage, and historical v0.6.0 transition." />
   <link rel="canonical" href="https://java-mx.github.io/bitchat-rustpy/roadmap.html" />
   <link rel="icon" type="image/svg+xml" href="assets/img/brand/Bitchat-Icon-Framed.svg" />
   <link rel="alternate icon" type="image/x-icon" href="assets/img/brand/bitchat.ico" />
@@ -21,7 +21,7 @@
     <div class="container nav-inner">
       <a href="index.html" class="brand-link" aria-label="BitChat Home">
         <img src="assets/branding/bitchat-pixel-navbar-dark.svg" alt="BitChat" width="108" height="12" class="brand-wordmark" />
-        <span class="brand-badge">v0.6.0</span>
+        <span class="brand-badge">v0.7.0</span>
       </a>
       <nav aria-label="Primary Navigation">
         <ul class="nav-links">
@@ -29,6 +29,7 @@
           <li><a href="index.html#how-it-works">How It Works</a></li>
           <li><a href="index.html#features">Features</a></li>
           <li><a href="index.html#architecture">Architecture</a></li>
+          <li><a href="performance.html">Performance</a></li>
           <li><a href="roadmap.html" class="active">Roadmap</a></li>
         </ul>
       </nav>
@@ -36,7 +37,7 @@
         <div class="nav-desktop-actions">
           <a href="docs.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-docs-menu>Documentation</a>
           <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.6.0</a>
+          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
         </div>
         <div class="mobile-menu-slot" data-glass-menu-toggle>
           <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary glass-btn--icon" aria-label="Open navigation menu" aria-expanded="false">
@@ -50,6 +51,7 @@
     <div class="mobile-nav" aria-label="Mobile Navigation">
       <ul>
         <li><a href="index.html">Overview</a></li>
+        <li><a href="performance.html">Performance</a></li>
         <li><a href="downloads.html">Downloads</a></li>
         <li><a href="docs.html">Documentation</a></li>
         <li><a href="roadmap.html" class="active">Roadmap</a></li>
@@ -58,7 +60,7 @@
       </ul>
       <div class="mobile-nav-actions">
         <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.6.0</a>
+        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
       </div>
     </div>
   </header>
@@ -113,7 +115,7 @@
           </div>
 
           <div class="roadmap-row">
-            <div><span class="roadmap-stage">Stage 5</span><span class="roadmap-version">v0.3.4 to v0.6.0</span></div>
+            <div><span class="roadmap-stage">Stage 5</span><span class="roadmap-version">v0.3.4 to v0.7.0</span></div>
             <div><span class="roadmap-status roadmap-status--partial">Partially Implemented</span></div>
             <div class="roadmap-body">
               <h3>Native Rust BLE Across Windows, Linux &amp; macOS</h3>
@@ -141,28 +143,19 @@
 
           <div class="roadmap-row">
             <div><span class="roadmap-stage">Rust-Native Transition</span><span class="roadmap-version">v0.6.0</span></div>
-            <div><span class="roadmap-status roadmap-status--active">Active Release</span></div>
+            <div><span class="roadmap-status">Completed</span></div>
             <div class="roadmap-body">
               <h3>Standalone Rust Binary, Host Services &amp; Python-Free Distribution</h3>
-              <p>Eliminates CPython, PyO3, and PyInstaller from production installers via the standalone <code>bitchat-cli</code> Rust executable across Windows (<code>.exe</code> / <code>.msix</code>), Linux (<code>.deb</code> / <code>.AppImage</code> / <code>.flatpak</code>), and macOS (<code>arm64 .tar.gz</code>). Unifies BLE and LAN on one shared Tokio runtime, adds OS advisory file locking, pure-Rust BLE MTU fragmentation, TOFU persistence, non-blocking <code>AsyncSessionRuntime</code>, and pure-Rust host platform services.</p>
+              <p>Eliminated CPython, PyO3, and PyInstaller from production installers via the standalone <code>bitchat-cli</code> Rust executable across Windows (<code>.exe</code> / <code>.msix</code>), Linux (<code>.deb</code> / <code>.AppImage</code> / <code>.flatpak</code>), and macOS (<code>arm64 .tar.gz</code>). Unified BLE and LAN on one shared Tokio runtime and added OS advisory file locking, pure-Rust BLE MTU fragmentation, TOFU persistence, non-blocking <code>AsyncSessionRuntime</code>, and pure-Rust host platform services.</p>
             </div>
           </div>
 
           <div class="roadmap-row">
-            <div><span class="roadmap-stage">Prototype Archive</span><span class="roadmap-version">prototypes/rust-frontend/</span></div>
-            <div><span class="roadmap-status roadmap-status--partial">Experimental</span></div>
+            <div><span class="roadmap-stage">Stage 7 — Stable Release</span><span class="roadmap-version">v0.7.0</span></div>
+            <div><span class="roadmap-status roadmap-status--active">Active Release</span></div>
             <div class="roadmap-body">
-              <h3>Isolated Crossterm Native TUI Experiment</h3>
-              <p>Preserved outside the production Cargo workspace as a standalone research reference. Explicitly not part of v0.6.0 releases, installers, WinGet, or official downloads.</p>
-            </div>
-          </div>
-
-          <div class="roadmap-row">
-            <div><span class="roadmap-stage">Stage 7</span><span class="roadmap-version">v0.7.0 (Planned)</span></div>
-            <div><span class="roadmap-status roadmap-status--planned">Planned</span></div>
-            <div class="roadmap-body">
-              <h3>Official Native Rust TUI (Ratatui + Crossterm) &amp; Future Cutover Gate</h3>
-              <p>Proper native Rust terminal frontend built with Ratatui + Crossterm against <code>bitchat-core</code>, subject to full visual/functional parity verification and explicit project-owner approval before retiring Python/Textual.</p>
+              <h3>100% Rust-Only Stable Release, Native Ratatui TUI &amp; BLE/LAN Reliability</h3>
+              <p>Retires the legacy Python production runtime (<code>src/bitchat/</code>, <code>pyproject.toml</code>, PyO3, and PyInstaller) and obsolete prototypes completely. Ships the native Ratatui + Crossterm TUI (<code>rust/bitchat-tui</code>) embedded inside <code>bitchat</code> with mouse/keyboard parity, theme-adaptable pixel Home screen wordmark, platform-aware PATH/MSIX Settings integration, truthful LAN transport phase reporting, and resolved Windows WinRT GATT Peripheral + Noise XX reliability fixes.</p>
             </div>
           </div>
         </div>
@@ -173,9 +166,10 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top:0;">
-        <span>BitChat Roadmap v0.6.0 — Zero SQLite Policy — MIT License</span>
+        <span>BitChat Roadmap v0.7.0 — 100% Rust-Only • Zero SQLite Policy — MIT License</span>
         <nav class="footer-inline-links" aria-label="Footer navigation">
           <a href="index.html">Home</a>
+          <a href="performance.html">Performance</a>
           <a href="downloads.html">Downloads</a>
           <a href="docs.html">Docs</a>
           <a href="security.html">Security</a>

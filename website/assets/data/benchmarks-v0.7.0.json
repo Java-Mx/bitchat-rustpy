@@ -1,0 +1,230 @@
+{
+  "version": "0.7.0",
+  "release_title": "BitChat v0.7.0 — Stable Release (Rust-Only)",
+  "measured_at": "2026-12-21",
+  "reproduction_command": "cargo run --release -p bitchat-core --example bench_v070",
+  "methodology_doc": "docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md",
+  "environment": {
+    "os": "Microsoft Windows 11 Home Single Language",
+    "os_short": "Windows 11 x64",
+    "arch": "AMD64 (x86_64)",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1250U",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "build_profile": "release (opt-level=3, lto=thin, codegen-units=1, strip=symbols)",
+    "scope_note": "Single-machine local benchmarks on one Windows 11 x64 laptop. Results are environment-specific; historical Python and Python+Rust figures are cited from docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md (v0.3.3, Windows 11 AMD64, Python 3.14.7) because the Python production runtime is retired in v0.7.0."
+  },
+  "binary_and_runtime": {
+    "bitchat_exe_bytes": 3403264,
+    "bitchat_exe_mb": 3.25,
+    "fw_helper_exe_bytes": 379392,
+    "fw_helper_exe_mb": 0.36,
+    "historical_hybrid_exe_bytes": 18618754,
+    "historical_hybrid_exe_mb": 17.76,
+    "historical_hybrid_source": "docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md (BitChat-0.3.3-windows-x64.exe)",
+    "python_dll_imports": 0,
+    "python_runtime_required": false,
+    "cold_startup_version_median_ms": 58.42,
+    "cold_startup_version_mean_ms": 62.06,
+    "cold_startup_version_min_ms": 55.61,
+    "cold_startup_samples": 15,
+    "peak_working_set_configure_bytes": 13754368,
+    "peak_working_set_configure_mb": 13.12
+  },
+  "dials": [
+    {
+      "id": "packet-decode",
+      "label": "Packet Decode (256 B)",
+      "value": 5.21,
+      "min": 0,
+      "max": 6,
+      "unit": "M ops/s",
+      "displayValue": "5.21",
+      "baselineLabel": "0.19 µs/op • vs 7.15 µs historical Python",
+      "subtitle": "20,000 iters • release • single-thread",
+      "accentColor": "#58A6FF"
+    },
+    {
+      "id": "noise-aead",
+      "label": "Noise AEAD Roundtrip",
+      "value": 109.7,
+      "min": 0,
+      "max": 150,
+      "unit": "k ops/s",
+      "displayValue": "109.7",
+      "baselineLabel": "9.12 µs/op (23.02 MB/s) • vs 87.55 µs Python",
+      "subtitle": "220 B ChaCha20-Poly1305 encrypt + decrypt",
+      "accentColor": "#58A6FF"
+    },
+    {
+      "id": "dm-pipeline",
+      "label": "Encrypted DM Pipeline",
+      "value": 98.7,
+      "min": 0,
+      "max": 120,
+      "unit": "k msgs/s",
+      "displayValue": "98.7",
+      "baselineLabel": "10.14 µs/msg • vs 176.25 µs Python / 24.20 µs hybrid",
+      "subtitle": "2,000 full inbound NativeProtocolEngine frames",
+      "accentColor": "#58A6FF"
+    },
+    {
+      "id": "ble-frag",
+      "label": "BLE Fragment + Reassemble",
+      "value": 92.3,
+      "min": 0,
+      "max": 120,
+      "unit": "k ops/s",
+      "displayValue": "92.3",
+      "baselineLabel": "10.84 µs/op • vs 104.48 µs Python / 38.18 µs hybrid",
+      "subtitle": "2 KB wire packet at ATT MTU 247 (244 B write)",
+      "accentColor": "#58A6FF"
+    },
+    {
+      "id": "mesh-route",
+      "label": "Mesh Routing Evaluation",
+      "value": 738.4,
+      "min": 0,
+      "max": 1000,
+      "unit": "k ops/s",
+      "displayValue": "738.4",
+      "baselineLabel": "1.35 µs/op • vs 7.45 µs Python / 4.33 µs hybrid",
+      "subtitle": "Single-pass NativeMeshRouter dedup + TTL",
+      "accentColor": "#58A6FF"
+    },
+    {
+      "id": "lan-unicast",
+      "label": "LAN Loopback Unicast",
+      "value": 32.4,
+      "min": 0,
+      "max": 50,
+      "unit": "k frames/s",
+      "displayValue": "32.4",
+      "baselineLabel": "7.91 MB/s • 1,000 × 256 B framed TCP packets",
+      "subtitle": "Two NativeLanTransportManager Tokio nodes",
+      "accentColor": "#58A6FF"
+    },
+    {
+      "id": "binary-size",
+      "label": "Standalone Binary Size",
+      "value": 3.25,
+      "min": 0,
+      "max": 20,
+      "unit": "MB",
+      "displayValue": "3.25",
+      "baselineLabel": "3,403,264 B • vs 17.76 MB v0.3.3 PyInstaller EXE",
+      "subtitle": "Complete Rust TUI + backend • 0 Python DLLs",
+      "accentColor": "#3FB950"
+    },
+    {
+      "id": "peak-ram",
+      "label": "Peak Working Set RAM",
+      "value": 13.12,
+      "min": 0,
+      "max": 64,
+      "unit": "MB",
+      "displayValue": "13.12",
+      "baselineLabel": "13,754,368 B • 58.42 ms median CLI startup",
+      "subtitle": "Measured during bitchat.exe --configure probe",
+      "accentColor": "#3FB950"
+    }
+  ],
+  "microbenchmarks": [
+    {
+      "operation": "Protocol Packet Encode (256 B)",
+      "historical_python_us": 2.12,
+      "historical_hybrid_us": 1.18,
+      "rust_v070_us": 0.43,
+      "rust_v070_throughput": "2,313,904 ops/s",
+      "iterations": 20000,
+      "historical_source": "v0.3.3 report (Section 14)"
+    },
+    {
+      "operation": "Protocol Packet Decode (256 B)",
+      "historical_python_us": 7.15,
+      "historical_hybrid_us": 4.00,
+      "rust_v070_us": 0.19,
+      "rust_v070_throughput": "5,211,998 ops/s",
+      "iterations": 20000,
+      "historical_source": "v0.3.3 report (Section 14)"
+    },
+    {
+      "operation": "Noise XX 3-Message Handshake",
+      "historical_python_us": 680.36,
+      "historical_hybrid_us": 669.89,
+      "rust_v070_us": 602.38,
+      "rust_v070_throughput": "1,660 handshakes/s",
+      "iterations": 1000,
+      "historical_source": "v0.3.3 report (Section 14, X25519 scalar-mult bound)"
+    },
+    {
+      "operation": "Noise AEAD Encrypt + Decrypt (220 B)",
+      "historical_python_us": 87.55,
+      "historical_hybrid_us": 7.38,
+      "rust_v070_us": 9.12,
+      "rust_v070_throughput": "109,706 ops/s (23.02 MB/s)",
+      "iterations": 20000,
+      "historical_source": "v0.3.3 report (Section 14)"
+    },
+    {
+      "operation": "BLE Fragment + Reassemble (2 KB payload)",
+      "historical_python_us": 104.48,
+      "historical_hybrid_us": 38.18,
+      "rust_v070_us": 10.84,
+      "rust_v070_throughput": "92,289 ops/s",
+      "iterations": 5000,
+      "historical_source": "v0.3.3 report (Section 14)"
+    },
+    {
+      "operation": "SHA-256 LRU Packet Deduplication",
+      "historical_python_us": 4.46,
+      "historical_hybrid_us": 1.06,
+      "rust_v070_us": 0.81,
+      "rust_v070_throughput": "1,233,395 ops/s",
+      "iterations": 20000,
+      "historical_source": "v0.3.3 report (Section 14)"
+    },
+    {
+      "operation": "Mesh Routing Evaluation (Single-Pass)",
+      "historical_python_us": 7.45,
+      "historical_hybrid_us": 4.33,
+      "rust_v070_us": 1.35,
+      "rust_v070_throughput": "738,372 ops/s",
+      "iterations": 20000,
+      "historical_source": "v0.3.3 report (Section 14)"
+    },
+    {
+      "operation": "LAN TCP StreamFramer (20 × 256 B frames)",
+      "historical_python_us": 30.17,
+      "historical_hybrid_us": 1.19,
+      "rust_v070_us": 1.97,
+      "rust_v070_throughput": "10,151,125 frames/s",
+      "iterations": 20000,
+      "historical_source": "v0.3.3 report (Section 14)"
+    },
+    {
+      "operation": "Full Inbound Encrypted DM Pipeline (220 B)",
+      "historical_python_us": 176.25,
+      "historical_hybrid_us": 24.20,
+      "rust_v070_us": 10.14,
+      "rust_v070_throughput": "98,657 msgs/s",
+      "iterations": 2000,
+      "historical_source": "v0.3.3 report (Section 14)"
+    }
+  ],
+  "transport_benchmarks": [
+    {
+      "operation": "LAN Loopback Unicast (1,000 × 256 B TCP frames)",
+      "delivered": "1,000 / 1,000 frames",
+      "throughput": "32,394 frames/s",
+      "bandwidth": "7.91 MB/s",
+      "elapsed_ms": 30.87
+    },
+    {
+      "operation": "LAN Loopback Broadcast (2 peers × 256 B TCP frames)",
+      "delivered": "991 / 991 deliveries",
+      "throughput": "43,701 deliveries/s",
+      "bandwidth": "10.67 MB/s",
+      "elapsed_ms": 22.68
+    }
+  ]
+}

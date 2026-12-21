@@ -144,10 +144,10 @@
         num: '05',
         title: 'Message Communication',
         badge: 'Direct Encrypted DM & Local Broadcast',
-        desc: 'Encrypted direct messages and #public channel messages flow directly between LAN peers through NativeProtocolEngine in a single PyO3 boundary crossing per inbound frame, with zero central server involvement.',
+        desc: 'Encrypted direct messages and #public channel messages flow directly between LAN peers through NativeProtocolEngine inside the standalone Rust process with zero Python or FFI overhead and zero central server involvement.',
         wire:
           'Pipeline : Tokio TCP frames decoded, routed, and decrypted in NativeProtocolEngine\n' +
-          'UI Layer : Python/Textual renders events without duplicating crypto logic\n' +
+          'UI Layer : Native Rust Ratatui/Crossterm TUI renders events directly from AsyncSessionRuntime\n' +
           'Shutdown : 7-phase coordinated teardown with key zeroization',
         specs: [
           ['Cross-OS LAN', 'Active on Windows, Linux, and macOS'],
@@ -215,42 +215,42 @@
      -------------------------------------------------------------------------- */
   const ARCH_LAYERS = {
     presentation: {
-      code: 'LAYER 01 / PRESENTATION FRONTEND',
-      title: 'Python 3.12+ & Textual TUI',
+      code: 'LAYER 01 / NATIVE RUST TUI FRONTEND',
+      title: 'Rust Ratatui + Crossterm TUI',
       summary:
-        'In v0.6.0, BitChat ships a standalone Rust-native CLI production binary (rust/bitchat-cli, zero CPython) while Python/Textual remains available for dev/legacy compatibility ahead of the future v0.7.0 native Rust TUI.',
+        'In v0.7.0, BitChat ships as a 100% Rust-only application with an embedded Ratatui + Crossterm terminal UI (rust/bitchat-tui), full mouse and keyboard parity, Midnight & Platinum Black themes, and zero Python runtime dependency.',
       modules: [
         [
-          'src/bitchat/tui/app.py',
-          'BitChatApp screen stack, Midnight Dark and Platinum Black theme switching, and Rust event polling',
+          'rust/bitchat-tui/src/app/{state,actions}.rs',
+          'Complete interactive TUI state machine, centralized keybinding registry, and non-blocking event handling',
         ],
         [
-          'src/bitchat/tui/screens/{home,chat,peers,settings,commands,telemetry}.py',
-          'Thin presentation screens consuming NativeApplicationBackend snapshots',
+          'rust/bitchat-tui/src/ui/screens/{home,chat,peers,settings,commands,telemetry}.rs',
+          'Theme-adaptable pixel Home screen, live Chat, Peers, modal 8-category Settings with PATH integration, Commands & Telemetry',
         ],
         [
-          'src/bitchat/__main__.py',
-          'CLI entry point: --tui, --cli, --configure, --startup, --repair-firewall, --uninstall',
+          'rust/bitchat-cli/src/main.rs',
+          'Single standalone binary entry point: TUI (default), --cli, --configure, --startup, --repair-firewall, --uninstall',
         ],
       ],
     },
     ffi: {
-      code: 'LAYER 02 / NATIVE EXTENSION BOUNDARY',
-      title: 'PyO3 0.29 (abi3-py312) & Maturin',
+      code: 'LAYER 02 / ASYNC SESSION BOUNDARY',
+      title: 'Zero-FFI AsyncSessionRuntime (Tokio)',
       summary:
-        'A single compiled Rust extension module (bitchat._bitchat_core) bridges Python and Rust with fail-closed startup verification. Inbound packet handling, Noise XX transitions, and application state changes cross FFI in cohesive calls rather than chatty per-field loops.',
+        'Python and PyO3 are completely retired from production in v0.7.0. The native TUI and CLI communicate directly with rust/bitchat-core over bounded in-process Tokio channels with zero CPython or FFI overhead.',
       modules: [
         [
-          'src/bitchat/_native.py',
-          'Fail-closed require_native_core() loader and version parity check (bitchat 0.6.0 matches _bitchat_core 0.6.0)',
+          'rust/bitchat-core/src/application/session.rs',
+          'Unified NativeSessionRuntime + AsyncSessionRuntime (bitchat 0.7.0 linked directly to bitchat-core 0.7.0)',
         ],
         [
           'rust/bitchat-core/Cargo.toml',
-          'Optional python feature (default-features = false compiles pure Rust with zero CPython symbols)',
+          'Pure rlib crate with zero pyo3 or CPython dependencies in Cargo.lock and production binaries',
         ],
         [
-          'pyproject.toml',
-          'Maturin build backend targeting cp312-abi3 binary wheels across Windows, Linux, and macOS arm64',
+          'Cargo.toml',
+          '4-crate Cargo workspace (bitchat-core, bitchat-tui, bitchat-cli, bitchat-fw-helper) producing 3.25 MB standalone Windows EXE',
         ],
       ],
     },

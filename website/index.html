@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BitChat — Decentralised Peer-to-Peer Messaging</title>
-  <meta name="description" content="BitChat is an open-source peer-to-peer messaging application built with Python and Rust, enabling nearby devices to discover and communicate directly over Bluetooth Low Energy and local networks." />
+  <title>BitChat v0.7.0 — Decentralised Peer-to-Peer Messaging (Rust-Only)</title>
+  <meta name="description" content="BitChat v0.7.0 is a 100% native Rust open-source peer-to-peer terminal messaging application with an embedded Ratatui TUI, Bluetooth Low Energy, Tokio LAN, and Noise XX encryption." />
   <link rel="canonical" href="https://java-mx.github.io/bitchat-rustpy/" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BitChat" />
-  <meta property="og:title" content="BitChat — Decentralised Peer-to-Peer Messaging" />
-  <meta property="og:description" content="BitChat is an open-source peer-to-peer messaging application built with Python and Rust, enabling nearby devices to discover and communicate directly over Bluetooth Low Energy and local networks." />
+  <meta property="og:title" content="BitChat v0.7.0 — Decentralised Peer-to-Peer Messaging (Rust-Only)" />
+  <meta property="og:description" content="BitChat v0.7.0 is a 100% native Rust open-source peer-to-peer messaging application with an embedded Ratatui TUI, enabling nearby devices to discover and communicate directly over Bluetooth Low Energy and local networks." />
   <meta property="og:url" content="https://java-mx.github.io/bitchat-rustpy/" />
   <meta property="og:image" content="https://java-mx.github.io/bitchat-rustpy/assets/img/diagrams/og-card.svg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="BitChat — Decentralised Peer-to-Peer Messaging" />
-  <meta name="twitter:description" content="Open-source peer-to-peer terminal messaging built with Python and Rust over Bluetooth Low Energy and local networks." />
+  <meta name="twitter:title" content="BitChat v0.7.0 — Decentralised Peer-to-Peer Messaging" />
+  <meta name="twitter:description" content="Open-source 100% native Rust peer-to-peer terminal messaging over Bluetooth Low Energy and local networks." />
   <meta name="twitter:image" content="https://java-mx.github.io/bitchat-rustpy/assets/img/diagrams/og-card.svg" />
 
   <link rel="icon" type="image/svg+xml" href="assets/img/brand/Bitchat-Icon-Framed.svg" />
@@ -35,12 +35,12 @@
     "name": "BitChat RustPy",
     "applicationCategory": "CommunicationApplication",
     "operatingSystem": "Windows, Linux, macOS",
-    "softwareVersion": "0.6.0",
+    "softwareVersion": "0.7.0",
     "license": "https://opensource.org/licenses/MIT",
     "url": "https://java-mx.github.io/bitchat-rustpy/",
-    "downloadUrl": "https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.6.0",
+    "downloadUrl": "https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.0",
     "codeRepository": "https://github.com/Java-Mx/bitchat-rustpy",
-    "description": "BitChat is an open-source peer-to-peer messaging application built with Python and Rust, enabling nearby devices to discover and communicate directly over Bluetooth Low Energy and local networks."
+    "description": "BitChat v0.7.0 is a 100% native Rust open-source peer-to-peer messaging application with embedded Ratatui TUI, enabling nearby devices to discover and communicate directly over Bluetooth Low Energy and local networks."
   }
   </script>
 </head>
@@ -51,7 +51,7 @@
     <div class="container nav-inner">
       <a href="index.html" class="brand-link" aria-label="BitChat Home">
         <img src="assets/branding/bitchat-pixel-navbar-dark.svg" alt="BitChat" width="108" height="12" class="brand-wordmark" />
-        <span class="brand-badge">v0.6.0</span>
+        <span class="brand-badge">v0.7.0</span>
       </a>
 
       <nav aria-label="Primary Navigation">
@@ -60,6 +60,7 @@
           <li><a href="#how-it-works">How It Works</a></li>
           <li><a href="#features">Features</a></li>
           <li><a href="#architecture">Architecture</a></li>
+          <li><a href="performance.html">Performance</a></li>
           <li><a href="#roadmap">Roadmap</a></li>
         </ul>
       </nav>
@@ -68,7 +69,7 @@
         <div class="nav-desktop-actions">
           <a href="docs.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-docs-menu>Documentation</a>
           <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.6.0</a>
+          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
         </div>
         <div class="mobile-menu-slot" data-glass-menu-toggle>
           <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary glass-btn--icon" aria-label="Open navigation menu" aria-expanded="false">
@@ -88,6 +89,7 @@
         <li><a href="#how-it-works">How It Works</a></li>
         <li><a href="#features">Features</a></li>
         <li><a href="#architecture">Architecture</a></li>
+        <li><a href="performance.html">Performance</a></li>
         <li><a href="#roadmap">Roadmap</a></li>
         <li><a href="downloads.html">Downloads</a></li>
         <li><a href="docs.html">Documentation</a></li>
@@ -95,7 +97,7 @@
       </ul>
       <div class="mobile-nav-actions">
         <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.6.0</a>
+        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
       </div>
     </div>
   </header>
@@ -107,12 +109,13 @@
           <div>
             <h1 class="hero-title">Communication, without the middleman.</h1>
             <p class="statement-lg">
-              BitChat is an open-source, decentralised peer-to-peer messaging application built with Python and Rust that enables nearby devices to discover and communicate directly over Bluetooth Low Energy and local networks.
+              BitChat v0.7.0 is a 100% native Rust, open-source decentralised peer-to-peer terminal messaging application with an embedded Ratatui TUI, enabling nearby devices to discover and communicate directly over Bluetooth Low Energy and local networks.
             </p>
 
             <div class="hero-meta-row" aria-label="Core technologies">
-              <span class="chip chip--cobalt">Release v0.6.0</span>
-              <span class="chip">Python + Rust</span>
+              <span class="chip chip--cobalt">Release v0.7.0 — Stable</span>
+              <span class="chip">100% Native Rust</span>
+              <span class="chip">Ratatui TUI</span>
               <span class="chip">Bluetooth Low Energy</span>
               <span class="chip">Rust / Tokio LAN</span>
               <span class="chip">Noise XX</span>
@@ -121,7 +124,7 @@
 
             <div class="bitchat-btn-group" aria-label="Primary actions">
               <a href="#how-it-works" class="glass-btn glass-btn--lg glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="lg" data-glass-icon="arrow-down">Explore BitChat</a>
-              <a href="downloads.html" class="glass-btn glass-btn--lg glass-btn--secondary" data-glass-btn data-smart-download data-hero-smart-download data-glass-variant="secondary" data-glass-size="lg" data-glass-icon="download">Download v0.6.0</a>
+              <a href="downloads.html" class="glass-btn glass-btn--lg glass-btn--secondary" data-glass-btn data-smart-download data-hero-smart-download data-glass-variant="secondary" data-glass-size="lg" data-glass-icon="download">Download v0.7.0</a>
               <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--lg glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="lg" data-glass-icon="github">View on GitHub</a>
             </div>
           </div>
@@ -142,7 +145,7 @@
             <div class="hero-schematic-svg-wrap">
               <svg class="hero-schematic-svg" viewBox="0 0 560 310" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="hero-topo-title hero-topo-desc">
                 <title id="hero-topo-title">Direct peer-to-peer BLE and LAN architecture</title>
-                <desc id="hero-topo-desc">Two BitChat nodes running Python Textual UI and rust/bitchat-core communicating directly over Bluetooth Low Energy GATT and Rust/Tokio LAN without a central server.</desc>
+                <desc id="hero-topo-desc">Two BitChat v0.7.0 nodes running native Rust Ratatui TUI and rust/bitchat-core communicating directly over Bluetooth Low Energy GATT and Rust/Tokio LAN without a central server.</desc>
                 <defs>
                   <marker id="hero-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                     <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#B7C7E6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -153,7 +156,7 @@
                 <rect x="16" y="20" width="188" height="196" rx="8" fill="#071120" stroke="#B7C7E6" stroke-opacity="0.22"/>
                 <text x="32" y="46" fill="#7D93BA" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="700">LOCAL DEVICE A</text>
                 <rect x="30" y="60" width="160" height="40" rx="5" fill="#040A14" stroke="#B7C7E6" stroke-opacity="0.18"/>
-                <text x="110" y="78" text-anchor="middle" fill="#FFFFFF" font-family="Manrope, Segoe UI, sans-serif" font-size="12" font-weight="700">Python / Textual TUI</text>
+                <text x="110" y="78" text-anchor="middle" fill="#FFFFFF" font-family="Manrope, Segoe UI, sans-serif" font-size="12" font-weight="700">Ratatui / Crossterm TUI</text>
                 <text x="110" y="93" text-anchor="middle" fill="#7D93BA" font-family="ui-monospace, Consolas, monospace" font-size="10">Presentation Layer</text>
 
                 <rect x="30" y="112" width="160" height="44" rx="5" fill="#0A2454" stroke="#FFFFFF" stroke-opacity="0.26"/>
@@ -167,7 +170,7 @@
                 <rect x="356" y="20" width="188" height="196" rx="8" fill="#071120" stroke="#B7C7E6" stroke-opacity="0.22"/>
                 <text x="372" y="46" fill="#7D93BA" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="700">NEARBY DEVICE B</text>
                 <rect x="370" y="60" width="160" height="40" rx="5" fill="#040A14" stroke="#B7C7E6" stroke-opacity="0.18"/>
-                <text x="450" y="78" text-anchor="middle" fill="#FFFFFF" font-family="Manrope, Segoe UI, sans-serif" font-size="12" font-weight="700">Python / Textual TUI</text>
+                <text x="450" y="78" text-anchor="middle" fill="#FFFFFF" font-family="Manrope, Segoe UI, sans-serif" font-size="12" font-weight="700">Ratatui / Crossterm TUI</text>
                 <text x="450" y="93" text-anchor="middle" fill="#7D93BA" font-family="ui-monospace, Consolas, monospace" font-size="10">Presentation Layer</text>
 
                 <rect x="370" y="112" width="160" height="44" rx="5" fill="#0A2454" stroke="#FFFFFF" stroke-opacity="0.26"/>
@@ -201,7 +204,7 @@
               </div>
               <div class="hero-spec-cell">
                 <span class="hero-spec-label">Production Frontend</span>
-                <span class="hero-spec-value">Python / Textual</span>
+                <span class="hero-spec-value">Native Rust TUI</span>
               </div>
               <div class="hero-spec-cell">
                 <span class="hero-spec-label">Chat Persistence</span>
@@ -243,8 +246,8 @@
 
               <div class="intro-point">
                 <span class="intro-point-num">03 / STACK</span>
-                <h3>Authoritative Rust core, Textual frontend</h3>
-                <p>In v0.6.0, BitChat ships a standalone pure-Rust production executable (zero CPython) owning the wire protocol, Noise XX cryptography, unified Tokio BLE/LAN transports, host services, and CLI runtime ahead of the v0.7.0 native Rust TUI.</p>
+                <h3>100% Native Rust TUI &amp; Backend</h3>
+                <p>In v0.7.0, BitChat ships as a single standalone Rust binary (3.25 MB on Windows x64, zero Python runtime) combining the Ratatui + Crossterm TUI, wire protocol, Noise XX cryptography, unified Tokio BLE/LAN transports, and native OS host services.</p>
               </div>
 
               <div class="intro-point">
@@ -398,7 +401,7 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
             <span class="feature-ledger-num">01</span>
             <h3 class="feature-ledger-title">Peer-to-Peer Messaging</h3>
             <p class="feature-ledger-desc">
-              Direct encrypted messaging over Noise XX sessions alongside <code>#public</code> channel broadcasts and bounded multi-hop mesh forwarding (TTL 1 to 7). Chat messages are kept strictly in RAM and never written to disk in v0.6.0.
+              Direct encrypted messaging over Noise XX sessions alongside <code>#public</code> channel broadcasts and bounded multi-hop mesh forwarding (TTL 1 to 7). Chat messages are kept strictly in RAM and never written to disk in v0.7.0.
             </p>
             <span class="feature-ledger-tag">Noise XX / TTL 1-7</span>
           </div>
@@ -407,18 +410,18 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
             <span class="feature-ledger-num">02</span>
             <h3 class="feature-ledger-title">Cross-Platform Development</h3>
             <p class="feature-ledger-desc">
-              Tested in CI across Windows 10/11 (x64), Linux (Debian/Ubuntu, AppImage, Flatpak, RPM, Arch PKGBUILD), and macOS (Apple Silicon arm64 wheel &amp; source). Wire protocol framing stays interoperable with <code>bitchat-tui</code>.
+              Built natively in Rust across Windows 10/11 (x64 EXE &amp; MSIX), Linux (Debian/Ubuntu, AppImage, Flatpak, RPM, Arch PKGBUILD), and macOS (Apple Silicon arm64 &amp; Homebrew source). Wire protocol framing stays interoperable with <code>bitchat-tui</code>.
             </p>
             <span class="feature-ledger-tag">Win / Linux / macOS</span>
           </div>
 
           <div class="feature-ledger-row">
             <span class="feature-ledger-num">03</span>
-            <h3 class="feature-ledger-title">Python and Rust</h3>
+            <h3 class="feature-ledger-title">100% Rust-Only</h3>
             <p class="feature-ledger-desc">
-              Rust (<code>rust/bitchat-core</code>) is the authoritative owner of cryptography, binary codecs, mesh routing, BLE/LAN runtimes, local JSON identity hardening, and all six application-logic domains. Python/Textual provides the terminal UI.
+              Rust (<code>rust/bitchat-core</code>, <code>rust/bitchat-tui</code>, and <code>rust/bitchat-cli</code>) owns the entire production stack: interactive Ratatui TUI, cryptography, binary codecs, mesh routing, BLE/LAN runtimes, local JSON identity hardening, and platform host services. Zero Python required.
             </p>
-            <span class="feature-ledger-tag">PyO3 0.29 / Maturin</span>
+            <span class="feature-ledger-tag">Ratatui / Tokio / Zero Python</span>
           </div>
 
           <div class="feature-ledger-row">
@@ -437,10 +440,10 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
       <div class="container">
         <div class="section-header-row">
           <div>
-            <h2 id="arch-heading" class="section-heading">Clear implementation boundaries between Python and Rust.</h2>
+            <h2 id="arch-heading" class="section-heading">Clean layered architecture inside one Rust-only binary.</h2>
           </div>
           <p class="body-copy" style="max-width: 44ch;">
-            Select any layer below to inspect verified module responsibilities and source paths in release <strong>v0.6.0</strong>.
+            Select any layer below to inspect verified module responsibilities and source paths in release <strong>v0.7.0</strong>.
           </p>
         </div>
 
@@ -448,22 +451,22 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
           <div class="arch-stack" role="group" aria-label="BitChat architecture layers">
             <button type="button" class="arch-layer" data-layer="presentation" aria-pressed="false">
               <div class="arch-layer-top">
-                <span class="arch-layer-code">01 / PRESENTATION FRONTEND</span>
-                <span class="arch-layer-lang">Python 3.12+ / Textual</span>
+                <span class="arch-layer-code">01 / NATIVE RUST TUI</span>
+                <span class="arch-layer-lang">Ratatui / Crossterm</span>
               </div>
-              <h3 class="arch-layer-name">Terminal Interface, Screens &amp; CLI</h3>
-              <p class="arch-layer-summary">Home, Connect, Chat, Peers, 8-Category Settings, Commands, System Telemetry, Themes &amp; CLI diagnostics.</p>
+              <h3 class="arch-layer-name">Terminal Interface, Modals &amp; CLI</h3>
+              <p class="arch-layer-summary">Theme-adaptable pixel Home screen, Connect, Chat, Peers, modal 8-Category Settings (with PATH integration), Commands &amp; Telemetry.</p>
             </button>
 
-            <div class="arch-connector">PyO3 0.29 abi3-py312 FFI Boundary</div>
+            <div class="arch-connector">Zero-FFI Bounded Tokio Channels</div>
 
             <button type="button" class="arch-layer" data-layer="ffi" aria-pressed="false">
               <div class="arch-layer-top">
-                <span class="arch-layer-code">02 / EXTENSION BRIDGE</span>
-                <span class="arch-layer-lang">Maturin / _bitchat_core</span>
+                <span class="arch-layer-code">02 / ASYNC SESSION LAYER</span>
+                <span class="arch-layer-lang">AsyncSessionRuntime / Tokio</span>
               </div>
-              <h3 class="arch-layer-name">Fail-Closed Native Core Loader</h3>
-              <p class="arch-layer-summary">Single-crossing native invocations with runtime version parity checks and optional pure-Rust build mode.</p>
+              <h3 class="arch-layer-name">Non-Blocking Pure-Rust Session Actor</h3>
+              <p class="arch-layer-summary">Direct in-process Rust dispatch between bitchat-tui and bitchat-core with zero CPython, zero PyO3, and zero FFI crossings.</p>
             </button>
 
             <div class="arch-connector">Single Authoritative State</div>
@@ -485,7 +488,7 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
                 <span class="arch-layer-lang">WinRT / BlueZ / Tokio / Offline</span>
               </div>
               <h3 class="arch-layer-name">Native BLE, Rust/Tokio LAN &amp; Zero-Radio Offline Mode</h3>
-              <p class="arch-layer-summary">BLE and LAN run independently with failure isolation; experimental Rust TUI prototype stays isolated in prototypes/.</p>
+              <p class="arch-layer-summary">BLE and LAN run independently with failure isolation, truthful transport phase reporting, and resolved WinRT GATT startup recovery.</p>
             </button>
           </div>
 
@@ -532,12 +535,12 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
           <div class="roadmap-row">
             <div>
               <span class="roadmap-stage">Stage 5</span>
-              <span class="roadmap-version">v0.3.4 to v0.6.0</span>
+              <span class="roadmap-version">v0.3.4 to v0.7.0</span>
             </div>
-            <div><span class="roadmap-status roadmap-status--partial">Partially Implemented</span></div>
+            <div><span class="roadmap-status roadmap-status--partial">Partially Verified</span></div>
             <div class="roadmap-body">
               <h3>Native Rust BLE Across Operating Systems</h3>
-              <p>Windows WinRT and Linux BlueZ D-Bus Central + Peripheral drivers are active in production (with pure-Rust MTU fragmentation added in v0.6.0). macOS CoreBluetooth provides truthful hardware/radio capability detection, while native macOS Central/Peripheral GATT parity and physical multi-device RF tests remain pending.</p>
+              <p>Windows WinRT and Linux BlueZ D-Bus Central + Peripheral drivers are implemented in Rust (with WinRT GATT startup race, 35B fragment overhead, ATT reassembly, and Noise XX fixes verified by single-host Windows 11 probes and deterministic integration harnesses in v0.7.0). Physical two-device Windows↔Windows / Windows↔Fedora RF testing and native macOS CoreBluetooth Central/Peripheral parity remain open.</p>
             </div>
           </div>
 
@@ -546,34 +549,22 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
               <span class="roadmap-stage">Rust-Native Transition</span>
               <span class="roadmap-version">v0.6.0</span>
             </div>
-            <div><span class="roadmap-status roadmap-status--active">Active Release</span></div>
+            <div><span class="roadmap-status">Released</span></div>
             <div class="roadmap-body">
               <h3>Standalone Pure-Rust Runtime &amp; Python-Free Distribution</h3>
-              <p>Ships the standalone <code>bitchat</code> Rust executable (<code>rust/bitchat-cli</code>) with zero CPython, zero PyO3, and zero PyInstaller across Windows (<code>.exe</code> / <code>.msix</code>), Linux (<code>.deb</code> / <code>.AppImage</code> / <code>.flatpak</code>), and macOS (<code>arm64 .tar.gz</code>). Consolidates BLE and LAN onto one shared Tokio runtime, adds OS advisory file locking, pure-Rust BLE MTU fragmentation, TOFU persistence, non-blocking <code>AsyncSessionRuntime</code>, and native Rust host services.</p>
+              <p>Delivered the standalone <code>bitchat</code> Rust CLI executable across Windows, Linux, and macOS, unifying BLE and LAN on one shared Tokio runtime with OS advisory file locking, pure-Rust BLE MTU fragmentation, TOFU persistence, and pure-Rust host services.</p>
             </div>
           </div>
 
           <div class="roadmap-row">
             <div>
-              <span class="roadmap-stage">Prototype Archive</span>
-              <span class="roadmap-version">prototypes/rust-frontend/</span>
+              <span class="roadmap-stage">Stage 7 — Stable Release</span>
+              <span class="roadmap-version">v0.7.0</span>
             </div>
-            <div><span class="roadmap-status roadmap-status--partial">Experimental</span></div>
+            <div><span class="roadmap-status roadmap-status--active">Active Release</span></div>
             <div class="roadmap-body">
-              <h3>Isolated Crossterm Native UI Experiment (Not in v0.6.0)</h3>
-              <p>An early Crossterm-only Rust TUI prototype is preserved separately outside the production Cargo workspace for engineering reference. It is not shipped in v0.6.0 installers, WinGet, Linux packages, or macOS archives.</p>
-            </div>
-          </div>
-
-          <div class="roadmap-row">
-            <div>
-              <span class="roadmap-stage">Stage 7</span>
-              <span class="roadmap-version">v0.7.0 (Planned)</span>
-            </div>
-            <div><span class="roadmap-status roadmap-status--planned">Planned</span></div>
-            <div class="roadmap-body">
-              <h3>Official Native Rust TUI (Ratatui + Crossterm)</h3>
-              <p>Dedicated v0.7.0 deliverable building a complete native Rust terminal interface with Ratatui and Crossterm on top of <code>bitchat-core</code>, subject to full visual/functional parity verification and explicit project-owner approval.</p>
+              <h3>100% Rust-Only Stable Release, Native Ratatui TUI &amp; Benchmark Dashboard</h3>
+              <p>Completely retires Python, PyO3, and PyInstaller from production. Ships the native Ratatui + Crossterm TUI (<code>rust/bitchat-tui</code>) embedded inside <code>bitchat</code> with mouse/keyboard parity, theme-adaptable pixel Home screen wordmark, platform-aware PATH/MSIX Settings, truthful LAN transport phase reporting, and reproducible release-mode Rust benchmarks.</p>
             </div>
           </div>
         </div>
@@ -591,14 +582,14 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
 
         <div class="release-banner">
           <div class="release-banner-meta">
-            <span class="chip chip--cobalt">v0.6.0</span>
-            <span class="chip">Rust-Native Standalone / Zero Python Runtime</span>
-            <span class="meta-label">Target Release: <strong style="color:#FFFFFF;">2026-12-15</strong></span>
+            <span class="chip chip--cobalt">v0.7.0 — Stable Release</span>
+            <span class="chip">100% Rust-Only / Embedded Ratatui TUI / Zero Python</span>
+            <span class="meta-label">Target Release: <strong style="color:#FFFFFF;">2026-12-21</strong></span>
             <span class="meta-label">Windows, Linux &amp; macOS Packages</span>
           </div>
           <div class="bitchat-btn-group">
-            <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.6.0" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--sm glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="sm" data-glass-icon="file-check">Release Notes &amp; SHA256SUMS</a>
-            <a href="https://github.com/Java-Mx/bitchat-rustpy/archive/refs/tags/v0.6.0.tar.gz" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="download">Source Archive</a>
+            <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.0" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--sm glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="sm" data-glass-icon="file-check">Release Notes &amp; SHA256SUMS</a>
+            <a href="https://github.com/Java-Mx/bitchat-rustpy/archive/refs/tags/v0.7.0.tar.gz" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="download">Source Archive</a>
           </div>
         </div>
 
@@ -611,7 +602,7 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
               <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary" data-filter="windows">Windows</button>
               <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary" data-filter="linux">Linux</button>
               <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary" data-filter="macos">macOS</button>
-              <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary" data-filter="python">Wheels &amp; Source</button>
+              <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary" data-filter="source">Source</button>
             </div>
           </div>
         </div>
@@ -629,52 +620,52 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
           <tbody>
             <tr data-platform="windows">
               <td data-label="Platform"><strong>Windows x64</strong><br /><span class="meta-label">Windows 10/11 (Unsigned)</span></td>
-              <td data-label="Package"><code class="pkg-filename">BitChat-0.6.0-windows-x64.exe</code><br /><span class="meta-label">Inno Setup · Rust-native</span></td>
-              <td data-label="Size">2.89 MB</td>
-              <td data-label="SHA-256 Checksum"><code class="hash-code">29E47EB462C99A4CED80BEF78F9971F101990FBB925C50C2CDF28BABE34E7769</code></td>
-              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-windows-x64.exe" class="glass-btn glass-btn--sm glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
+              <td data-label="Package"><code class="pkg-filename">BitChat-0.7.0-windows-x64.exe</code><br /><span class="meta-label">Inno Setup · Rust-Only TUI</span></td>
+              <td data-label="Size">CI Release</td>
+              <td data-label="SHA-256 Checksum"><code class="hash-code">Published in v0.7.0 SHA256SUMS.txt upon release</code></td>
+              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.0/BitChat-0.7.0-windows-x64.exe" class="glass-btn glass-btn--sm glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
             </tr>
             <tr data-platform="windows">
               <td data-label="Platform"><strong>Windows x64 MSIX</strong><br /><span class="meta-label">Direct MSIX (Not Store Approved)</span></td>
-              <td data-label="Package"><code class="pkg-filename">BitChat-0.6.0-windows-x64.msix</code><br /><span class="meta-label">Standard-user Rust-native MSIX</span></td>
-              <td data-label="Size">1.07 MB</td>
-              <td data-label="SHA-256 Checksum"><code class="hash-code">5F387767993E83F98C95FAECDEEB2DB6B6F3DEA39A6B39E2936FEDFA67E24CFE</code></td>
-              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-windows-x64.msix" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
+              <td data-label="Package"><code class="pkg-filename">BitChat-0.7.0-windows-x64.msix</code><br /><span class="meta-label">Standard-user Rust-Only MSIX</span></td>
+              <td data-label="Size">CI Release</td>
+              <td data-label="SHA-256 Checksum"><code class="hash-code">Published in v0.7.0 SHA256SUMS.txt upon release</code></td>
+              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.0/BitChat-0.7.0-windows-x64.msix" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
             </tr>
             <tr data-platform="linux">
               <td data-label="Platform"><strong>Linux Debian / Ubuntu</strong><br /><span class="meta-label">amd64</span></td>
-              <td data-label="Package"><code class="pkg-filename">bitchat_0.6.0_amd64.deb</code><br /><span class="meta-label">Native .deb · Rust-native</span></td>
-              <td data-label="Size">1.46 MB</td>
-              <td data-label="SHA-256 Checksum"><code class="hash-code">58B44BB84B12CAC43D3828E6FAECBC22C6B8C1678547BC1932C691D0DB45DBB8</code></td>
-              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat_0.6.0_amd64.deb" class="glass-btn glass-btn--sm glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
+              <td data-label="Package"><code class="pkg-filename">bitchat_0.7.0_amd64.deb</code><br /><span class="meta-label">Native .deb · Rust-Only TUI</span></td>
+              <td data-label="Size">CI Release</td>
+              <td data-label="SHA-256 Checksum"><code class="hash-code">Published in v0.7.0 SHA256SUMS.txt upon release</code></td>
+              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.0/bitchat_0.7.0_amd64.deb" class="glass-btn glass-btn--sm glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
             </tr>
             <tr data-platform="linux">
               <td data-label="Platform"><strong>Linux Portable</strong><br /><span class="meta-label">x86_64</span></td>
-              <td data-label="Package"><code class="pkg-filename">BitChat-0.6.0-x86_64.AppImage</code><br /><span class="meta-label">Standalone Rust-native AppImage</span></td>
-              <td data-label="Size">1.83 MB</td>
-              <td data-label="SHA-256 Checksum"><code class="hash-code">6A51DC3DCFBEF1C0030BE38D6DDB20FD1885B88E222F59854FB3FF07C6A3867F</code></td>
-              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-x86_64.AppImage" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
+              <td data-label="Package"><code class="pkg-filename">BitChat-0.7.0-x86_64.AppImage</code><br /><span class="meta-label">Standalone Rust-Only AppImage</span></td>
+              <td data-label="Size">CI Release</td>
+              <td data-label="SHA-256 Checksum"><code class="hash-code">Published in v0.7.0 SHA256SUMS.txt upon release</code></td>
+              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.0/BitChat-0.7.0-x86_64.AppImage" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
             </tr>
             <tr data-platform="linux">
               <td data-label="Platform"><strong>Linux Flatpak</strong><br /><span class="meta-label">x86_64</span></td>
-              <td data-label="Package"><code class="pkg-filename">io.github.java_mx.bitchat.flatpak</code><br /><span class="meta-label">Sandboxed Rust-native bundle</span></td>
-              <td data-label="Size">1.38 MB</td>
-              <td data-label="SHA-256 Checksum"><code class="hash-code">EBA45B8842F02AA365A3838307C0F43518E4BAB0F61CF700F8337F53647BA944</code></td>
-              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/io.github.java_mx.bitchat.flatpak" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
+              <td data-label="Package"><code class="pkg-filename">io.github.java_mx.bitchat.flatpak</code><br /><span class="meta-label">Sandboxed Rust-Only bundle</span></td>
+              <td data-label="Size">CI Release</td>
+              <td data-label="SHA-256 Checksum"><code class="hash-code">Published in v0.7.0 SHA256SUMS.txt upon release</code></td>
+              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.0/io.github.java_mx.bitchat.flatpak" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
             </tr>
             <tr data-platform="macos">
               <td data-label="Platform"><strong>macOS Apple Silicon</strong><br /><span class="meta-label">arm64 (LAN &amp; Offline)</span></td>
-              <td data-label="Package"><code class="pkg-filename">BitChat-0.6.0-macos-arm64.tar.gz</code><br /><span class="meta-label">Standalone Rust binary</span></td>
-              <td data-label="Size">907.23 KB</td>
-              <td data-label="SHA-256 Checksum"><code class="hash-code">99C68C40E10D9FF3565AA94DC71B392828CEC519CD6FC8F8783E9AE6AFFF3E42</code></td>
-              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-macos-arm64.tar.gz" class="glass-btn glass-btn--sm glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
+              <td data-label="Package"><code class="pkg-filename">BitChat-0.7.0-macos-arm64.tar.gz</code><br /><span class="meta-label">Standalone Rust-Only binary</span></td>
+              <td data-label="Size">CI Release</td>
+              <td data-label="SHA-256 Checksum"><code class="hash-code">Published in v0.7.0 SHA256SUMS.txt upon release</code></td>
+              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.0/BitChat-0.7.0-macos-arm64.tar.gz" class="glass-btn glass-btn--sm glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
             </tr>
-            <tr data-platform="python">
-              <td data-label="Platform"><strong>Source Distribution</strong><br /><span class="meta-label">Rust 1.80+ Workspace</span></td>
-              <td data-label="Package"><code class="pkg-filename">bitchat-0.6.0.tar.gz</code><br /><span class="meta-label">Full Rust + compatibility source</span></td>
-              <td data-label="Size">527.88 KB</td>
-              <td data-label="SHA-256 Checksum"><code class="hash-code">B179954F8B6CAA3BB95B0BC20ADB7075503B442FA8B2CD7845CB13CA3E0241E5</code></td>
-              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/bitchat-0.6.0.tar.gz" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
+            <tr data-platform="source">
+              <td data-label="Platform"><strong>Source Archive</strong><br /><span class="meta-label">Rust 1.85+ Cargo Workspace</span></td>
+              <td data-label="Package"><code class="pkg-filename">v0.7.0.tar.gz</code><br /><span class="meta-label">100% Rust workspace source</span></td>
+              <td data-label="Size">Source</td>
+              <td data-label="SHA-256 Checksum"><code class="hash-code">GitHub Tag Archive</code></td>
+              <td data-label="Action"><a href="https://github.com/Java-Mx/bitchat-rustpy/archive/refs/tags/v0.7.0.tar.gz" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="sm" data-glass-icon="download">Download</a></td>
             </tr>
           </tbody>
         </table>
@@ -691,7 +682,7 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
               <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-copy="winget install bitchat-rustpy">Copy</button>
             </div>
             <code class="cli-cmd">winget install bitchat-rustpy</code>
-            <p class="cli-note">Installs the published WinGet package (<code>Java-Mx.BitChat</code>; v0.6.0 manifest submitted in microsoft/winget-pkgs#507284).</p>
+            <p class="cli-note">Installs the WinGet package (<code>Java-Mx.BitChat</code>; v0.7.0 manifests prepared for upstream submission upon release).</p>
           </div>
 
           <div class="cli-box">
@@ -706,9 +697,9 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
           <div class="cli-box">
             <div class="cli-box-head">
               <span class="cli-box-label">Linux / Debian &amp; Ubuntu</span>
-              <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-copy="sudo apt install ./bitchat_0.6.0_amd64.deb">Copy</button>
+              <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-copy="sudo apt install ./bitchat_0.7.0_amd64.deb">Copy</button>
             </div>
-            <code class="cli-cmd">sudo apt install ./bitchat_0.6.0_amd64.deb</code>
+            <code class="cli-cmd">sudo apt install ./bitchat_0.7.0_amd64.deb</code>
             <p class="cli-note">Installs the native amd64 package with desktop entry and hicolor icons.</p>
           </div>
 
@@ -790,7 +781,7 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
             <ul class="doc-list">
               <li>
                 <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">
-                  <span class="doc-list-title">Hybrid Python + Rust System Architecture</span>
+                  <span class="doc-list-title">Rust-Only Native System Architecture</span>
                   <span class="doc-list-meta">
                     <span class="doc-list-path">docs/ARCHITECTURE.md</span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
@@ -852,7 +843,7 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
             </p>
             <div class="bitchat-btn-group" style="margin-top:26px;">
               <a href="https://github.com/Java-Mx/bitchat-rustpy/issues/new" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--lg glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="lg" data-glass-icon="arrow-up-right">Submit Field Report</a>
-              <a href="downloads.html" class="glass-btn glass-btn--lg glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="lg" data-glass-icon="download">Get v0.6.0 Build</a>
+              <a href="downloads.html" class="glass-btn glass-btn--lg glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="lg" data-glass-icon="download">Get v0.7.0 Build</a>
             </div>
           </div>
 
@@ -860,7 +851,7 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
             <ul class="alpha-checklist">
               <li>
                 <strong>1. Install on two or more devices</strong>
-                <span>Use the Windows installer or MSIX, Linux <code>.deb</code>/AppImage/Flatpak, or macOS standalone archive from v0.6.0. No account registration or external portal is required.</span>
+                <span>Use the Windows installer or MSIX, Linux <code>.deb</code>/AppImage/Flatpak, or macOS standalone archive from v0.7.0. No account registration or external portal is required.</span>
               </li>
               <li>
                 <strong>2. Capture baseline diagnostics</strong>
@@ -884,15 +875,15 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
       <div class="container">
         <div class="asymmetric-split">
           <div>
-            <h2 id="contrib-heading" class="section-heading">Built in the open with Rust and Python.</h2>
+            <h2 id="contrib-heading" class="section-heading">Built in the open with 100% Native Rust.</h2>
             <p class="body-copy">
-              Contributions are welcome across Rust transport drivers (especially macOS CoreBluetooth Central/Peripheral parity), Windows/Linux BLE edge cases, Textual UX refinements, security review, and Stage 7 planning.
+              Contributions are welcome across Rust transport drivers (especially macOS CoreBluetooth Central/Peripheral parity and physical two-device BLE testing), Ratatui TUI accessibility, security review, and packaging.
             </p>
           </div>
 
           <div>
             <div class="callout">
-              <strong>Local Development Verification:</strong> Every pull request runs <code>cargo fmt</code>, <code>cargo clippy -D warnings</code>, 92 Rust workspace tests (including the <code>snow</code> Noise XX oracle, <code>proptest</code>, and fuzz-corpus replay), <code>ruff</code>, <code>pyright</code>, and 1,400+ Python tests across Linux, Windows, and macOS.
+              <strong>Local Development Verification:</strong> Every pull request runs <code>cargo fmt --check</code>, <code>cargo clippy --workspace --all-targets -- -D warnings</code>, and 149+ Rust workspace tests (including the <code>snow</code> Noise XX oracle, <code>proptest</code>, fuzz-corpus replay, LAN state accuracy, and Ratatui TUI regression suites) across Windows, Linux, and macOS.
             </div>
 
             <div class="contrib-links">
@@ -917,7 +908,7 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
             <img src="assets/branding/bitchat-pixel-wordmark-dark.svg" alt="BitChat" width="108" height="12" class="brand-wordmark brand-wordmark--footer" />
           </a>
           <p>
-            Open-source decentralised peer-to-peer messaging built with Python and Rust for direct communication over Bluetooth Low Energy and local networks. Zero central servers. Zero telemetry.
+            Open-source 100% native Rust decentralised peer-to-peer terminal messaging for direct communication over Bluetooth Low Energy and local networks. Zero central servers. Zero Python. Zero telemetry.
           </p>
         </div>
 
@@ -925,6 +916,7 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
           <p class="footer-col-title">Project</p>
           <ul class="footer-links">
             <li><a href="index.html">Overview</a></li>
+            <li><a href="performance.html">Performance Benchmarks</a></li>
             <li><a href="downloads.html">Releases &amp; Downloads</a></li>
             <li><a href="roadmap.html">Roadmap</a></li>
             <li><a href="about.html">About Architecture</a></li>
@@ -953,7 +945,7 @@ macOS Status : CoreBluetooth capability probe + Bleak Central (Peripheral unimpl
       </div>
 
       <div class="footer-bottom">
-        <span>BitChat RustPy v0.6.0 — MIT License — Local-First P2P</span>
+        <span>BitChat v0.7.0 — Stable Release (Rust-Only) — MIT License — Local-First P2P</span>
         <span>&copy; 2026 Java-Mx &amp; BitChat Contributors</span>
       </div>
     </div>

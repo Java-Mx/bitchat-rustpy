@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Security &amp; Cryptography — BitChat v0.6.0</title>
-  <meta name="description" content="BitChat v0.6.0 security model: Noise_XX_25519_ChaChaPoly_SHA256 handshakes, Win32 DACL / POSIX 0600 identity protection, known limitations, and private vulnerability disclosure." />
+  <title>Security &amp; Cryptography — BitChat v0.7.0</title>
+  <meta name="description" content="BitChat v0.7.0 security model: Noise_XX_25519_ChaChaPoly_SHA256 handshakes, Win32 DACL / POSIX 0600 identity protection, known limitations, and private vulnerability disclosure." />
   <link rel="canonical" href="https://java-mx.github.io/bitchat-rustpy/security.html" />
   <link rel="icon" type="image/svg+xml" href="assets/img/brand/Bitchat-Icon-Framed.svg" />
   <link rel="alternate icon" type="image/x-icon" href="assets/img/brand/bitchat.ico" />
@@ -21,7 +21,7 @@
     <div class="container nav-inner">
       <a href="index.html" class="brand-link" aria-label="BitChat Home">
         <img src="assets/branding/bitchat-pixel-navbar-dark.svg" alt="BitChat" width="108" height="12" class="brand-wordmark" />
-        <span class="brand-badge">v0.6.0</span>
+        <span class="brand-badge">v0.7.0</span>
       </a>
       <nav aria-label="Primary Navigation">
         <ul class="nav-links">
@@ -29,6 +29,7 @@
           <li><a href="index.html#how-it-works">How It Works</a></li>
           <li><a href="index.html#features">Features</a></li>
           <li><a href="index.html#architecture">Architecture</a></li>
+          <li><a href="performance.html">Performance</a></li>
           <li><a href="roadmap.html">Roadmap</a></li>
         </ul>
       </nav>
@@ -36,7 +37,7 @@
         <div class="nav-desktop-actions">
           <a href="docs.html" class="glass-btn glass-btn--md glass-btn--primary active" data-glass-docs-menu>Documentation</a>
           <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.6.0</a>
+          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
         </div>
         <div class="mobile-menu-slot" data-glass-menu-toggle>
           <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary glass-btn--icon" aria-label="Open navigation menu" aria-expanded="false">
@@ -50,6 +51,7 @@
     <div class="mobile-nav" aria-label="Mobile Navigation">
       <ul>
         <li><a href="index.html">Overview</a></li>
+        <li><a href="performance.html">Performance</a></li>
         <li><a href="downloads.html">Downloads</a></li>
         <li><a href="docs.html">Documentation</a></li>
         <li><a href="roadmap.html">Roadmap</a></li>
@@ -58,7 +60,7 @@
       </ul>
       <div class="mobile-nav-actions">
         <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.6.0</a>
+        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
       </div>
     </div>
   </header>
@@ -97,7 +99,7 @@
             <li><strong>Fuzzing &amp; Property Testing:</strong> 20 <code>proptest</code> suites and 8 libFuzzer corpora replayed continuously in CI.</li>
           </ul>
 
-          <h2>2. Local Key Storage &amp; v0.6.0 Hardening</h2>
+          <h2>2. Local Key Storage &amp; v0.7.0 Hardening</h2>
           <ul>
             <li><strong>POSIX (Linux &amp; macOS):</strong> <code>~/.bitchat/identity.json</code> is created with <code>0600</code> permissions prior to writing private keys.</li>
             <li><strong>Windows:</strong> Applied pre-write via native Win32 <code>SetNamedSecurityInfoW</code> (<code>DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION</code>) scoped strictly to the current process user SID — zero <code>icacls</code> subprocesses and zero <code>%USERNAME%</code> environment trust.</li>
@@ -109,7 +111,7 @@
           <ul>
             <li><strong>Unencrypted At-Rest Keys:</strong> Persistent <code>identity.json</code> files are protected by OS user-account permissions, not a user passphrase.</li>
             <li><strong>Outer Metadata Visibility:</strong> Nearby BLE scanners and local LAN peers can observe outer packet headers, discovery beacons, and <code>#public</code> channel broadcasts.</li>
-            <li><strong>Unsigned Windows Installer:</strong> <code>BitChat-0.6.0-windows-x64.exe</code> is <code>NotSigned</code>; verify integrity using <code>SHA256SUMS.txt</code>.</li>
+            <li><strong>Unsigned Windows Installer:</strong> <code>BitChat-0.7.0-windows-x64.exe</code> is <code>NotSigned</code>; verify integrity using <code>SHA256SUMS.txt</code>.</li>
           </ul>
 
           <p>Read the complete <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.5.0-SECURITY-AND-SEVERITY-AUDIT.md" target="_blank" rel="noopener noreferrer">v0.5.0 Security &amp; Severity Audit</a> and <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/security/THREAT_MODEL.md" target="_blank" rel="noopener noreferrer">Threat Model</a> in the repository.</p>
@@ -121,7 +123,7 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top:0;">
-        <span>BitChat Security Policy v0.6.0 — Private Advisory Reporting — MIT License</span>
+        <span>BitChat Security Policy v0.7.0 — Private Advisory Reporting — MIT License</span>
         <nav class="footer-inline-links" aria-label="Footer navigation">
           <a href="index.html">Home</a>
           <a href="downloads.html">Downloads</a>

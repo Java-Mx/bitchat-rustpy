@@ -17,6 +17,7 @@ import { createRoot } from 'react-dom/client'
 import CrystalizedBall from '@/components/CrystalizedBall.jsx'
 import GhostCursor from '@/components/effects/GhostCursor.jsx'
 import ParticleText from '@/components/ParticleText.jsx'
+import PerformanceDials from '@/components/PerformanceDials'
 import { setGlassTempo } from '@/components/liquid-glass/engine'
 import { GlassActionButton } from '@/components/liquid-glass/glass-action-button'
 import { GlassButton, type GlassButtonSize } from '@/components/liquid-glass/glass-button'
@@ -489,8 +490,14 @@ function DesktopDocsGlassMenu({ isActive }: { isActive: boolean }) {
               Windows x64 MSIX (.msix)
             </GlassMenuItem>
           )}
+          <GlassMenuItem onSelect={() => navigateTo('performance.html')}>
+            Performance Benchmarks
+          </GlassMenuItem>
           <GlassMenuItem onSelect={() => navigateTo('security.html')}>
             Security &amp; Cryptography
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo('performance.html')}>
+            Performance
           </GlassMenuItem>
           <GlassMenuItem onSelect={() => navigateTo('roadmap.html')}>
             Engineering Roadmap
@@ -663,6 +670,9 @@ function MobileNavigationGlassMenu() {
           <GlassMenuItem onSelect={() => navigateTo(sectionHref('#architecture'))}>
             Architecture
           </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo('performance.html')}>
+            Performance
+          </GlassMenuItem>
           <GlassMenuItem onSelect={() => navigateTo('roadmap.html')}>
             Roadmap
           </GlassMenuItem>
@@ -677,6 +687,9 @@ function MobileNavigationGlassMenu() {
           )}
           <GlassMenuItem onSelect={() => navigateTo('docs.html')}>
             Documentation Hub
+          </GlassMenuItem>
+          <GlassMenuItem onSelect={() => navigateTo('performance.html')}>
+            Performance Benchmarks
           </GlassMenuItem>
           <GlassMenuItem onSelect={() => navigateTo('security.html')}>
             Security Policy
@@ -1270,6 +1283,19 @@ function upgradeParticleTextShowcase() {
   )
 }
 
+function upgradePerformanceDials() {
+  const host = document.getElementById('bitchat-performance-dials')
+  if (!host || host.dataset.glassMounted === 'true') return
+  host.dataset.glassMounted = 'true'
+  host.setAttribute('data-glass-skip', '')
+  const dataUrl = host.dataset.benchmarksUrl || 'assets/data/benchmarks-v0.7.0.json'
+  createRoot(host).render(
+    <StrictMode>
+      <PerformanceDials dataUrl={dataUrl} />
+    </StrictMode>
+  )
+}
+
 function mountAll() {
   // Unify all Liquid Glass controls (menus, selects, buttons, tabs) to crisp 250ms/200ms tempo
   setGlassTempo('quick')
@@ -1280,10 +1306,11 @@ function mountAll() {
   // 1. Style sticky floating header with GPU-composited frosted Liquid Glass
   upgradeStickyHeaderLiquidGlass()
 
-  // 2. Mount single global foreground GhostCursor (desktop fine-pointer only), Hero CrystalizedBall, and ParticleText
+  // 2. Mount single global foreground GhostCursor (desktop fine-pointer only), Hero CrystalizedBall, ParticleText, and PerformanceDials
   upgradeGlobalGhostCursor()
   upgradeHeroBall()
   upgradeParticleTextShowcase()
+  upgradePerformanceDials()
 
   // 3. Mount unified Liquid Glass navigation menus, buttons, tabs, inputs, and download selector
   upgradeDesktopDocsMenu()
