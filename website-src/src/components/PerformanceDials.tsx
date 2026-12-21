@@ -68,13 +68,23 @@ export function PerformanceDials({ dataUrl }: { dataUrl: string }) {
     )
   }
 
+  const shortOs = dataset.environment.os.includes('Windows 11')
+    ? 'Windows 11 x64'
+    : dataset.environment.os.split(' ').slice(0, 2).join(' ')
+  const shortRustc = dataset.environment.rustc.split(' (')[0]
+
   return (
     <div className="perf-dials-shell">
       <div className="perf-dials-toolbar">
-        <div className="perf-dials-env">
-          <span className="chip chip--cobalt">Release Build ({dataset.environment.build_profile})</span>
-          <span className="chip">{dataset.environment.os} ({dataset.environment.arch})</span>
-          <span className="chip">{dataset.environment.rustc}</span>
+        <div className="perf-dials-env" aria-label="Benchmark build environment">
+          <span className="perf-env-meta" title={dataset.environment.build_profile}>
+            <span className="perf-env-dot" aria-hidden="true" />
+            <strong>Release</strong>
+            <span className="perf-env-sep" aria-hidden="true">·</span>
+            <span title={`${dataset.environment.os} (${dataset.environment.arch})`}>{shortOs}</span>
+            <span className="perf-env-sep" aria-hidden="true">·</span>
+            <code title={dataset.environment.rustc}>{shortRustc}</code>
+          </span>
         </div>
         <GlassButton
           type="button"

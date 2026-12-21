@@ -2265,7 +2265,41 @@
   .perf-dials-env {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
+  }
+
+  .perf-env-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    color: var(--color-pale);
+  }
+
+  .perf-env-meta strong {
+    color: var(--color-white);
+    font-weight: 700;
+  }
+
+  .perf-env-meta code {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: #9EC5FF;
+  }
+
+  .perf-env-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #58A6FF;
+    box-shadow: 0 0 8px rgba(88, 166, 255, 0.7);
+    flex-shrink: 0;
+  }
+
+  .perf-env-sep {
+    color: rgba(183, 199, 230, 0.35);
   }
 
   .perf-dials-grid {
@@ -2523,6 +2557,106 @@
   .perf-table td.rust-highlight {
     color: #FFFFFF;
     font-weight: 700;
+  }
+
+  .perf-kv-list {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid rgba(183, 199, 230, 0.12);
+  }
+
+  .perf-kv-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(183, 199, 230, 0.08);
+    font-size: 13.5px;
+  }
+
+  .perf-kv-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .perf-kv-row dt {
+    color: var(--color-muted);
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .perf-kv-row dd {
+    margin: 0;
+    color: var(--color-white);
+    text-align: right;
+    overflow-wrap: break-word;
+  }
+
+  .perf-repro-bar {
+    margin-top: 18px;
+    padding: 22px 24px;
+    border-radius: 18px;
+    background: linear-gradient(165deg, rgba(10, 28, 60, 0.64) 0%, rgba(4, 11, 24, 0.92) 100%);
+    border: 1px solid rgba(183, 199, 230, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(2, 6, 13, 0.28);
+    backdrop-filter: blur(14px) saturate(1.35);
+    -webkit-backdrop-filter: blur(14px) saturate(1.35);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .perf-repro-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .perf-repro-head h3 {
+    margin: 0 0 4px;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--color-white);
+  }
+
+  .perf-repro-head p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--color-pale);
+    max-width: 58ch;
+  }
+
+  .perf-repro-cmd-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .perf-repro-cmd-row .cli-cmd {
+    flex: 1;
+    min-width: 0;
+  }
+
+  @media (max-width: 640px) {
+    .perf-kv-row {
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .perf-kv-row dd {
+      text-align: left;
+    }
+
+    .perf-repro-cmd-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
   }
 
   .perf-note-box {

@@ -356,19 +356,69 @@
       </div>
     </section>
 
-    <section class="band band--void">
+    <section id="methodology" class="band band--void">
       <div class="container">
-        <div class="perf-note-box">
-          <h3 style="margin-top:0;color:#FFFFFF;">Methodology, Limitations &amp; Reproducibility</h3>
-          <ul style="margin:10px 0 16px 18px;padding:0;display:flex;flex-direction:column;gap:8px;">
-            <li><strong>Test Machine:</strong> 12th Gen Intel(R) Core(TM) i7-1250U, Microsoft Windows 11 Home Single Language (AMD64), <code>rustc 1.99.1 (58cf8f9c3 2026-10-13)</code>, Cargo <code>--release</code> profile (<code>opt-level = 3</code>, <code>lto = "thin"</code>, <code>codegen-units = 1</code>, <code>strip = "symbols"</code>).</li>
-            <li><strong>Single-Machine Scope:</strong> Throughput and latency numbers reflect one laptop under local CPU/thermal conditions and are not universal guarantees across hardware or over-the-air BLE radios.</li>
-            <li><strong>Historical Citations:</strong> Pure Python and Python+Rust hybrid values come from the published <code>v0.3.3</code> report (same OS/arch class, earlier CPU thermal state and compiler version). Minor differences in isolated microbenchmarks (such as AEAD or StreamFramer) reflect normal single-machine thermal/clock variance and updated Rust crate hardening in <code>v0.7.0</code>.</li>
-            <li><strong>Reproduce Locally:</strong> Run <code>cargo run --release -p bitchat-core --example bench_v070</code> from the repository root.</li>
-          </ul>
-          <div class="bitchat-btn-group">
-            <a href="assets/data/benchmarks-v0.7.0.json" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md">Raw Benchmark JSON</a>
-            <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md">Read Methodology Report</a>
+        <div class="section-header" style="margin-bottom: 24px;">
+          <span class="eyebrow">Verification &amp; Reproducibility</span>
+          <h2>Methodology, Scope &amp; Local Reproduction</h2>
+          <p class="muted-copy">
+            Every v0.7.0 measurement is reproducible directly from the Cargo workspace using the release benchmark harness, with explicit separation between live Rust executions and cited historical baselines.
+          </p>
+        </div>
+
+        <div class="perf-arch-grid">
+          <article class="perf-arch-card">
+            <div class="perf-arch-card-head">
+              <h3>Test Environment &amp; Profile</h3>
+              <span class="chip chip--cobalt">Release Build</span>
+            </div>
+            <dl class="perf-kv-list">
+              <div class="perf-kv-row">
+                <dt>Processor</dt>
+                <dd>12th Gen Intel Core i7-1250U</dd>
+              </div>
+              <div class="perf-kv-row">
+                <dt>Operating System</dt>
+                <dd>Windows 11 Home (x86_64)</dd>
+              </div>
+              <div class="perf-kv-row">
+                <dt>Toolchain</dt>
+                <dd><code>rustc 1.99.1</code> (2026-10-13)</dd>
+              </div>
+              <div class="perf-kv-row">
+                <dt>Cargo Profile</dt>
+                <dd><code>opt-level=3</code>, thin LTO, <code>codegen-units=1</code>, stripped</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="perf-arch-card">
+            <div class="perf-arch-card-head">
+              <h3>Scope &amp; Baseline Transparency</h3>
+              <span class="chip">Honest Scope</span>
+            </div>
+            <ul class="perf-spec-list" style="border-top:0;padding-top:0;margin-top:0;">
+              <li><strong>Single-Machine Scope:</strong> Latency and loopback throughput reflect one laptop under local CPU/thermal conditions and are not universal guarantees across hardware or over-the-air BLE radios.</li>
+              <li><strong>Historical Citations (<code>v0.3.3</code>):</strong> Pure Python and PyO3 hybrid figures are cited verbatim from the archived v0.3.3 report (same OS/arch class, earlier compiler and thermal state). Small deltas on isolated loops (e.g. AEAD, StreamFramer) reflect thermal variance and stricter v0.7.0 validation hardening.</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="perf-repro-bar">
+          <div class="perf-repro-head">
+            <div>
+              <h3>Reproduce Locally</h3>
+              <p>Run the release benchmark harness from the repository root to regenerate microbenchmarks and loopback throughput numbers on your own hardware.</p>
+            </div>
+            <div class="bitchat-btn-group">
+              <a href="assets/data/benchmarks-v0.7.0.json" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md">Raw Benchmark JSON</a>
+              <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md">Read Methodology Report</a>
+            </div>
+          </div>
+
+          <div class="perf-repro-cmd-row">
+            <code class="cli-cmd">cargo run --release -p bitchat-core --example bench_v070</code>
+            <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary" data-glass-copy="cargo run --release -p bitchat-core --example bench_v070">Copy</button>
           </div>
         </div>
       </div>
