@@ -54,7 +54,7 @@ pub(crate) fn macos_fd_creation_guard() -> std::sync::RwLockReadGuard<'static, (
 
 /// Run a child command safely without racing non-atomic socket `FD_CLOEXEC`
 /// creation on macOS.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "linux")))]
 pub(crate) fn run_command_output_cloexec_safe(
     cmd: &mut std::process::Command,
 ) -> std::io::Result<std::process::Output> {
