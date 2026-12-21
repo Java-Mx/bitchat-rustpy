@@ -109,7 +109,7 @@ checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
 
 [[package]]
 name = "bitchat-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bitchat-core",
  "bitchat-tui",
@@ -118,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "bitchat-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aes-gcm",
  "chacha20poly1305",
@@ -145,14 +145,14 @@ dependencies = [
 
 [[package]]
 name = "bitchat-fw-helper"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "windows",
 ]
 
 [[package]]
 name = "bitchat-tui"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bitchat-core",
  "chrono",

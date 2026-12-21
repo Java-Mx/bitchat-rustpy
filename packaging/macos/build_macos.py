@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BitChat macOS Native Rust Distribution Builder (v0.6.0).
+"""BitChat macOS Native Rust Distribution Builder (v0.7.0).
 
 Builds a standalone macOS Apple Silicon (arm64) or Intel (x86_64) native binary
 via Cargo (`bitchat-cli`, zero CPython / PyO3 runtime) and packages a verified
@@ -50,7 +50,6 @@ def build_macos_archive(arch: str | None = None, skip_build: bool = False) -> Pa
             str(REPO_ROOT / "Cargo.toml"),
             "-p",
             "bitchat-cli",
-            "--no-default-features",
         ]
         res = subprocess.run(cmd, cwd=str(REPO_ROOT), check=False)
         if res.returncode != 0:

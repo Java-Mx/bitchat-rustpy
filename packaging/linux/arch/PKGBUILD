@@ -1,6 +1,6 @@
 # Maintainer: Java-Mx <https://github.com/Java-Mx/bitchat-rustpy>
 pkgname=bitchat-rustpy
-pkgver=0.6.0
+pkgver=0.7.0
 pkgrel=1
 pkgdesc="Decentralized, encrypted peer-to-peer mesh chat over Bluetooth Low Energy and LAN/Wi-Fi (standalone Rust-native binary)"
 arch=('x86_64')
@@ -25,12 +25,12 @@ sha256sums=('SKIP')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"
-  cargo build --release --locked --manifest-path Cargo.toml -p bitchat-cli --no-default-features
+  cargo build --release --locked --manifest-path Cargo.toml -p bitchat-cli
 }
 
 check() {
   cd "${srcdir}/${pkgname}-${pkgver}"
-  cargo test --workspace --no-default-features
+  cargo test --workspace
 }
 
 package() {

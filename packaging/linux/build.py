@@ -88,7 +88,6 @@ def build_rust_native_binary() -> Path:
         str(REPO_ROOT / "Cargo.toml"),
         "-p",
         "bitchat-cli",
-        "--no-default-features",
     ]
     result = subprocess.run(cmd, cwd=str(REPO_ROOT), check=False)
     if result.returncode != 0:

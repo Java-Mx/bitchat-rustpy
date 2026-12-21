@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.28.0.schema.json
 
 PackageIdentifier: Java-Mx.BitChat
-PackageVersion: 0.6.0
+PackageVersion: 0.7.0
 PackageLocale: en-US
 Publisher: Java-Mx
 PublisherUrl: https://github.com/Java-Mx
@@ -13,8 +13,8 @@ LicenseUrl: https://github.com/Java-Mx/bitchat-rustpy/blob/main/LICENSE
 Copyright: Copyright (c) BitChat Contributors
 ShortDescription: Decentralized encrypted peer-to-peer mesh terminal chat client built in native Rust (zero Python runtime)
 Description: |-
-  BitChat RustPy is a standalone, native Rust decentralized, end-to-end encrypted peer-to-peer mesh chat application operating over Bluetooth Low Energy (BLE) and local area networks (LAN).
-  Powered by Rust (WinRT BLE, Tokio LAN, Noise XX, multi-hop mesh routing, Win32 protected DACL identity storage), it requires no Python runtime, servers, or accounts.
+  BitChat v0.7.0 is a 100% native Rust decentralized, end-to-end encrypted peer-to-peer mesh terminal chat application operating over Bluetooth Low Energy (BLE) and local area networks (LAN).
+  Powered by Rust (Ratatui/Crossterm TUI, WinRT BLE, Tokio LAN, Noise XX, multi-hop mesh routing, Win32 protected DACL identity storage), it requires no Python runtime, servers, or accounts.
 Moniker: bitchat-rustpy
 Tags:
   - bitchat
@@ -27,14 +27,18 @@ Tags:
   - p2p
   - rust
   - terminal
+  - tui
   - cli
-ReleaseNotesUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.6.0
+ReleaseNotesUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.0
 Installers:
   - Architecture: x64
     InstallerType: inno
     Scope: user
-    InstallerUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.6.0/BitChat-0.6.0-windows-x64.exe
-    InstallerSha256: 29E47EB462C99A4CED80BEF78F9971F101990FBB925C50C2CDF28BABE34E7769
+    InstallerUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.0/BitChat-0.7.0-windows-x64.exe
+    InstallerSha256: PENDING_WINDOWS_CI_BUILD_SHA256
     UpgradeBehavior: install
+    InstallerSwitches:
+      Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+      SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART
 ManifestType: singleton
 ManifestVersion: 1.28.0

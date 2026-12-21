@@ -1,5 +1,5 @@
 Name:           bitchat
-Version:        0.6.0
+Version:        0.7.0
 Release:        1%{?dist}
 Summary:        Decentralized encrypted peer-to-peer BLE and LAN mesh terminal chat
 
@@ -27,7 +27,7 @@ standalone native Rust runtime with zero Python runtime dependency.
 %autosetup -n bitchat-rustpy-%{version}
 
 %build
-cargo build --release --manifest-path Cargo.toml -p bitchat-cli --no-default-features
+cargo build --release --manifest-path Cargo.toml -p bitchat-cli
 
 %install
 install -Dm755 target/release/bitchat %{buildroot}%{_bindir}/bitchat
@@ -74,6 +74,8 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/bitchat.svg
 
 %changelog
+* Mon Dec 21 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.7.0-1
+- Rust-only Stable Release (v0.7.0): Complete retirement of Python production runtime, PyO3, and PyInstaller; full native Rust Ratatui/Crossterm TUI with mouse/keyboard parity and theme-adaptable pixel wordmark; resolved Windows WinRT GATT Peripheral and Noise XX reliability defects; added platform-aware PATH/MSIX integration in Settings and truthful LAN transport phase reporting
 * Tue Dec 15 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.6.0-1
 - Rust-native transition release (v0.6.0): standalone Rust executable (bitchat-cli) with zero Python runtime dependency, unified Tokio runtime, cross-runtime OS advisory file locking, pure-Rust BLE MTU fragmentation, TOFU persistence, non-blocking AsyncSessionRuntime, and Python-free cross-platform installers
 * Mon Dec 14 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.5.1-1

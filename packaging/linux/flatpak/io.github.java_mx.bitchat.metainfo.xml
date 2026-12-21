@@ -28,6 +28,11 @@
     <binary>bitchat</binary>
   </provides>
   <releases>
+    <release version="0.7.0" date="2026-12-21">
+      <description>
+        <p>Rust-only Stable Release (v0.7.0): Fully native Rust BitChat application with embedded Ratatui/Crossterm TUI and complete retirement of Python production runtime, PyO3 bindings, and PyInstaller bundles. Resolves Windows WinRT GATT Peripheral startup race and Noise XX reliability defects, adds platform-aware PATH and MSIX App Execution Alias integration in Settings, fixes LAN transport active-state reporting so disabled/stopped/error/zero-peer states never report as active, and introduces the theme-adaptable pixel Home screen wordmark.</p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-15">
       <description>
         <p>Rust-native transition, stabilization, and repository-wide synchronization release (v0.6.0): Ships the standalone pure-Rust production executable (bitchat-cli) with zero CPython, PyO3, or PyInstaller runtime dependency across Windows (.exe / .msix), Linux (.deb / .AppImage / .flatpak), and macOS (arm64 .tar.gz). Consolidates BLE and LAN onto a single shared Tokio runtime, adds OS advisory file locking (LockFileEx/flock), pure-Rust BLE MTU fragmentation, TOFU identity persistence and MITM fail-closed rejection, non-blocking AsyncSessionRuntime, cross-platform Rust host services (single-instance lock, startup, uninstaller, diagnostics, Windows firewall helper), fixes the fresh-install Anonymous spoofing false-positive and NativeCommandEngine action dispatch, and synchronizes all active release surfaces to v0.6.0 ahead of the future v0.7.0 native TUI milestone.</p>
