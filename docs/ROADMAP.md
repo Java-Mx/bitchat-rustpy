@@ -23,7 +23,7 @@ This document defines the canonical engineering roadmap for **BitChat RustPy**, 
 | **`v0.5.0` — Hybrid Rust + Python Stabilization, Bug Remediation & Release Hardening** | Production **Rust Backend + Python/Textual Frontend** stabilization: cross-platform bug remediation, isolated experimental prototype (`prototypes/rust-frontend/`), Stage 5/6 hardening, verified dead/duplicate code cleanup, synchronized Windows/WinGet/Linux/macOS packaging, and unified `SHA256SUMS.txt` release assets | ✅ **Completed** | `v0.5.0` |
 | **`v0.5.1` — Critical Stabilization, Rust LAN Optimization & MSIX Store Packaging Pipeline** | Resolved `PeersScreen` mount-race crash, Noise XX peer-ID casing/stuck-handshake/FIFO flush defects, resilient LAN/BLE event pump exception isolation, corrupt identity backup ACL hardening, deterministic Tokio LAN peer task cleanup + non-blocking `try_send_payload`/`broadcast_payload` fast paths, CLI LAN routing & Debian/Flatpak packaging fixes, Windows MSIX / Microsoft Store pipeline, and least-privilege CI/Release workflow hardening | ✅ **Completed** | `v0.5.1` |
 | **`v0.6.0` — Rust-Native Standalone Transition & Python-Free Distribution** | Standalone pure-Rust `bitchat-cli` production binary (zero CPython/PyO3/PyInstaller in installers), single shared Tokio runtime, OS advisory locking, pure-Rust BLE MTU fragmentation, TOFU persistence, non-blocking `AsyncSessionRuntime`, pure-Rust host services, and Rust-native Windows (`.exe`/`.msix`), Linux (`.deb`/`.AppImage`/`.flatpak`/RPM/Arch/Snap), and macOS (`arm64 .tar.gz` + Homebrew) packaging | 🚀 **Active Release Milestone (`v0.6.0`)** | `v0.6.0` |
-| **Stage 7 (`v0.7.0`) — Official Native Rust Frontend (`Ratatui + Crossterm`) & Legacy Python Retirement** | Future official native Rust TUI built with **Ratatui + Crossterm** on top of the pure-Rust `bitchat-core` backend, achieving complete visual & functional parity with the approved BitChat UI. Legacy Python/Textual dev/compatibility modules are retired **only after** dedicated `v0.7.0` acceptance and explicit project-owner approval. *(The earlier custom Crossterm-only experiment stays isolated under `prototypes/rust-frontend/`.)* | 📋 **Planned (`v0.7.0` — Not in `v0.6.0`)** | `v0.7.0` |
+| **Stage 7 (`v0.7.0`) — Official Native Rust Frontend (`Ratatui + Crossterm`) & Legacy Python Retirement** | Official native Rust TUI built in `rust/bitchat-tui` (**Ratatui + Crossterm**) directly on top of `rust/bitchat-core` (`default-features = false`) and wired into `rust/bitchat-cli` (`bitchat` / `bitchat --tui` default on TTY, `--cli` for REPL), achieving design and behavioral parity across all 6 screens, 7 modals, Midnight/Platinum Black themes + 5 accents, live BLE/LAN/Noise XX/TOFU messaging, and 7-phase shutdown. Legacy Python/Textual (`src/bitchat/tui/`) remains preserved until explicit project-owner acceptance. | 🔧 **Implemented & Automated Verified (Pending Owner Interactive Acceptance)** | `v0.7.0` |
 
 ---
 
@@ -129,13 +129,13 @@ Completed and verified across `rust/bitchat-core/src/{application,connect,settin
 
 ---
 
-### Stage 7 — Official Native Rust Frontend (`Ratatui + Crossterm`) & Future Python Cutover (📋 Future — Not in `v0.5.0`)
+### Stage 7 — Official Native Rust Frontend (`Ratatui + Crossterm`) (`v0.7.0` — 🔧 Implemented, Pending Owner Acceptance)
 
-- **Technology Decision (`Ratatui + Crossterm`):** After evaluating the standalone custom Crossterm-only prototype (`prototypes/rust-frontend/`), the project owner decided that:
-  1. **`v0.5.0` will ship the stabilized hybrid Rust backend + Python/Textual production frontend** rather than switching frontends prematurely.
-  2. **The future official Stage 7 native Rust frontend will be engineered with `Ratatui + Crossterm`** directly on top of the pure-Rust `bitchat-core` backend (`Stage 6`), reproducing the approved BitChat UX, visual polish, keyboard/mouse ergonomics, Platinum Black & Midnight themes, 8-category Settings, and layered Telemetry without compromise.
-  3. The earlier custom Crossterm-only experiment is preserved strictly in the isolated standalone crate `prototypes/rust-frontend/` (excluded from the production Cargo workspace, installers, WinGet, and official downloads) as an engineering reference.
-- **Stage 7 Acceptance Scope (Future Release):** Complete feature & visual parity, native Rust CLI, cross-platform automated and hardware verification, secure `~/.bitchat/` migration, native packaging, and Python/Textual/PyO3/Maturin/PyInstaller removal only after explicit project-owner approval.
+- **Implemented in `rust/bitchat-tui` + `rust/bitchat-cli`:**
+  1. Modular Ratatui + Crossterm TUI crate (`rust/bitchat-tui/`) consuming `rust/bitchat-core` (`default-features = false`, zero Python) via a non-blocking `TuiBackendClient` ↔ `AsyncSessionRuntime` bridge.
+  2. Visual & behavioral parity with `src/bitchat/tui/`: Midnight Dark (`#080a0f`) and Platinum Black (`#000000`) base themes × 5 accents (`blue`, `cyan`, `emerald`, `purple`, `platinum`) resolved directly from `bitchat-core::settings::resolve_theme_tokens_map`, deterministic CRC32 peer colors, exact 3-line geometric block wordmark, 1-row Header, PeerSidebar, ChatView, AutocompletePalette, 3-row composer, 4-row StatusBar with 3×2 interactive grid, all 6 screens (`Home`, `Chat`, `Peers`, `Settings`, `Commands`, `Telemetry`), and all 7 modals (`Connection`, `Help`, `PeerInfo`, `EditTheme`, `TransportError`, `UnsavedChanges`, `CommandPalette`).
+  3. Panic-safe RAII `TerminalGuard` restoring raw mode, alternate screen, and mouse capture on normal exit or panic, followed by deterministic 7-phase shutdown and key zeroization.
+  4. Legacy Python/Textual (`src/bitchat/tui/`) and the isolated experiment (`prototypes/rust-frontend/`) remain untouched until explicit project-owner approval after live interactive testing.
 
 ---
 
@@ -154,7 +154,7 @@ Completed and verified across `rust/bitchat-core/src/{application,connect,settin
 | Connect, Settings, Peers, Commands, Telemetry & Shutdown Logic | Python | Python | Rust (`NativeApplicationBackend`) | **Rust** | Rust |
 | Session Runtime, OS Locking & Host Platform Services | Python | Python | Hybrid | **Pure Rust (`AsyncSessionRuntime` + `platform/`)** | Pure Rust |
 | Production CLI & Installers | Python | Python | Python/PyInstaller | **Pure Rust (`bitchat-cli`, Zero Python)** | Pure Rust |
-| Interactive Full-Screen TUI | Python (Textual) | Python (Textual) | Python (Textual) | **Legacy Python (Dev/Compat)** | Native Rust (**Ratatui + Crossterm**) |
+| Interactive Full-Screen TUI | Python (Textual) | Python (Textual) | Python (Textual) | Legacy Python (Dev/Compat) | **Native Rust (`bitchat-tui`, Ratatui + Crossterm)** |
 
 For detailed verification reports, see:
 - [`docs/release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md)

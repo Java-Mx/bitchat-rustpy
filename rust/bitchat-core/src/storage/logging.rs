@@ -10,7 +10,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::telemetry::sanitize_text;
+use crate::telemetry::{sanitize_terminal_text, sanitize_text};
 
 pub const DEFAULT_MAX_LOG_BYTES: u64 = 10 * 1024 * 1024;
 pub const DEFAULT_MAX_LOG_BACKUPS: usize = 5;
@@ -122,10 +122,7 @@ impl RedactedFileLogger {
     }
 
     fn log_line(&mut self, level: &str, component: &str, raw_message: &str) {
-        let sanitized = sanitize_text(raw_message)
-            .chars()
-            .map(|c| if c.is_control() { ' ' } else { c })
-            .collect::<String>();
+        let sanitized = sanitize_terminal_text(&sanitize_text(raw_message), false);
         let clean_comp: String = component
             .chars()
             .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
@@ -146,6 +143,14 @@ impl RedactedFileLogger {
     }
 
     fn append_line(&self, line: &str) -> std::io::Result<()> {
+        if let Ok(meta) = fs::symlink_metadata(&self.path) {
+            if meta.file_type().is_symlink() {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "Refusing to append log to symbolic link",
+                ));
+            }
+        }
         if let Some(parent) = self.path.parent() {
             fs::create_dir_all(parent)?;
         }

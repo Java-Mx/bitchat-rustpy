@@ -796,9 +796,24 @@ pub struct SettingsEvent {
     pub timestamp: f64,
 }
 
+pub const MAX_CONFIG_FILE_BYTES: u64 = 1_048_576;
+
+fn reject_config_symlink(path: &Path) -> Result<(), CoreError> {
+    if let Ok(meta) = fs::symlink_metadata(path) {
+        if meta.file_type().is_symlink() {
+            return Err(CoreError::configuration(format!(
+                "Refusing to read or write symlinked config path: {}",
+                path.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Atomic JSON persistence on disk (same directory temp file + sync + rename).
-/// Never uses SQLite and never modifies `identity.json`.
+/// Never uses SQLite, refuses symlinks fail-closed, and never modifies `identity.json`.
 pub fn atomic_write_json_file(path: &Path, cfg: &SettingsSchema) -> Result<(), CoreError> {
+    reject_config_symlink(path)?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| {
             CoreError::configuration(format!("Failed creating config directory: {e}"))
@@ -821,10 +836,14 @@ pub fn atomic_write_json_file(path: &Path, cfg: &SettingsSchema) -> Result<(), C
     let tmp_path = path.with_file_name(format!(".{file_name}.{pid}.{stamp}.{seq}.tmp"));
 
     let write_res = (|| -> std::io::Result<()> {
-        let mut f = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp_path)?;
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut f = opts.open(&tmp_path)?;
         f.write_all(serialized.as_bytes())?;
         f.write_all(b"\n")?;
         f.flush()?;
@@ -924,6 +943,17 @@ impl NativeSettingsManager {
             self.save_state = SaveState::AllChangesSaved;
             self.migration_notes.clear();
             return Ok(self.committed.clone());
+        }
+        reject_config_symlink(path)?;
+        if let Ok(meta) = fs::metadata(path) {
+            if meta.len() > MAX_CONFIG_FILE_BYTES {
+                return Err(CoreError::configuration(format!(
+                    "Config file '{}' exceeds maximum safe size ({} > {} bytes)",
+                    path.display(),
+                    meta.len(),
+                    MAX_CONFIG_FILE_BYTES
+                )));
+            }
         }
         let content = fs::read_to_string(path).map_err(|e| {
             CoreError::configuration(format!("Failed reading config '{}': {e}", path.display()))

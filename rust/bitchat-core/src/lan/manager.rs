@@ -49,7 +49,7 @@ pub const CONNECTION_WRITE_QUEUE_CAP: usize = 64;
 type PyLanEventTuple = (String, String, String, Option<Py<PyBytes>>);
 
 /// Pure-Rust real-time LAN transport telemetry snapshot.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct LanTelemetrySnapshot {
     pub is_running: bool,
     pub engine_state: String,

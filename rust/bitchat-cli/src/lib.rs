@@ -19,6 +19,7 @@ use _bitchat_core::platform::windows_firewall::run_windows_firewall_repair;
 use _bitchat_core::runtime::shared_runtime;
 use _bitchat_core::settings::NativeSettingsManager;
 use _bitchat_core::storage::default_data_dir;
+use bitchat_tui::{run_tui, TuiLaunchOptions};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CliOptions {
@@ -103,8 +104,8 @@ USAGE:\n  bitchat [OPTIONS]\n\n\
 OPTIONS:\n  \
 -v, --version              Print version information and exit\n  \
 -h, --help                 Print this help message and exit\n  \
---cli                      Run in interactive Rust-native CLI mode (default in v0.6.0)\n  \
---tui                      Note: standalone native Rust TUI is scheduled for v0.7.0\n  \
+--cli                      Run in interactive Rust-native CLI REPL mode\n  \
+--tui                      Launch the official native Rust TUI (default on interactive terminals)\n  \
 --transport <MODE>         Override initial transport (bluetooth | lan | offline)\n  \
 --data-dir <PATH>          Override ~/.bitchat data directory\n  \
 --configure                Run system hardware, BLE, LAN, and firewall diagnostics\n  \
@@ -253,12 +254,29 @@ where
         return 0;
     }
 
-    if opts.tui_requested {
-        eprintln!(
-            "Note: BitChat v{} ships the standalone Rust-native CLI runtime (zero Python). \
-             The standalone native Rust TUI is scheduled for v0.7.0; starting interactive CLI.",
-            core_version()
-        );
+    // Launch official native Rust TUI when `--tui` is requested or when running in an interactive terminal
+    // without `--cli`. Non-TTY stdin/stdout defaults to CLI REPL so scripted invocations work cleanly.
+    let use_tui = if opts.cli_mode {
+        false
+    } else if opts.tui_requested {
+        true
+    } else {
+        io::stdin().is_terminal() && io::stdout().is_terminal()
+    };
+
+    if use_tui {
+        let launch_opts = TuiLaunchOptions {
+            data_dir: opts.data_dir.clone(),
+            transport_override: opts.transport_override.clone(),
+            allow_loopback: false,
+        };
+        return match run_tui(launch_opts) {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("BitChat TUI error: {e}");
+                1
+            }
+        };
     }
 
     let rt = match shared_runtime() {

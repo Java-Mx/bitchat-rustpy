@@ -322,6 +322,102 @@ fn redact_long_hex_runs(line: &str) -> String {
     out
 }
 
+/// Strip ANSI/VT100/OSC/CSI terminal escape sequences, dangerous C0/C1 control
+/// characters, and Unicode bidirectional (BiDi) spoofing overrides from untrusted
+/// peer or diagnostic text before rendering or logging.
+///
+/// Prevents:
+/// - OSC 52 clipboard / window-title injection (`\x1b]...\x07` or `\x1b]...\x1b\\`)
+/// - CSI screen clear / cursor repositioning / color spoofing (`\x1b[...m`, `\x9b...`)
+/// - Carriage-return (`\r`) line overwriting and BEL/BS spoofing
+/// - Unicode RLO (`\u{202E}`) / BiDi isolate visual filename or sender spoofing
+pub fn sanitize_terminal_text(input: &str, allow_newlines: bool) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+
+    while let Some(ch) = chars.next() {
+        // 1. Strip ESC-prefixed ANSI / VT100 sequences (CSI, OSC, DCS/APC/PM/SOS, 2-byte)
+        if ch == '\x1b' {
+            match chars.peek().copied() {
+                Some('[') => {
+                    chars.next();
+                    for c in chars.by_ref() {
+                        if ('@'..='~').contains(&c) {
+                            break;
+                        }
+                    }
+                }
+                Some(']') | Some('P') | Some('_') | Some('^') | Some('X') => {
+                    chars.next();
+                    while let Some(c) = chars.next() {
+                        if c == '\x07' {
+                            break;
+                        }
+                        if c == '\x1b' && chars.peek() == Some(&'\\') {
+                            chars.next();
+                            break;
+                        }
+                    }
+                }
+                Some(_) => {
+                    chars.next();
+                }
+                None => {}
+            }
+            continue;
+        }
+
+        // 2. Strip 8-bit CSI (`\u{009B}`) sequences
+        if ch == '\u{009B}' {
+            for c in chars.by_ref() {
+                if ('@'..='~').contains(&c) {
+                    break;
+                }
+            }
+            continue;
+        }
+
+        // 3. Strip Unicode BiDi override / embedding / isolate spoofing controls
+        if matches!(
+            ch,
+            '\u{061C}'
+                | '\u{200E}'
+                | '\u{200F}'
+                | '\u{202A}'..='\u{202E}'
+                | '\u{2066}'..='\u{2069}'
+        ) {
+            continue;
+        }
+
+        // 4. Handle whitespace & control characters safely
+        if ch == '\n' {
+            if allow_newlines {
+                out.push('\n');
+            } else {
+                out.push(' ');
+            }
+            continue;
+        }
+        if ch == '\r' {
+            if allow_newlines && chars.peek() != Some(&'\n') {
+                out.push(' ');
+            }
+            continue;
+        }
+        if ch == '\t' {
+            out.push(' ');
+            continue;
+        }
+        if ch.is_control() {
+            continue;
+        }
+
+        out.push(ch);
+    }
+
+    out
+}
+
 /// Redact private keys, credentials, hex secrets, and sensitive fields from any diagnostic string.
 pub fn sanitize_text(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
@@ -798,6 +894,10 @@ impl NativeTelemetryEngine {
         self.ble_summary.as_ref()
     }
 
+    pub fn counters_snapshot(&self) -> HashMap<String, u64> {
+        self.counters.clone()
+    }
+
     pub fn uptime_seconds(&self) -> f64 {
         (now_epoch_secs() - self.started_at).max(0.0)
     }
@@ -1118,5 +1218,24 @@ mod tests {
         assert!(report.contains("REDACTED"));
         let parsed: serde_json::Value = serde_json::from_str(&report).expect("valid JSON");
         assert_eq!(parsed["report_schema"], "bitchat-sanitized-diagnostics-v1");
+    }
+
+    #[test]
+    fn test_sanitize_terminal_text_strips_ansi_osc_csi_and_bidi() {
+        let evil =
+            "Alice\x1b[31m\x1b[2J\x1b]52;c;cHduZWQ=\x07\u{009B}1;1H\u{202E}gpj.exe\r\x07\nBob";
+        let single_line = sanitize_terminal_text(evil, false);
+        assert!(!single_line.contains('\x1b'));
+        assert!(!single_line.contains('\x07'));
+        assert!(!single_line.contains('\r'));
+        assert!(!single_line.contains('\n'));
+        assert!(!single_line.contains('\u{202E}'));
+        assert!(!single_line.contains('\u{009B}'));
+        assert!(!single_line.contains("cHduZWQ="));
+        assert!(single_line.contains("Alice"));
+        assert!(single_line.contains("Bob"));
+
+        let multi_line = sanitize_terminal_text("line1\x1b[32m\nline2\u{2066}safe\u{2069}", true);
+        assert_eq!(multi_line, "line1\nline2safe");
     }
 }

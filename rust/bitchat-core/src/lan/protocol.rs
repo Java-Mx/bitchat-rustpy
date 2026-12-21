@@ -219,10 +219,17 @@ pub fn decode_discovery_beacon_checked(
         .get("nickname")
         .and_then(|v| v.as_str())
         .unwrap_or("Anonymous");
-    let nickname: String = nickname_raw.trim().chars().take(32).collect();
+    let nickname_clean = crate::telemetry::sanitize_terminal_text(nickname_raw, false);
+    let nickname_trimmed = nickname_clean.trim();
+    let nickname: String = if nickname_trimmed.is_empty() {
+        "Anonymous".to_string()
+    } else {
+        nickname_trimmed.chars().take(32).collect()
+    };
 
     let ssid_raw = obj.get("ssid").and_then(|v| v.as_str()).unwrap_or("");
-    let ssid_trimmed = ssid_raw.trim();
+    let ssid_clean = crate::telemetry::sanitize_terminal_text(ssid_raw, false);
+    let ssid_trimmed = ssid_clean.trim();
     let ssid: String = if ssid_trimmed.eq_ignore_ascii_case("unavailable") {
         String::new()
     } else {

@@ -16,4 +16,5 @@ path = "src/main.rs"
 
 [dependencies]
 bitchat-core = { path = "../bitchat-core", default-features = false }
+bitchat-tui = { path = "../bitchat-tui" }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "signal"] }

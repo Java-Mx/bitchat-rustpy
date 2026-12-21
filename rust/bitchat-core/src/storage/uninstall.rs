@@ -106,6 +106,32 @@ pub fn startup_status() -> Result<StartupStatus, CoreError> {
     })
 }
 
+/// Validate an executable path before embedding it into OS startup scripts
+/// (`.cmd`, `.desktop`, `.plist`) to prevent shell/batch/XML metacharacter injection.
+pub fn validate_startup_executable_path(exe_path: &Path) -> Result<String, CoreError> {
+    let exe_str = exe_path
+        .to_str()
+        .ok_or_else(|| CoreError::configuration("Executable path contains non-UTF-8 characters"))?;
+    let trimmed = exe_str.trim();
+    if trimmed.is_empty() {
+        return Err(CoreError::configuration(
+            "Executable path must not be empty",
+        ));
+    }
+    if trimmed.chars().any(|c| {
+        c.is_control()
+            || matches!(
+                c,
+                '"' | '\'' | '&' | '|' | '<' | '>' | '%' | ';' | '`' | '$' | '^'
+            )
+    }) {
+        return Err(CoreError::configuration(
+            "Executable path contains unsafe shell or XML metacharacters",
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
 pub fn enable_startup(executable: Option<&Path>) -> Result<StartupStatus, CoreError> {
     let entry = startup_entry_path()?;
     if let Some(parent) = entry.parent() {
@@ -117,7 +143,7 @@ pub fn enable_startup(executable: Option<&Path>) -> Result<StartupStatus, CoreEr
         Some(p) => p.to_path_buf(),
         None => std::env::current_exe().unwrap_or_else(|_| PathBuf::from("bitchat")),
     };
-    let exe_str = exe_path.display().to_string();
+    let exe_str = validate_startup_executable_path(&exe_path)?;
 
     #[cfg(target_os = "windows")]
     let content = format!("@echo off\r\nstart \"\" \"{exe_str}\" --startup-launch\r\n");

@@ -18,21 +18,33 @@ use serde::{Deserialize, Serialize};
 
 use crate::application::lifecycle::{AppLifecycleState, PhaseStatus, ShutdownPhaseRecord};
 use crate::application::PureApplicationBackend;
-use crate::ble::types::BleRuntimeEvent;
+use crate::ble::types::{BleAdapterSnapshot, BleRuntimeEvent};
 use crate::ble::{compute_ble_write_chunk_size, BleTelemetrySnapshot, NativeBleTransportManager};
 use crate::commands::DispatchResult;
 use crate::connect::{ConnectionState, TransportKind};
 use crate::engine::NativeProtocolEngine;
 use crate::errors::CoreError;
-use crate::fragmentation::fragment_wire_packet_for_ble;
+use crate::fragmentation::{fragment_wire_packet_for_ble, BlePduStreamReassembler};
+use crate::lan::interfaces::{
+    collect_host_network_snapshot, enumerate_lan_interfaces_native, HostNetworkSnapshot,
+    NativeLanInterface,
+};
 use crate::lan::{
     LanRuntimeEvent, LanTelemetrySnapshot, NativeLanTransportManager,
     DEFAULT_BROADCAST_INTERVAL_SECS, DEFAULT_MAX_CONNECTIONS,
 };
 use crate::peers::{PeerLifecycleState, PeerRecord};
+use crate::platform::startup::{
+    disable_startup, enable_startup, startup_status, NativeStartupStatus,
+};
+use crate::platform::windows_firewall::{
+    inspect_windows_firewall, run_windows_firewall_repair, FirewallRepairOutcome,
+    WindowsFirewallStatus,
+};
 use crate::protocol::decode_packet_slice;
 use crate::settings::SettingsSchema;
 use crate::storage::{default_data_dir, IdentityLoadOutcome, LocalIdentity, RedactedFileLogger};
+use crate::telemetry::{BleTelemetrySummary, DiagnosticEntry};
 
 pub const PUBLIC_CHANNEL: &str = "#public";
 pub const MAX_MESSAGES_PER_CONVERSATION: usize = 500;
@@ -43,6 +55,10 @@ fn now_epoch_secs() -> f64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs_f64())
         .unwrap_or(0.0)
+}
+
+fn normalize_ble_link_key(addr: &str) -> String {
+    addr.trim().to_ascii_uppercase()
 }
 
 fn hex_encode_lower(bytes: &[u8]) -> String {
@@ -127,6 +143,47 @@ pub struct ShutdownSummary {
     pub phases: Vec<ShutdownPhaseRecord>,
 }
 
+/// Complete, read-only snapshot of live `NativeSessionRuntime` state for the native TUI.
+#[derive(Debug, Clone)]
+pub struct SessionUiSnapshot {
+    pub data_dir: PathBuf,
+    pub peer_id: String,
+    pub fingerprint: String,
+    pub nickname: String,
+    pub active_transport: TransportKind,
+    pub active_conversation: String,
+    pub messages: Vec<ChatMessage>,
+    pub peers: Vec<PeerRecord>,
+    pub settings: SettingsSchema,
+    pub ble_telemetry: BleTelemetrySnapshot,
+    pub ble_summary: Option<BleTelemetrySummary>,
+    pub lan_telemetry: LanTelemetrySnapshot,
+    pub diagnostics: Vec<DiagnosticEntry>,
+    pub overall_health: String,
+    pub counters: HashMap<String, u64>,
+    pub uptime_seconds: f64,
+    pub lan_started: bool,
+    pub ble_started: bool,
+}
+
+/// Result of an async host network + firewall diagnostics probe.
+#[derive(Debug, Clone)]
+pub struct NetworkDiagnosticsSnapshot {
+    pub lan_interfaces: Vec<NativeLanInterface>,
+    pub host_network: HostNetworkSnapshot,
+    pub firewall: WindowsFirewallStatus,
+    pub probed_at: f64,
+}
+
+/// Result of an async BLE adapter probe.
+#[derive(Debug, Clone)]
+pub struct BleProbeDiagnostics {
+    pub adapter: BleAdapterSnapshot,
+    pub telemetry: BleTelemetrySnapshot,
+    pub summary: Option<BleTelemetrySummary>,
+    pub probed_at: f64,
+}
+
 /// Unified, pure-Rust BitChat session runtime.
 pub struct NativeSessionRuntime {
     pub data_dir: PathBuf,
@@ -145,6 +202,7 @@ pub struct NativeSessionRuntime {
     peer_id_to_ble_addr: HashMap<String, String>,
     ble_addr_to_peer_id: HashMap<String, String>,
     ble_peer_mtus: HashMap<String, usize>,
+    ble_pdu_reassembler: BlePduStreamReassembler,
     allow_loopback: bool,
     lan_started: bool,
     ble_started: bool,
@@ -274,6 +332,7 @@ impl NativeSessionRuntime {
             peer_id_to_ble_addr: HashMap::new(),
             ble_addr_to_peer_id: HashMap::new(),
             ble_peer_mtus: HashMap::new(),
+            ble_pdu_reassembler: BlePduStreamReassembler::new(),
             allow_loopback: options.allow_loopback,
             lan_started: false,
             ble_started: false,
@@ -586,6 +645,7 @@ impl NativeSessionRuntime {
         self.peer_id_to_ble_addr.clear();
         self.ble_addr_to_peer_id.clear();
         self.ble_peer_mtus.clear();
+        self.ble_pdu_reassembler.clear_all();
     }
 
     pub fn switch_transport(&mut self, kind: TransportKind) -> Result<String, CoreError> {
@@ -690,7 +750,8 @@ impl NativeSessionRuntime {
                 }
                 match self.ble.connect_peer_sync(clean) {
                     Ok((mtu, _mode)) => {
-                        self.ble_peer_mtus.insert(clean.to_string(), mtu);
+                        let norm = normalize_ble_link_key(clean);
+                        self.ble_peer_mtus.insert(norm.clone(), mtu);
                         let _ = self.backend.connect.transition_peer_state_inner(
                             clean,
                             ConnectionState::Handshaking,
@@ -702,7 +763,7 @@ impl NativeSessionRuntime {
                             .protocol
                             .prepare_announce_packet_internal(&nick, now_epoch_secs())
                         {
-                            self.write_ble_fragmented(clean, &announce);
+                            self.write_ble_fragmented(&norm, &announce);
                         }
                         Ok(format!(
                             "Connected to BLE peer {clean}; negotiating identity."
@@ -1298,14 +1359,19 @@ impl NativeSessionRuntime {
                 rssi,
                 ..
             } => {
+                let norm_addr = normalize_ble_link_key(&address);
                 if let Some(ref pid) = peer_id {
                     let clean_pid = pid.trim().to_ascii_lowercase();
                     if clean_pid == self.identity.peer_id() {
                         return;
                     }
-                    self.peer_id_to_ble_addr
-                        .insert(clean_pid.clone(), address.clone());
-                    self.ble_addr_to_peer_id.insert(address.clone(), clean_pid);
+                    // Do not let an unauthenticated advertisement overwrite an
+                    // already-established Noise session's active link mapping.
+                    if !self.protocol.is_session_established(&clean_pid) {
+                        self.peer_id_to_ble_addr
+                            .insert(clean_pid.clone(), norm_addr.clone());
+                        self.ble_addr_to_peer_id.insert(norm_addr, clean_pid);
+                    }
                 }
                 let _ = self.backend.peers.upsert_discovered_inner(
                     &address,
@@ -1325,15 +1391,60 @@ impl NativeSessionRuntime {
                     TransportKind::Bluetooth,
                 );
             }
+            BleRuntimeEvent::PeerConnected { address, mtu, .. } => {
+                let norm = normalize_ble_link_key(&address);
+                self.ble_peer_mtus.insert(norm, mtu);
+            }
             BleRuntimeEvent::NotificationReceived { address, payload } => {
-                self.process_inbound_wire_frame(&payload, &address, "bluetooth", now, notices);
+                let norm = normalize_ble_link_key(&address);
+                let frames = self.ble_pdu_reassembler.push_pdu(&norm, &payload, now);
+                for frame in frames {
+                    self.process_inbound_wire_frame(&frame, &norm, "bluetooth", now, notices);
+                }
             }
             BleRuntimeEvent::ServerWriteReceived { client_id, payload } => {
-                self.process_inbound_wire_frame(&payload, &client_id, "bluetooth", now, notices);
+                let norm = normalize_ble_link_key(&client_id);
+                let frames = self.ble_pdu_reassembler.push_pdu(&norm, &payload, now);
+                for frame in frames {
+                    self.process_inbound_wire_frame(&frame, &client_id, "bluetooth", now, notices);
+                }
+            }
+            BleRuntimeEvent::ServerClientSubscribed { client_id, mtu } => {
+                let norm = normalize_ble_link_key(&client_id);
+                self.ble_peer_mtus.insert(norm, mtu.unwrap_or(23));
+            }
+            BleRuntimeEvent::ServerClientUnsubscribed { client_id } => {
+                let norm = normalize_ble_link_key(&client_id);
+                self.ble_peer_mtus.remove(&norm);
+                self.ble_pdu_reassembler.clear_link(&norm);
+                if let Some(pid) = self
+                    .ble_addr_to_peer_id
+                    .remove(&norm)
+                    .or_else(|| self.ble_addr_to_peer_id.remove(&client_id))
+                {
+                    self.peer_id_to_ble_addr.remove(&pid);
+                    self.protocol.on_peer_disconnected(&pid, now);
+                }
+                let _ = self
+                    .backend
+                    .peers
+                    .mark_disconnected_inner(&client_id, Some("bluetooth"));
+                let _ = self.backend.connect.transition_peer_state_inner(
+                    &client_id,
+                    ConnectionState::Disconnected,
+                    None,
+                    None,
+                );
             }
             BleRuntimeEvent::PeerDisconnected { address, .. } => {
-                self.ble_peer_mtus.remove(&address);
-                if let Some(pid) = self.ble_addr_to_peer_id.remove(&address) {
+                let norm = normalize_ble_link_key(&address);
+                self.ble_peer_mtus.remove(&norm);
+                self.ble_pdu_reassembler.clear_link(&norm);
+                if let Some(pid) = self
+                    .ble_addr_to_peer_id
+                    .remove(&norm)
+                    .or_else(|| self.ble_addr_to_peer_id.remove(&address))
+                {
                     self.peer_id_to_ble_addr.remove(&pid);
                     self.protocol.on_peer_disconnected(&pid, now);
                 }
@@ -1387,20 +1498,25 @@ impl NativeSessionRuntime {
         now: f64,
         notices: &mut Vec<SessionNotice>,
     ) {
-        // Learn ingress address <-> sender peer_id mapping directly from packet header
+        // Learn ingress address <-> sender peer_id mapping ONLY if this peer does not
+        // already hold an established Noise session on a different link (prevents an
+        // unauthenticated spoofing peer from hijacking an established peer's route).
         if let Ok(decoded) = decode_packet_slice(payload) {
             let sender_hex = hex_encode_lower(&decoded.5);
-            if sender_hex != self.identity.peer_id() {
+            if sender_hex != self.identity.peer_id()
+                && !self.protocol.is_session_established(&sender_hex)
+            {
                 if transport == "lan" {
                     self.peer_id_to_lan_addr
                         .insert(sender_hex.clone(), ingress_addr.to_string());
                     self.lan_addr_to_peer_id
                         .insert(ingress_addr.to_string(), sender_hex.clone());
                 } else {
+                    let norm_addr = normalize_ble_link_key(ingress_addr);
                     self.peer_id_to_ble_addr
                         .insert(sender_hex.clone(), ingress_addr.to_string());
                     self.ble_addr_to_peer_id
-                        .insert(ingress_addr.to_string(), sender_hex.clone());
+                        .insert(norm_addr, sender_hex.clone());
                 }
             }
         }
@@ -1425,49 +1541,21 @@ impl NativeSessionRuntime {
                 }
             };
 
-        // 1. Dispatch protocol-generated outbound packets (Noise M2/M3 or flushed DMs)
-        for (target_pid, wire) in res.outbound_packets {
-            self.send_wire_to_peer(&target_pid, &wire);
-        }
-
-        // 2. Relay multi-hop packet if requested by NativeMeshRouter
-        if let Some(relay_wire) = res.relay_packet {
-            if let Some(ref next_hop) = res.relay_target_peer_id {
-                self.send_wire_to_peer(next_hop, &relay_wire);
-            } else {
-                self.broadcast_wire_bytes(&relay_wire, res.relay_exclude_ingress.as_deref());
-            }
-        }
-
-        // 3. Peer announce / status event
-        if let Some((sender_hex, status_text)) = res.peer_status_event {
-            let nick = status_text
-                .strip_prefix("Online (")
-                .and_then(|s| s.strip_suffix(')'))
-                .map(String::from);
-            let _ = self.backend.peers.upsert_discovered_inner(
-                ingress_addr,
-                transport,
-                Some(sender_hex.clone()),
-                nick,
-                None,
-                Some(now),
-            );
-        }
-
-        // 4. Noise XX handshake completed -> strict TOFU verification & persistence
-        if let Some((remote_pid, fingerprint, _mode)) = res.handshake_completed {
+        // 1. Noise XX handshake completion MUST be verified against pinned TOFU
+        // contacts BEFORE sending any protocol-generated outbound packets (M3 or
+        // flushed pending encrypted DMs) so a MITM never receives queued data.
+        if let Some((ref remote_pid, ref fingerprint, _)) = res.handshake_completed {
             let existing_fp = self
                 .backend
                 .settings
                 .committed()
                 .contacts
-                .get(&remote_pid)
+                .get(remote_pid)
                 .cloned();
             if let Some(expected_fp) = existing_fp {
-                if !expected_fp.eq_ignore_ascii_case(&fingerprint) {
-                    // Fail-closed TOFU violation: reject session and alert user immediately.
-                    self.protocol.on_peer_disconnected(&remote_pid, now);
+                if !expected_fp.eq_ignore_ascii_case(fingerprint) {
+                    // Fail-closed TOFU violation: abort outbound packets, close session, disconnect.
+                    self.protocol.on_peer_disconnected(remote_pid, now);
                     if transport == "lan" {
                         let _ = self.lan.disconnect_peer_sync(ingress_addr);
                     } else {
@@ -1521,13 +1609,27 @@ impl NativeSessionRuntime {
                 }
             }
 
+            // Refresh authenticated ingress route now that the peer's static key passed verification.
+            if transport == "lan" {
+                self.peer_id_to_lan_addr
+                    .insert(remote_pid.clone(), ingress_addr.to_string());
+                self.lan_addr_to_peer_id
+                    .insert(ingress_addr.to_string(), remote_pid.clone());
+            } else {
+                let norm_addr = normalize_ble_link_key(ingress_addr);
+                self.peer_id_to_ble_addr
+                    .insert(remote_pid.clone(), ingress_addr.to_string());
+                self.ble_addr_to_peer_id
+                    .insert(norm_addr, remote_pid.clone());
+            }
+
             let trusted = self
                 .backend
                 .settings
                 .committed()
                 .contacts
-                .get(&remote_pid)
-                .is_some_and(|fp| fp.eq_ignore_ascii_case(&fingerprint));
+                .get(remote_pid)
+                .is_some_and(|fp| fp.eq_ignore_ascii_case(fingerprint));
             let _ = self.backend.connect.transition_peer_state_inner(
                 ingress_addr,
                 ConnectionState::Authenticated,
@@ -1540,12 +1642,12 @@ impl NativeSessionRuntime {
                 Some(remote_pid.clone()),
                 None,
             );
-            let nick = self.display_name_for_peer(&remote_pid);
+            let nick = self.display_name_for_peer(remote_pid);
             let _ = self.backend.peers.mark_authenticated_and_connected_inner(
                 ingress_addr,
                 transport,
-                &remote_pid,
-                &fingerprint,
+                remote_pid,
+                fingerprint,
                 Some(nick.clone()),
                 trusted,
                 false,
@@ -1559,6 +1661,36 @@ impl NativeSessionRuntime {
                 message: format!("Noise XX authenticated with {nick} ({})", &remote_pid[..8]),
                 timestamp: now,
             });
+        }
+
+        // 2. Dispatch protocol-generated outbound packets (Noise M2/M3 or flushed DMs)
+        for (target_pid, wire) in res.outbound_packets {
+            self.send_wire_to_peer(&target_pid, &wire);
+        }
+
+        // 3. Relay multi-hop packet if requested by NativeMeshRouter
+        if let Some(relay_wire) = res.relay_packet {
+            if let Some(ref next_hop) = res.relay_target_peer_id {
+                self.send_wire_to_peer(next_hop, &relay_wire);
+            } else {
+                self.broadcast_wire_bytes(&relay_wire, res.relay_exclude_ingress.as_deref());
+            }
+        }
+
+        // 4. Peer announce / status event
+        if let Some((sender_hex, status_text)) = res.peer_status_event {
+            let nick = status_text
+                .strip_prefix("Online (")
+                .and_then(|s| s.strip_suffix(')'))
+                .map(String::from);
+            let _ = self.backend.peers.upsert_discovered_inner(
+                ingress_addr,
+                transport,
+                Some(sender_hex.clone()),
+                nick,
+                None,
+                Some(now),
+            );
         }
 
         // 5. Delivered chat message (encrypted DM or public broadcast)
@@ -1605,8 +1737,9 @@ impl NativeSessionRuntime {
         }
     }
 
-    fn write_ble_fragmented(&self, addr: &str, wire: &[u8]) {
-        let mtu = self.ble_peer_mtus.get(addr).copied().unwrap_or(23);
+    fn write_ble_fragmented(&mut self, addr: &str, wire: &[u8]) -> bool {
+        let norm = normalize_ble_link_key(addr);
+        let mtu = self.ble_peer_mtus.get(&norm).copied().unwrap_or(23);
         let max_write = compute_ble_write_chunk_size(mtu).max(20);
         let delay_ms = self.backend.settings.committed().inter_fragment_delay_ms;
         let frames =
@@ -1615,11 +1748,67 @@ impl NativeSessionRuntime {
             if idx > 0 && delay_ms > 0 {
                 std::thread::sleep(std::time::Duration::from_millis(u64::from(delay_ms)));
             }
-            let _ = self.ble.write_peer_sync(addr, frame);
+            if let Err(err) = self.ble.write_peer_sync(addr, frame) {
+                self.backend
+                    .telemetry
+                    .increment_counter_inner("ble_write_errors", 1);
+                if let Some(ref mut log) = self.logger {
+                    log.warn(
+                        "ble",
+                        &format!(
+                            "BLE GATT write failed for {} (fragment {}/{}): {}",
+                            addr,
+                            idx + 1,
+                            frames.len(),
+                            err.message
+                        ),
+                    );
+                }
+                return false;
+            }
         }
+        true
     }
 
-    fn notify_ble_fragmented(&self, wire: &[u8]) {
+    fn notify_ble_client_fragmented(&mut self, client_id: &str, wire: &[u8]) -> bool {
+        let norm = normalize_ble_link_key(client_id);
+        let mtu = self
+            .ble_peer_mtus
+            .get(&norm)
+            .copied()
+            .or_else(|| self.ble.server_client_mtu(client_id))
+            .unwrap_or(23);
+        let max_write = compute_ble_write_chunk_size(mtu).max(20);
+        let delay_ms = self.backend.settings.committed().inter_fragment_delay_ms;
+        let frames =
+            fragment_wire_packet_for_ble(wire, max_write).unwrap_or_else(|_| vec![wire.to_vec()]);
+        for (idx, frame) in frames.iter().enumerate() {
+            if idx > 0 && delay_ms > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(u64::from(delay_ms)));
+            }
+            if let Err(err) = self.ble.notify_client_sync(client_id, frame) {
+                self.backend
+                    .telemetry
+                    .increment_counter_inner("ble_notify_errors", 1);
+                if let Some(ref mut log) = self.logger {
+                    log.warn(
+                        "ble",
+                        &format!(
+                            "BLE targeted GATT notify failed for {} (fragment {}/{}): {}",
+                            client_id,
+                            idx + 1,
+                            frames.len(),
+                            err.message
+                        ),
+                    );
+                }
+                return false;
+            }
+        }
+        true
+    }
+
+    fn notify_ble_fragmented(&mut self, wire: &[u8]) {
         let min_mtu = self.ble_peer_mtus.values().copied().min().unwrap_or(23);
         let max_write = compute_ble_write_chunk_size(min_mtu).max(20);
         let delay_ms = self.backend.settings.committed().inter_fragment_delay_ms;
@@ -1629,7 +1818,23 @@ impl NativeSessionRuntime {
             if idx > 0 && delay_ms > 0 {
                 std::thread::sleep(std::time::Duration::from_millis(u64::from(delay_ms)));
             }
-            let _ = self.ble.notify_clients_sync(frame);
+            if let Err(err) = self.ble.notify_clients_sync(frame) {
+                self.backend
+                    .telemetry
+                    .increment_counter_inner("ble_notify_errors", 1);
+                if let Some(ref mut log) = self.logger {
+                    log.warn(
+                        "ble",
+                        &format!(
+                            "BLE broadcast GATT notify failed (fragment {}/{}): {}",
+                            idx + 1,
+                            frames.len(),
+                            err.message
+                        ),
+                    );
+                }
+                return;
+            }
         }
     }
 
@@ -1665,14 +1870,38 @@ impl NativeSessionRuntime {
             return;
         }
         if self.ble_started {
-            if let Some(addr) = self.peer_id_to_ble_addr.get(&clean).cloned() {
-                self.write_ble_fragmented(&addr, wire);
+            // Strictly route unicast BLE frames (Noise M1/M2/M3, encrypted DMs, ACKs)
+            // to the intended peer's active GATT link (Central write OR targeted
+            // Peripheral subscriber notify). NEVER broadcast unicast traffic to all
+            // subscribed peripheral clients.
+            let target_addr = self.peer_id_to_ble_addr.get(&clean).cloned().or_else(|| {
+                self.protocol
+                    .get_next_hop(&clean, now_epoch_secs())
+                    .and_then(|nh| self.peer_id_to_ble_addr.get(&nh).cloned())
+            });
+            if let Some(addr) = target_addr {
+                if self.ble.is_central_peer_connected(&addr) {
+                    let _ = self.write_ble_fragmented(&addr, wire);
+                    return;
+                }
+                if self.ble.is_server_client_connected(&addr) {
+                    let _ = self.notify_ble_client_fragmented(&addr, wire);
+                    return;
+                }
             }
-            self.notify_ble_fragmented(wire);
+            if let Some(ref mut log) = self.logger {
+                log.warn(
+                    "ble",
+                    &format!(
+                        "No active BLE GATT link for peer {}; unicast frame not broadcast.",
+                        &clean[..clean.len().min(8)]
+                    ),
+                );
+            }
         }
     }
 
-    fn broadcast_wire_bytes(&self, wire: &[u8], exclude_addr: Option<&str>) {
+    fn broadcast_wire_bytes(&mut self, wire: &[u8], exclude_addr: Option<&str>) {
         if self.lan_started {
             let _ = self.lan.broadcast_payload_sync(wire, exclude_addr);
         }
@@ -1681,7 +1910,7 @@ impl NativeSessionRuntime {
                 if exclude_addr.is_some_and(|ex| ex.eq_ignore_ascii_case(&addr)) {
                     continue;
                 }
-                self.write_ble_fragmented(&addr, wire);
+                let _ = self.write_ble_fragmented(&addr, wire);
             }
             self.notify_ble_fragmented(wire);
         }
@@ -1719,6 +1948,172 @@ impl NativeSessionRuntime {
     pub fn export_sanitized_diagnostics(&mut self) -> String {
         self.refresh_telemetry();
         self.backend.telemetry.export_sanitized_report_json()
+    }
+
+    pub fn export_sanitized_diagnostics_file(&mut self) -> Result<(PathBuf, String), CoreError> {
+        let json = self.export_sanitized_diagnostics();
+        let diag_dir = self.data_dir.join("diagnostics");
+        std::fs::create_dir_all(&diag_dir).map_err(|e| {
+            CoreError::configuration(format!("Failed creating diagnostics directory: {e}"))
+        })?;
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let path = diag_dir.join(format!("bitchat-diagnostics-{stamp}.json"));
+        std::fs::write(&path, &json).map_err(|e| {
+            CoreError::configuration(format!(
+                "Failed writing diagnostics report '{}': {e}",
+                path.display()
+            ))
+        })?;
+        Ok((path, json))
+    }
+
+    /// Validate, commit, persist, and propagate updated application settings.
+    pub fn apply_and_save_settings(
+        &mut self,
+        mut next: SettingsSchema,
+    ) -> Result<SettingsSchema, CoreError> {
+        // Always preserve existing trusted TOFU contacts unless explicitly edited elsewhere.
+        let prev_nick = self.backend.settings.committed().nickname.clone();
+        next.contacts = self.backend.settings.committed().contacts.clone();
+        *self.backend.settings.draft_mut() = next;
+        let saved = self.backend.settings.validate_and_commit_inner(true)?;
+
+        // Propagate live nickname updates across peers, LAN, and protocol.
+        if saved.nickname != prev_nick {
+            self.backend.peers.set_local_identity_inner(
+                Some(self.identity.peer_id().to_string()),
+                Some(saved.nickname.clone()),
+                None,
+            );
+            self.lan
+                .update_identity(self.identity.peer_id(), &saved.nickname, "");
+            if self.active_transport != TransportKind::Offline {
+                if let Ok(wire) = self
+                    .protocol
+                    .prepare_announce_packet_internal(&saved.nickname, now_epoch_secs())
+                {
+                    self.broadcast_wire_bytes(&wire, None);
+                }
+            }
+        }
+        if let Some(ref mut log) = self.logger {
+            log.set_debug_enabled(saved.debug);
+        }
+        Ok(saved)
+    }
+
+    /// Mark a remote peer's fingerprint as explicitly verified and persist in `config.json`.
+    pub fn verify_peer(&mut self, peer_id: &str, fingerprint: &str) -> Result<String, CoreError> {
+        let clean_pid = peer_id.trim().to_ascii_lowercase();
+        let clean_fp = fingerprint.trim().to_ascii_lowercase();
+        if clean_pid.is_empty() || clean_fp.is_empty() {
+            return Err(CoreError::validation(
+                "Cannot verify peer without a valid peer ID and SHA-256 fingerprint.",
+            ));
+        }
+        self.backend
+            .settings
+            .draft_mut()
+            .contacts
+            .insert(clean_pid.clone(), clean_fp.clone());
+        self.backend.settings.validate_and_commit_inner(true)?;
+        self.protocol
+            .seed_trusted_contact_internal(&clean_pid, &clean_fp, true);
+        let matching: Vec<(String, String, String)> = self
+            .backend
+            .peers
+            .list_peers_inner(None)
+            .into_iter()
+            .filter(|r| r.peer_id.as_deref() == Some(clean_pid.as_str()))
+            .map(|r| (r.address, r.transport, r.nickname))
+            .collect();
+        for (addr, tr, nick) in matching {
+            let _ = self.backend.peers.mark_authenticated_and_connected_inner(
+                &addr,
+                &tr,
+                &clean_pid,
+                &clean_fp,
+                Some(nick),
+                true,
+                false,
+            );
+        }
+        Ok(format!(
+            "Verified and pinned fingerprint for peer {}.",
+            &clean_pid[..clean_pid.len().min(8)]
+        ))
+    }
+
+    /// Block a peer by address or peer ID (disconnecting any active session first).
+    pub fn block_peer(&mut self, identifier: &str) -> Result<String, CoreError> {
+        let _ = self.disconnect_peer(Some(identifier));
+        self.backend
+            .peers
+            .block_peer_inner(identifier, Some("Blocked from TUI".to_string()))?;
+        Ok(format!("Blocked peer '{identifier}'."))
+    }
+
+    /// Unblock a previously blocked peer.
+    pub fn unblock_peer(&mut self, identifier: &str) -> String {
+        if self.backend.peers.unblock_peer_inner(identifier) {
+            format!("Unblocked peer '{identifier}'.")
+        } else {
+            format!("Peer '{identifier}' was not blocked.")
+        }
+    }
+
+    /// Produce a lightweight, complete UI snapshot for the native TUI event loop.
+    pub fn ui_snapshot(&self) -> SessionUiSnapshot {
+        let cfg = self.backend.settings.committed().clone();
+        SessionUiSnapshot {
+            data_dir: self.data_dir.clone(),
+            peer_id: self.identity.peer_id().to_string(),
+            fingerprint: self.identity.fingerprint().to_string(),
+            nickname: cfg.nickname.clone(),
+            active_transport: self.active_transport,
+            active_conversation: self.active_conversation.clone(),
+            messages: self.messages_for(&self.active_conversation),
+            peers: self.list_peers(None),
+            settings: cfg,
+            ble_telemetry: self.ble.telemetry_snapshot(),
+            ble_summary: self.backend.telemetry.ble_summary().cloned(),
+            lan_telemetry: self.lan.telemetry_snapshot(),
+            diagnostics: self.backend.telemetry.diagnostics_list(),
+            overall_health: self.backend.telemetry.compute_overall_health().to_string(),
+            counters: self.backend.telemetry.counters_snapshot(),
+            uptime_seconds: self.backend.telemetry.uptime_seconds(),
+            lan_started: self.lan_started,
+            ble_started: self.ble_started,
+        }
+    }
+
+    /// Probe native BLE adapter & refresh telemetry snapshot.
+    pub fn probe_ble_diagnostics(&mut self) -> BleProbeDiagnostics {
+        let adapter = self.ble.probe_adapter_sync();
+        self.refresh_ble_telemetry();
+        BleProbeDiagnostics {
+            adapter,
+            telemetry: self.ble.telemetry_snapshot(),
+            summary: self.backend.telemetry.ble_summary().cloned(),
+            probed_at: now_epoch_secs(),
+        }
+    }
+
+    /// Probe OS LAN interfaces, rich Wi-Fi/Network metadata, and Windows Defender Firewall status (non-elevated).
+    pub fn refresh_network_diagnostics(&self) -> NetworkDiagnosticsSnapshot {
+        let cfg = self.backend.settings.committed();
+        let lan_interfaces = enumerate_lan_interfaces_native();
+        let host_network = collect_host_network_snapshot();
+        let firewall = inspect_windows_firewall(cfg.lan_discovery_port, cfg.lan_tcp_port, None);
+        NetworkDiagnosticsSnapshot {
+            lan_interfaces,
+            host_network,
+            firewall,
+            probed_at: now_epoch_secs(),
+        }
     }
 
     pub fn list_peers(&self, transport_filter: Option<&str>) -> Vec<PeerRecord> {
@@ -1901,6 +2296,7 @@ enum SessionActorRequest {
         TransportKind,
         tokio::sync::oneshot::Sender<Result<String, CoreError>>,
     ),
+    TriggerScan(tokio::sync::oneshot::Sender<Result<String, CoreError>>),
     ConnectPeer(
         String,
         tokio::sync::oneshot::Sender<Result<String, CoreError>>,
@@ -1913,9 +2309,40 @@ enum SessionActorRequest {
         String,
         tokio::sync::oneshot::Sender<Result<ChatMessage, CoreError>>,
     ),
+    SetActiveConversation(String, tokio::sync::oneshot::Sender<Vec<ChatMessage>>),
+    ClearActiveConversation(tokio::sync::oneshot::Sender<()>),
     ExecuteCommand(
         String,
         tokio::sync::oneshot::Sender<CommandExecutionOutcome>,
+    ),
+    SaveSettings(
+        SettingsSchema,
+        tokio::sync::oneshot::Sender<Result<SettingsSchema, CoreError>>,
+    ),
+    ResetSettingsDefaults(tokio::sync::oneshot::Sender<SettingsSchema>),
+    VerifyPeer(
+        String,
+        String,
+        tokio::sync::oneshot::Sender<Result<String, CoreError>>,
+    ),
+    BlockPeer(
+        String,
+        tokio::sync::oneshot::Sender<Result<String, CoreError>>,
+    ),
+    UnblockPeer(String, tokio::sync::oneshot::Sender<String>),
+    UiSnapshot(tokio::sync::oneshot::Sender<SessionUiSnapshot>),
+    ProbeBleDiagnostics(tokio::sync::oneshot::Sender<BleProbeDiagnostics>),
+    RefreshNetworkDiagnostics(tokio::sync::oneshot::Sender<NetworkDiagnosticsSnapshot>),
+    ExportDiagnostics(tokio::sync::oneshot::Sender<Result<(PathBuf, String), CoreError>>),
+    StartupStatus(tokio::sync::oneshot::Sender<Result<NativeStartupStatus, CoreError>>),
+    SetStartupEnabled(
+        bool,
+        tokio::sync::oneshot::Sender<Result<NativeStartupStatus, CoreError>>,
+    ),
+    RepairFirewall(
+        bool,
+        bool,
+        tokio::sync::oneshot::Sender<FirewallRepairOutcome>,
     ),
     ListPeers(tokio::sync::oneshot::Sender<Vec<PeerRecord>>),
     MessagesFor(String, tokio::sync::oneshot::Sender<Vec<ChatMessage>>),
@@ -1947,6 +2374,9 @@ impl AsyncSessionRuntime {
                         SessionActorRequest::StartTransport(kind, reply) => {
                             let _ = reply.send(runtime.start_transport(kind));
                         }
+                        SessionActorRequest::TriggerScan(reply) => {
+                            let _ = reply.send(runtime.trigger_scan());
+                        }
                         SessionActorRequest::ConnectPeer(target, reply) => {
                             let _ = reply.send(runtime.connect_peer(&target));
                         }
@@ -1956,8 +2386,72 @@ impl AsyncSessionRuntime {
                         SessionActorRequest::SendActiveMessage(text, reply) => {
                             let _ = reply.send(runtime.send_active_message(&text));
                         }
+                        SessionActorRequest::SetActiveConversation(target, reply) => {
+                            runtime.set_active_conversation(&target);
+                            let conv = runtime.active_conversation().to_string();
+                            let _ = reply.send(runtime.messages_for(&conv));
+                        }
+                        SessionActorRequest::ClearActiveConversation(reply) => {
+                            let conv = runtime.active_conversation().to_string();
+                            runtime.clear_conversation(&conv);
+                            let _ = reply.send(());
+                        }
                         SessionActorRequest::ExecuteCommand(input, reply) => {
                             let _ = reply.send(runtime.execute_command(&input));
+                        }
+                        SessionActorRequest::SaveSettings(next, reply) => {
+                            let _ = reply.send(runtime.apply_and_save_settings(next));
+                        }
+                        SessionActorRequest::ResetSettingsDefaults(reply) => {
+                            runtime.backend.settings.reset_draft_to_defaults_inner();
+                            let _ = reply.send(runtime.backend.settings.draft().clone());
+                        }
+                        SessionActorRequest::VerifyPeer(pid, fp, reply) => {
+                            let _ = reply.send(runtime.verify_peer(&pid, &fp));
+                        }
+                        SessionActorRequest::BlockPeer(ident, reply) => {
+                            let _ = reply.send(runtime.block_peer(&ident));
+                        }
+                        SessionActorRequest::UnblockPeer(ident, reply) => {
+                            let _ = reply.send(runtime.unblock_peer(&ident));
+                        }
+                        SessionActorRequest::UiSnapshot(reply) => {
+                            let _ = reply.send(runtime.ui_snapshot());
+                        }
+                        SessionActorRequest::ProbeBleDiagnostics(reply) => {
+                            let _ = reply.send(runtime.probe_ble_diagnostics());
+                        }
+                        SessionActorRequest::RefreshNetworkDiagnostics(reply) => {
+                            let _ = reply.send(runtime.refresh_network_diagnostics());
+                        }
+                        SessionActorRequest::ExportDiagnostics(reply) => {
+                            let _ = reply.send(runtime.export_sanitized_diagnostics_file());
+                        }
+                        SessionActorRequest::StartupStatus(reply) => {
+                            let _ = reply.send(startup_status(None));
+                        }
+                        SessionActorRequest::SetStartupEnabled(enabled, reply) => {
+                            let res = if enabled {
+                                enable_startup(None, None)
+                            } else {
+                                disable_startup(None)
+                            };
+                            let _ = reply.send(res);
+                        }
+                        SessionActorRequest::RepairFirewall(
+                            allow_public,
+                            remediate_conflicts,
+                            reply,
+                        ) => {
+                            let cfg = runtime.committed_settings();
+                            let outcome = run_windows_firewall_repair(
+                                cfg.lan_discovery_port,
+                                cfg.lan_tcp_port,
+                                allow_public,
+                                remediate_conflicts,
+                                None,
+                            );
+                            let _ = reply.send(outcome);
                         }
                         SessionActorRequest::ListPeers(reply) => {
                             let _ = reply.send(runtime.list_peers(None));
@@ -2019,6 +2513,16 @@ impl AsyncSessionRuntime {
             .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))?
     }
 
+    pub async fn trigger_scan(&self) -> Result<String, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::TriggerScan(tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))?
+    }
+
     pub async fn connect_peer(&self, target: impl Into<String>) -> Result<String, CoreError> {
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.tx
@@ -2052,6 +2556,32 @@ impl AsyncSessionRuntime {
             .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))?
     }
 
+    pub async fn set_active_conversation(
+        &self,
+        target: impl Into<String>,
+    ) -> Result<Vec<ChatMessage>, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::SetActiveConversation(
+                target.into(),
+                tx,
+            ))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))
+    }
+
+    pub async fn clear_active_conversation(&self) -> Result<(), CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::ClearActiveConversation(tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))
+    }
+
     pub async fn execute_command(
         &self,
         input: impl Into<String>,
@@ -2059,6 +2589,147 @@ impl AsyncSessionRuntime {
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.tx
             .send(SessionActorRequest::ExecuteCommand(input.into(), tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))
+    }
+
+    pub async fn save_settings(&self, next: SettingsSchema) -> Result<SettingsSchema, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::SaveSettings(next, tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))?
+    }
+
+    pub async fn reset_settings_defaults(&self) -> Result<SettingsSchema, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::ResetSettingsDefaults(tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))
+    }
+
+    pub async fn verify_peer(
+        &self,
+        peer_id: impl Into<String>,
+        fingerprint: impl Into<String>,
+    ) -> Result<String, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::VerifyPeer(
+                peer_id.into(),
+                fingerprint.into(),
+                tx,
+            ))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))?
+    }
+
+    pub async fn block_peer(&self, identifier: impl Into<String>) -> Result<String, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::BlockPeer(identifier.into(), tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))?
+    }
+
+    pub async fn unblock_peer(&self, identifier: impl Into<String>) -> Result<String, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::UnblockPeer(identifier.into(), tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))
+    }
+
+    pub async fn ui_snapshot(&self) -> Result<SessionUiSnapshot, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::UiSnapshot(tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))
+    }
+
+    pub async fn probe_ble_diagnostics(&self) -> Result<BleProbeDiagnostics, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::ProbeBleDiagnostics(tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))
+    }
+
+    pub async fn refresh_network_diagnostics(
+        &self,
+    ) -> Result<NetworkDiagnosticsSnapshot, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::RefreshNetworkDiagnostics(tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))
+    }
+
+    pub async fn export_diagnostics(&self) -> Result<(PathBuf, String), CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::ExportDiagnostics(tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))?
+    }
+
+    pub async fn startup_status(&self) -> Result<NativeStartupStatus, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::StartupStatus(tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))?
+    }
+
+    pub async fn set_startup_enabled(
+        &self,
+        enabled: bool,
+    ) -> Result<NativeStartupStatus, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::SetStartupEnabled(enabled, tx))
+            .await
+            .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
+        rx.await
+            .map_err(|_| CoreError::lifecycle("Session actor dropped reply"))?
+    }
+
+    pub async fn repair_firewall(
+        &self,
+        allow_public: bool,
+        remediate_conflicts: bool,
+    ) -> Result<FirewallRepairOutcome, CoreError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.tx
+            .send(SessionActorRequest::RepairFirewall(
+                allow_public,
+                remediate_conflicts,
+                tx,
+            ))
             .await
             .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
         rx.await

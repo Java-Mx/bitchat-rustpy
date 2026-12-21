@@ -1,0 +1,24 @@
+[package]
+name = "bitchat-tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Official native Rust terminal user interface (Ratatui + Crossterm) for BitChat"
+
+[lib]
+name = "bitchat_tui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "bitchat-tui"
+path = "src/main.rs"
+
+[dependencies]
+bitchat-core = { path = "../bitchat-core", default-features = false }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+crossterm = "0.28"
+ratatui = "0.29"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "signal"] }

@@ -43,6 +43,19 @@ use crate::errors::CoreError;
 
 const LOCK_WAIT_TIMEOUT_MS: u64 = 10_000;
 const LOCK_POLL_MS: u64 = 20;
+const MAX_IDENTITY_FILE_BYTES: u64 = 65_536;
+
+fn reject_symlink(path: &Path) -> Result<(), CoreError> {
+    if let Ok(meta) = fs::symlink_metadata(path) {
+        if meta.file_type().is_symlink() {
+            return Err(CoreError::configuration(format!(
+                "Refusing to read or write symlinked identity path: {}",
+                path.display()
+            )));
+        }
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IdentityLoadOutcome {
@@ -455,6 +468,23 @@ impl LocalIdentity {
     }
 
     fn load_from_file_classified(path: &Path) -> Result<Self, IdentityReadFailure> {
+        if let Ok(meta) = fs::symlink_metadata(path) {
+            if meta.file_type().is_symlink() {
+                return Err(IdentityReadFailure::Io(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "Refusing to load identity from symbolic link",
+                )));
+            }
+            if meta.len() > MAX_IDENTITY_FILE_BYTES {
+                return Err(IdentityReadFailure::Corrupt(CoreError::configuration(
+                    format!(
+                        "Identity file exceeds maximum safe size ({} > {} bytes)",
+                        meta.len(),
+                        MAX_IDENTITY_FILE_BYTES
+                    ),
+                )));
+            }
+        }
         let mut content = fs::read_to_string(path).map_err(IdentityReadFailure::Io)?;
         let parsed_res: Result<IdentityFileJson, _> = serde_json::from_str(&content);
         content.zeroize();
@@ -512,6 +542,7 @@ impl LocalIdentity {
                 "Refusing to persist an ephemeral maximum-privacy identity to disk",
             ));
         }
+        reject_symlink(path)?;
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).map_err(|e| {
                 CoreError::configuration(format!("Failed creating identity directory: {e}"))

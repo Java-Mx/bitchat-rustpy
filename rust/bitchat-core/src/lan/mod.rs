@@ -7,10 +7,11 @@ pub mod protocol;
 #[cfg(feature = "python")]
 pub use interfaces::enumerate_lan_interfaces_raw;
 pub use interfaces::{
-    compute_broadcast_targets, compute_subnet_broadcast, compute_subnet_broadcast_ip,
-    enumerate_lan_interfaces_native, is_virtual_or_vpn_interface, is_virtual_or_vpn_label,
+    build_host_network_snapshot, collect_host_network_snapshot, compute_broadcast_targets,
+    compute_subnet_broadcast, compute_subnet_broadcast_ip, enumerate_lan_interfaces_native,
+    is_virtual_or_vpn_interface, is_virtual_or_vpn_label, parse_windows_netsh_wlan_output,
     score_lan_interface_detailed, score_lan_interface_with_virtual_hint, select_best_lan_ip,
-    NativeLanInterface,
+    HostNetworkInterface, HostNetworkSnapshot, NativeLanInterface,
 };
 pub use manager::{
     lan_runtime, tokio_read_single_frame, LanRuntimeEvent, LanTelemetrySnapshot, NativeLanPeer,
@@ -491,5 +492,38 @@ mod tests {
             fail_mgr.status_label_for_test(),
             "UDP Discovery: Send Failed"
         );
+    }
+
+    #[test]
+    fn test_host_network_snapshot_parsing_and_missing_fields() {
+        let sample = "\
+Name                   : Wi-Fi
+Description            : Intel(R) Wi-Fi 6E AX211 160MHz
+State                  : connected
+SSID                   : MeshNet_5G
+Profile                : MeshNet_5G Profile
+Signal                 : 94%
+
+Name                   : Wi-Fi 2
+State                  : disconnected
+";
+        let parsed = parse_windows_netsh_wlan_output(sample);
+        let (ssid, profile, sig) = parsed.get("wi-fi").expect("connected Wi-Fi parsed");
+        assert_eq!(ssid.as_deref(), Some("MeshNet_5G"));
+        assert_eq!(profile.as_deref(), Some("MeshNet_5G Profile"));
+        assert_eq!(*sig, Some(94));
+        assert!(!parsed.contains_key("wi-fi 2"));
+
+        // Empty interfaces -> honest Unavailable snapshot, never fabricated addresses
+        let empty = build_host_network_snapshot(Vec::new(), "TestBackend", Vec::new());
+        assert_eq!(empty.status, "Unavailable");
+        assert!(empty.ipv4_addresses.is_empty());
+        assert!(empty.default_gateway.is_none());
+        assert!(empty.dns_servers.is_empty());
+
+        // Live OS probe executes cleanly and returns genuine provider metadata
+        let live = collect_host_network_snapshot();
+        assert!(!live.provider_backend.is_empty());
+        assert!(!live.status.is_empty());
     }
 }
