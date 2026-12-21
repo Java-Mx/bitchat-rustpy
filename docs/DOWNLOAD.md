@@ -13,9 +13,9 @@
 | **Publisher** | `Java-Mx` |
 | **Platform / Architecture** | Windows 10 (1809+) & Windows 11 (`x64`) |
 | **Installer Filename** | `BitChat-0.7.0-windows-x64.exe` |
-| **Installer File Size** | 3.24 MB (3,402,021 bytes) |
+| **Installer File Size** | 3.26 MB (3,416,479 bytes) |
 | **Release Date** | `2026-12-21` |
-| **SHA-256 Checksum** | `FB2785AE5643430BD6EA5B08023EDC5A8A8358C294802AABAFB72C339B9387CC` |
+| **SHA-256 Checksum** | `5D746EF9FC6D4578634FEB84C699F724991AF6739FEE17FD339407CC6A318274` |
 | **Digital Signature Status** | NotSigned — No commercial code-signing certificate configured yet. Do not treat as a Microsoft-verified publisher until a real certificate signature is verified. Always verify the SHA-256 checksum below. |
 | **Official Download URL** | [https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.0/BitChat-0.7.0-windows-x64.exe](https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.0/BitChat-0.7.0-windows-x64.exe) |
 | **All Releases** | [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) |
@@ -50,12 +50,12 @@ All official release artifacts are available on the [Official GitHub Release (`v
 
 | Platform / Format | Asset Filename | SHA-256 Checksum |
 |---|---|---|
-| **Windows x64 Installer** | `BitChat-0.7.0-windows-x64.exe` | `FB2785AE5643430BD6EA5B08023EDC5A8A8358C294802AABAFB72C339B9387CC` |
-| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.7.0_amd64.deb` | `42D60D72F6DD7FA78D2A2056388A716054B00A25EDDE451E9A848F5E6E0358F8` |
-| **Linux AppImage (`x86_64`)** | `BitChat-0.7.0-x86_64.AppImage` | `04F0D73BAA3D9063BD72C4C510CBDFD2B041E16B3EA5174411346920B35457E8` |
-| **Windows Wheel (`cp312-abi3`)** | `bitchat-0.7.0-cp312-abi3-win_amd64.whl` | `B5F7DB74CF31F39260106C3FB6FC66F5E090AC9BACB1349B8E1D2849ACF7C5D0` |
-| **Linux Wheel (`cp312-abi3`)** | `bitchat-0.7.0-cp312-abi3-linux_x86_64.whl` | `82E238D949B6103FA36D29B07FAB4FE748014954D9A56DAB284E202672265A2B` |
-| **Source Archive (`sdist`)** | `bitchat-0.7.0.tar.gz` | `3743DD4F3EF00543C2D759B8B33BDE8010A2DA6B513B2B59ACFB50D8B6969067` |
+| **Windows x64 Installer** | `BitChat-0.7.0-windows-x64.exe` | `5D746EF9FC6D4578634FEB84C699F724991AF6739FEE17FD339407CC6A318274` |
+| **Windows x64 MSIX** | `BitChat-0.7.0-windows-x64.msix` | `839C774C7A8C55232F116D5EA7421AFCB794E0ABD2A161D66F2DAC423E299FE9` |
+| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.7.0_amd64.deb` | `42BEA5BBD00C4A91A899CB9F26B22DA0DDE13D6F8630F5EF052B1C6D0D216833` |
+| **Linux AppImage (`x86_64`)** | `BitChat-0.7.0-x86_64.AppImage` | `3739D001E0B7C82206D7238C61E5A14FC321C751E91E1E661272761ECA1A1123` |
+| **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `1B4BC1E764CAF93528A032C2F911C035BC00D9BFAB971E1333BEA427F5E0DF9D` |
+| **macOS Apple Silicon (`arm64`)** | `BitChat-0.7.0-macos-arm64.tar.gz` | `8E5D0CFD53C7959459D3F108595DD758BC715295B6B0C0D95487B301B94B1738` |
 
 ---
 
@@ -66,7 +66,7 @@ After downloading `BitChat-0.7.0-windows-x64.exe`, verify its integrity in Power
 ```powershell
 # 1. Verify SHA-256 Checksum
 Get-FileHash .\BitChat-0.7.0-windows-x64.exe -Algorithm SHA256
-# Expected: FB2785AE5643430BD6EA5B08023EDC5A8A8358C294802AABAFB72C339B9387CC
+# Expected: 5D746EF9FC6D4578634FEB84C699F724991AF6739FEE17FD339407CC6A318274
 
 # 2. Inspect Authenticode Signature
 Get-AuthenticodeSignature .\BitChat-0.7.0-windows-x64.exe | Format-List *

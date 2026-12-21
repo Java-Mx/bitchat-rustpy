@@ -133,9 +133,11 @@ Tracing the full lifecycle from OS network interfaces through `NativeLanTranspor
 - `cargo test --workspace --tests`: **PASS** (all workspace crates including `bitchat-tui` 25/25)
 - `python scripts/check_versions.py`: **PASS** (all version references aligned at `0.7.0`)
 
-### 6.2 Cross-Platform CI Verification
+### 6.2 Cross-Platform CI & Release Verification
 
-Pending push to `origin/main` and verification of GitHub Actions `CI` across `windows-latest`, `ubuntu-latest`, and `macos-latest` (`macos-26-arm64`), followed by `v0.7.0` package rebuild via `.github/workflows/release.yml`.
+- **CI Run `50842754234` (`5a7edc9`):** **PASS** on `macos-latest` (2m6s), `ubuntu-latest` (2m32s), `windows-latest` (2m39s), and `Security audit`.
+- **CI Run `50863402371` (`eeb6bc2`, consolidated `main`):** **PASS** across `macos-latest`, `ubuntu-latest`, `windows-latest`, plus `Build` (`50863402399`) and `Security` (`50863402428`).
+- **Release Run `50868190958` (`v0.7.0` from `eeb6bc2`):** **PASS** across `Build macOS Standalone Rust Archive`, `Build Linux Distributables (.deb, AppImage & Flatpak)`, `Build Windows Distributables (.exe, .msix & WinGet)`, and `Publish GitHub Release & WinGet`.
 
 ### 6.3 Physical / Manual Hardware Verification Matrix
 
