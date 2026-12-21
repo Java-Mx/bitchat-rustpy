@@ -491,13 +491,10 @@ function DesktopDocsGlassMenu({ isActive }: { isActive: boolean }) {
             </GlassMenuItem>
           )}
           <GlassMenuItem onSelect={() => navigateTo('performance.html')}>
-            Performance Benchmarks
+            Performance
           </GlassMenuItem>
           <GlassMenuItem onSelect={() => navigateTo('security.html')}>
             Security &amp; Cryptography
-          </GlassMenuItem>
-          <GlassMenuItem onSelect={() => navigateTo('performance.html')}>
-            Performance
           </GlassMenuItem>
           <GlassMenuItem onSelect={() => navigateTo('roadmap.html')}>
             Engineering Roadmap
@@ -670,9 +667,6 @@ function MobileNavigationGlassMenu() {
           <GlassMenuItem onSelect={() => navigateTo(sectionHref('#architecture'))}>
             Architecture
           </GlassMenuItem>
-          <GlassMenuItem onSelect={() => navigateTo('performance.html')}>
-            Performance
-          </GlassMenuItem>
           <GlassMenuItem onSelect={() => navigateTo('roadmap.html')}>
             Roadmap
           </GlassMenuItem>
@@ -689,7 +683,7 @@ function MobileNavigationGlassMenu() {
             Documentation Hub
           </GlassMenuItem>
           <GlassMenuItem onSelect={() => navigateTo('performance.html')}>
-            Performance Benchmarks
+            Performance
           </GlassMenuItem>
           <GlassMenuItem onSelect={() => navigateTo('security.html')}>
             Security Policy
@@ -979,7 +973,8 @@ function upgradeDesktopDocsMenu() {
   docsLinks.forEach((link) => {
     if (link.dataset.glassMounted === 'true') return
     link.dataset.glassMounted = 'true'
-    const isActive = link.classList.contains('active')
+    const isActive =
+      link.classList.contains('active') || currentPageName() === 'performance.html'
     const host = document.createElement('span')
     host.className = 'bitchat-glass-slot'
     link.replaceWith(host)

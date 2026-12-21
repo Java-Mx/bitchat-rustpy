@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Performance &amp; Benchmarks — BitChat v0.7.0</title>
-  <meta name="description" content="Reproducible release-mode Rust benchmarks for BitChat v0.7.0: protocol codec, Noise XX cryptography, BLE fragmentation, mesh routing, Tokio LAN loopback throughput, startup time, binary size, and memory usage." />
+  <title>Performance &amp; Rendering Architecture — BitChat v0.7.0</title>
+  <meta name="description" content="Reproducible release-mode Rust benchmarks for BitChat v0.7.0 alongside the website's Liquid Glass material architecture, GPU-bounded effects, and lightweight rendering engineering." />
   <link rel="canonical" href="https://java-mx.github.io/bitchat-rustpy/performance.html" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BitChat" />
-  <meta property="og:title" content="Performance &amp; Benchmarks — BitChat v0.7.0" />
-  <meta property="og:description" content="Measured Rust-only v0.7.0 release benchmarks vs cited historical Python and Python+Rust hybrid baselines." />
+  <meta property="og:title" content="Performance &amp; Rendering Architecture — BitChat v0.7.0" />
+  <meta property="og:description" content="Measured Rust-only v0.7.0 release benchmarks and BitChat website Liquid Glass rendering optimisations." />
   <meta property="og:url" content="https://java-mx.github.io/bitchat-rustpy/performance.html" />
   <meta property="og:image" content="https://java-mx.github.io/bitchat-rustpy/assets/img/diagrams/og-card.svg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Performance &amp; Benchmarks — BitChat v0.7.0" />
-  <meta name="twitter:description" content="Measured Rust-only v0.7.0 release benchmarks: 3.25 MB standalone binary, 0 Python DLLs, 5.21M packet decodes/sec, 98.7k encrypted DMs/sec." />
+  <meta name="twitter:title" content="Performance &amp; Rendering Architecture — BitChat v0.7.0" />
+  <meta name="twitter:description" content="Measured Rust-only v0.7.0 benchmarks (3.25 MB binary, 0 Python DLLs, 5.21M decodes/s) and Liquid Glass website rendering engineering." />
 
   <link rel="icon" type="image/svg+xml" href="assets/img/brand/Bitchat-Icon-Framed.svg" />
   <link rel="alternate icon" type="image/x-icon" href="assets/img/brand/bitchat.ico" />
@@ -40,13 +40,12 @@
           <li><a href="index.html#how-it-works">How It Works</a></li>
           <li><a href="index.html#features">Features</a></li>
           <li><a href="index.html#architecture">Architecture</a></li>
-          <li><a href="performance.html" class="active">Performance</a></li>
           <li><a href="roadmap.html">Roadmap</a></li>
         </ul>
       </nav>
       <div class="nav-actions">
         <div class="nav-desktop-actions">
-          <a href="docs.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-docs-menu>Documentation</a>
+          <a href="docs.html" class="glass-btn glass-btn--md glass-btn--primary active" data-glass-docs-menu>Documentation</a>
           <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
           <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
         </div>
@@ -62,9 +61,9 @@
     <div class="mobile-nav" aria-label="Mobile Navigation">
       <ul>
         <li><a href="index.html">Overview</a></li>
-        <li><a href="performance.html" class="active">Performance</a></li>
         <li><a href="downloads.html">Downloads</a></li>
         <li><a href="docs.html">Documentation</a></li>
+        <li><a href="performance.html" class="active">Performance</a></li>
         <li><a href="roadmap.html">Roadmap</a></li>
         <li><a href="security.html">Security</a></li>
         <li><a href="about.html">About</a></li>
@@ -77,29 +76,35 @@
   </header>
 
   <main id="main-content">
-    <section class="band page-hero-band">
+    <section class="page-hero">
       <div class="container">
-        <span class="eyebrow">Engineering Benchmarks • BitChat v0.7.0 — Stable Release</span>
-        <h1 class="hero-title" style="max-width: 24ch;">Measured Rust-Only Performance</h1>
-        <p class="statement-lg" style="max-width: 72ch;">
-          Every metric on this page is derived from real release-mode executions of <code>rust/bitchat-core</code> and <code>bitchat.exe</code> on a single Windows 11 x64 host (Intel Core i7-1250U, <code>rustc 1.99.1</code>), contrasted transparently against cited historical Python and Python+Rust hybrid measurements from <code>v0.3.3</code>.
+        <span class="eyebrow">Engineering Benchmarks &amp; Rendering Architecture • BitChat v0.7.0</span>
+        <h1>Measured Rust-Only Performance</h1>
+        <p class="statement-lg">
+          Reproducible release-mode measurements of <code>rust/bitchat-core</code> and <code>bitchat.exe</code> paired with a transparent technical breakdown of how the BitChat website renders its Liquid Glass materials, bounded WebGL effects, and smooth animations without frame stalls.
         </p>
         <div class="hero-meta-row" style="margin-top: 20px;">
           <span class="chip chip--cobalt">100% Native Rust</span>
-          <span class="chip">0 Python Runtime Dependencies</span>
+          <span class="chip">0 Python DLLs</span>
           <span class="chip">3.25 MB Standalone Binary</span>
-          <span class="chip">Single-Machine Environment-Specific Results</span>
+          <span class="chip">WebGL2 Liquid Glass UI</span>
+          <span class="chip">Static-First Islands</span>
+        </div>
+        <div class="bitchat-btn-group" style="margin-top: 24px;">
+          <a href="#rust-benchmarks" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="arrow-down">Rust Benchmarks</a>
+          <a href="#website-engineering" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md">Website Rendering Architecture</a>
+          <a href="assets/data/benchmarks-v0.7.0.json" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md">Raw JSON Dataset</a>
         </div>
       </div>
     </section>
 
-    <section class="band">
+    <section id="rust-benchmarks" class="band band--void">
       <div class="container">
         <div class="section-header" style="margin-bottom: 24px;">
           <span class="eyebrow">Interactive Instrument Dials</span>
           <h2>Key v0.7.0 Release Measurements</h2>
           <p class="muted-copy">
-            Click any dial (or press Enter/Space) to replay its mechanical needle sweep. Scales are fixed to sensible engineering ranges; animations respect <code>prefers-reduced-motion</code>.
+            Click any dial (or press Enter/Space) to replay its mechanical needle sweep. Each SVG meter observes viewport entry lazily via <code>IntersectionObserver</code>, settles on a damped spring curve, and terminates its <code>requestAnimationFrame</code> loop completely at rest.
           </p>
         </div>
 
@@ -113,13 +118,91 @@
       </div>
     </section>
 
-    <section class="band">
+    <section id="website-engineering" class="band band--navy">
+      <div class="container">
+        <div class="section-header" style="margin-bottom: 24px;">
+          <span class="eyebrow">Frontend &amp; Visual Engineering</span>
+          <h2>Website Design, Liquid Glass Materials &amp; Rendering Optimisations</h2>
+          <p class="muted-copy">
+            The BitChat website pairs static HTML delivery with selectively hydrated React/WebGL2 islands in <code>website-src/src/mount-deploy.tsx</code>. Every visual surface is budgeted so scrolling, dropdown transitions, and interactive effects stay responsive across desktop and mobile hardware.
+          </p>
+        </div>
+
+        <div class="perf-arch-grid">
+          <article class="perf-arch-card">
+            <div class="perf-arch-card-head">
+              <h3>Dark Navy &amp; Cobalt Visual System</h3>
+              <span class="chip chip--cobalt">Design Tokens</span>
+            </div>
+            <p>
+              Pages alternate between deep navy (<code>--color-navy</code>) and void (<code>--color-void</code>) full-width structural bands so sections separate cleanly without heavy box clutter. Interactive surfaces lift into translucent cobalt and slate glass panels with crisp pale-blue secondary ink.
+            </p>
+            <div class="perf-palette-row" aria-label="BitChat website color tokens">
+              <span class="perf-swatch"><span class="perf-swatch-dot" style="background:#050D1A;"></span>#050D1A Navy</span>
+              <span class="perf-swatch"><span class="perf-swatch-dot" style="background:#02060D;"></span>#02060D Void</span>
+              <span class="perf-swatch"><span class="perf-swatch-dot" style="background:#0A2454;"></span>#0A2454 Cobalt</span>
+              <span class="perf-swatch"><span class="perf-swatch-dot" style="background:#071120;"></span>#071120 Surface</span>
+              <span class="perf-swatch"><span class="perf-swatch-dot" style="background:#B7C7E6;"></span>#B7C7E6 Pale</span>
+            </div>
+            <ul class="perf-spec-list">
+              <li><strong>Typography:</strong> <code>Manrope</code> geometric sans paired with system monospace (<code>ui-monospace, Consolas</code>) for checksums, commands, and tabular benchmark figures.</li>
+              <li><strong>Accessible Contrast:</strong> High-contrast white headings and <code>#B7C7E6</code> body text over <code>#050D1A</code> / <code>#02060D</code> avoid washed-out transparency.</li>
+            </ul>
+          </article>
+
+          <article class="perf-arch-card">
+            <div class="perf-arch-card-head">
+              <h3>WebGL2 Liquid Glass Materials</h3>
+              <span class="chip">bitchat-glass.js</span>
+            </div>
+            <p>
+              Buttons, tabs, selects, inputs, and navigation dropdowns render via real WebGL2-backed Liquid Glass primitives (<code>GlassCard</code>, <code>GlassButton</code>, <code>GlassSelect</code>, <code>GlassTabs</code>) configured with optical refraction, specular bevels, and dark-mode tinting.
+            </p>
+            <ul class="perf-spec-list">
+              <li><strong>Controlled Popup Diffusion:</strong> Dropdown menus and selectors pair the outer WebGL2 glass rim with an inner <code>rgba(6, 15, 32, 0.78 → 0.86)</code> gradient and <code>backdrop-filter: blur(20px) saturate(1.45)</code> so underlying text never bleeds through.</li>
+              <li><strong>Unified Tempo &amp; Easing:</strong> <code>setGlassTempo('quick')</code> standardises glass physics to crisp 250ms/200ms motion, while menu surfaces transition GPU-only <code>opacity</code> and <code>scale</code> on <code>cubic-bezier(0.23, 1, 0.32, 1)</code>.</li>
+            </ul>
+          </article>
+
+          <article class="perf-arch-card">
+            <div class="perf-arch-card-head">
+              <h3>Scroll-Safe Snapshot Isolation</h3>
+              <span class="chip">data-glass-skip</span>
+            </div>
+            <p>
+              Naive glass refraction engines walk the entire DOM to build live background textures on scroll or popup open, causing multi-millisecond main-thread jank. BitChat explicitly bounds snapshot traversal before mounting any interactive control.
+            </p>
+            <ul class="perf-spec-list">
+              <li><strong>Subtree Skipping:</strong> <code>markHeavySubtreesSkipSnapshot()</code> tags <code>&lt;main&gt;</code>, <code>&lt;footer&gt;</code>, WebGL canvases, and dense SVG/table regions with <code>data-glass-skip</code> so popups never stall scroll frames with synchronous readbacks.</li>
+              <li><strong>Compositor-Only Transitions:</strong> Sticky header blur, dropdown open/close, and hover states avoid layout-thrashing properties (<code>width</code>, <code>top</code>, <code>margin</code>) and hide redundant scrollbars inside dropdown lists while keeping wheel, touch, and keyboard scrolling active.</li>
+            </ul>
+          </article>
+
+          <article class="perf-arch-card">
+            <div class="perf-arch-card-head">
+              <h3>Bounded Rendering Effects &amp; Motion Guards</h3>
+              <span class="chip">Zero Idle Burn</span>
+            </div>
+            <p>
+              Ambient visual effects are strictly pixel-capped, hardware-gated, and designed to return to zero idle CPU/GPU cost instead of running unbounded full-resolution loops across every viewport.
+            </p>
+            <ul class="perf-spec-list">
+              <li><strong>GhostCursor (<code>#10367A</code>):</strong> Capped at <code>maxDevicePixelRatio={1}</code> and <code>targetPixels={65000}</code>; disabled automatically on touch/coarse-pointer devices and under <code>prefers-reduced-motion: reduce</code>.</li>
+              <li><strong>ParticleText &amp; CrystalizedBall:</strong> Hero sphere is bounded to <code>3,200</code> particles; ParticleText sets <code>idleDrift={0}</code> and <code>glow={false}</code> so it settles cleanly after its 1,000ms gather intro.</li>
+              <li><strong>Static-First Islands:</strong> Static HTML renders immediately on first paint with zero client router overhead; React hydrates only targeted <code>data-glass-*</code> slots with complete <code>&lt;noscript&gt;</code> fallbacks.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="band band--void">
       <div class="container">
         <div class="section-header" style="margin-bottom: 20px;">
           <span class="eyebrow">Three-Generation Comparison</span>
           <h2>Protocol, Cryptography, Fragmentation &amp; Mesh Microbenchmarks</h2>
           <p class="muted-copy">
-            Historical Pure Python and Python+Rust Hybrid (<code>v0.3.3</code> via PyO3) latency figures are cited verbatim from <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer"><code>docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md</code></a> (Section 14, Windows 11 AMD64, Python 3.14.7). Because the Python production runtime is retired in <code>v0.7.0</code>, historical Python workloads cannot be re-executed on the current branch; <code>v0.7.0</code> columns show newly reproduced release-mode Rust runs on <code>2026-12-21</code>.
+            Historical Pure Python and Python+Rust Hybrid (<code>v0.3.3</code> via PyO3) latency figures are cited verbatim from <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer" class="inline-link"><code>docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md</code></a> (Section 14, Windows 11 AMD64, Python 3.14.7). Because the Python production runtime is retired in <code>v0.7.0</code>, historical Python workloads cannot be re-executed on the current branch; <code>v0.7.0</code> columns show newly reproduced release-mode Rust runs on <code>2026-12-21</code>.
           </p>
         </div>
 
@@ -204,7 +287,7 @@
       </div>
     </section>
 
-    <section class="band">
+    <section class="band band--navy">
       <div class="container">
         <div class="section-header" style="margin-bottom: 20px;">
           <span class="eyebrow">Transport, Footprint &amp; Runtime</span>
@@ -273,14 +356,14 @@
       </div>
     </section>
 
-    <section class="band">
+    <section class="band band--void">
       <div class="container">
         <div class="perf-note-box">
           <h3 style="margin-top:0;color:#FFFFFF;">Methodology, Limitations &amp; Reproducibility</h3>
-          <ul style="margin:10px 0 14px 18px;padding:0;display:flex;flex-direction:column;gap:6px;">
+          <ul style="margin:10px 0 16px 18px;padding:0;display:flex;flex-direction:column;gap:8px;">
             <li><strong>Test Machine:</strong> 12th Gen Intel(R) Core(TM) i7-1250U, Microsoft Windows 11 Home Single Language (AMD64), <code>rustc 1.99.1 (58cf8f9c3 2026-10-13)</code>, Cargo <code>--release</code> profile (<code>opt-level = 3</code>, <code>lto = "thin"</code>, <code>codegen-units = 1</code>, <code>strip = "symbols"</code>).</li>
             <li><strong>Single-Machine Scope:</strong> Throughput and latency numbers reflect one laptop under local CPU/thermal conditions and are not universal guarantees across hardware or over-the-air BLE radios.</li>
-            <li><strong>Historical Citations:</strong> Pure Python and Python+Rust hybrid values come from the published <code>v0.3.3</code> report (same OS/arch class, earlier CPU thermal state and compiler version). Minor differences in isolated microbenchmarks (such as AEAD or StreamFramer) reflect normal single-machine thermal/clock variance and updated Rust crate hardening (e.g., stricter validation in <code>v0.7.0</code>).</li>
+            <li><strong>Historical Citations:</strong> Pure Python and Python+Rust hybrid values come from the published <code>v0.3.3</code> report (same OS/arch class, earlier CPU thermal state and compiler version). Minor differences in isolated microbenchmarks (such as AEAD or StreamFramer) reflect normal single-machine thermal/clock variance and updated Rust crate hardening in <code>v0.7.0</code>.</li>
             <li><strong>Reproduce Locally:</strong> Run <code>cargo run --release -p bitchat-core --example bench_v070</code> from the repository root.</li>
           </ul>
           <div class="bitchat-btn-group">

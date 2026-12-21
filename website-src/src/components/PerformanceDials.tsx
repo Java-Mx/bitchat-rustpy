@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { InstrumentDial } from '@/components/InstrumentDial'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 
 export interface BenchmarkDialEntry {
   id: string
@@ -75,13 +76,16 @@ export function PerformanceDials({ dataUrl }: { dataUrl: string }) {
           <span className="chip">{dataset.environment.os} ({dataset.environment.arch})</span>
           <span className="chip">{dataset.environment.rustc}</span>
         </div>
-        <button
+        <GlassButton
           type="button"
-          className="glass-btn glass-btn--sm glass-btn--secondary"
+          size="sm"
+          material="tinted"
+          pull={false}
+          className="bg-[#071120]/82 text-white border border-[#B7C7E6]/24 hover:bg-[#0C1D38]/90 transition-colors"
           onClick={() => setReplayToken((n) => n + 1)}
         >
           Replay Dial Sweep
-        </button>
+        </GlassButton>
       </div>
 
       <div className="perf-dials-grid">
