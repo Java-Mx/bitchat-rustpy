@@ -740,6 +740,7 @@ fn has_usable_ip(addrs: &[String]) -> bool {
     })
 }
 
+#[cfg(windows)]
 fn is_windows_deprecated_site_local_dns(v6: Ipv6Addr) -> bool {
     // Windows assigns fec0:0:0:ffff::1/2/3 as placeholder site-local DNS servers on unconfigured adapters.
     let segs = v6.segments();
