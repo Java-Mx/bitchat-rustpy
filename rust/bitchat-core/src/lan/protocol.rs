@@ -4,8 +4,6 @@
 
 use std::collections::{HashMap, VecDeque};
 
-#[cfg(feature = "python")]
-use pyo3::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -246,38 +244,10 @@ pub fn decode_discovery_beacon_checked(
     })
 }
 
-#[cfg(feature = "python")]
-#[pyfunction]
-#[pyo3(signature = (peer_id, tcp_port, nickname="", instance_id="", protocol_version=1, ssid="", protocol="bitchat", transport="lan"))]
-#[allow(clippy::too_many_arguments)]
-pub fn encode_discovery_packet_raw(
-    peer_id: &str,
-    tcp_port: i64,
-    nickname: &str,
-    instance_id: &str,
-    protocol_version: i64,
-    ssid: &str,
-    protocol: &str,
-    transport: &str,
-) -> PyResult<Vec<u8>> {
-    encode_discovery_beacon(
-        peer_id,
-        tcp_port,
-        nickname,
-        instance_id,
-        protocol_version,
-        ssid,
-        protocol,
-        transport,
-    )
-    .map_err(Into::into)
-}
-
 /// Decode and validate a BitChat LAN UDP discovery packet with full fields.
 ///
 /// Returns `Some((peer_id, port, nickname, ssid, instance_id, protocol_version))`
 /// or `None` if malformed or invalid.
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn decode_discovery_packet_full_raw(
     data: &[u8],
 ) -> Option<(String, u16, String, String, String, u8)> {
@@ -296,7 +266,6 @@ pub fn decode_discovery_packet_full_raw(
 ///
 /// Returns `Some((peer_id, tcp_port, nickname, instance_id, protocol_version))`
 /// or `None` if malformed or invalid.
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn decode_discovery_packet_raw(data: &[u8]) -> Option<(String, u16, String, String, u8)> {
     let beacon = decode_discovery_beacon_checked(data).ok()?;
     Some((
@@ -314,7 +283,6 @@ pub fn decode_discovery_packet_raw(data: &[u8]) -> Option<(String, u16, String, 
 /// - `"keep_outbound"` if `local_peer_id_hex < remote_peer_id_hex`
 /// - `"keep_inbound"` if `local_peer_id_hex > remote_peer_id_hex`
 /// - `"same_peer"` if equal
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn arbitrate_simultaneous_connection(
     local_peer_id_hex: &str,
     remote_peer_id_hex: &str,
@@ -334,7 +302,6 @@ pub fn arbitrate_simultaneous_connection(
 // NativeIpRateLimiter
 // ---------------------------------------------------------------------------
 
-#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativeIpRateLimiter {
     max_events: usize,
     window_seconds: f64,
@@ -432,60 +399,5 @@ impl NativeIpRateLimiter {
 
     pub fn clear(&mut self) {
         self.events.clear();
-    }
-}
-
-#[cfg(feature = "python")]
-#[pymethods]
-impl NativeIpRateLimiter {
-    #[new]
-    #[pyo3(signature = (max_events=20, window_seconds=1.0, max_tracked_ips=1024))]
-    pub fn py_new(max_events: usize, window_seconds: f64, max_tracked_ips: usize) -> Self {
-        Self::new(max_events, window_seconds, max_tracked_ips)
-    }
-
-    #[pyo3(name = "allow")]
-    pub fn py_allow(&mut self, ip: &str, now: f64) -> bool {
-        self.allow(ip, now)
-    }
-
-    #[pyo3(name = "is_rate_limited")]
-    pub fn py_is_rate_limited(&mut self, ip: &str, now: f64) -> bool {
-        self.is_rate_limited(ip, now)
-    }
-
-    #[pyo3(name = "prune")]
-    pub fn py_prune(&mut self, max_age: f64, now: f64) -> usize {
-        self.prune(max_age, now)
-    }
-
-    #[pyo3(name = "contains_ip")]
-    pub fn py_contains_ip(&self, ip: &str) -> bool {
-        self.contains_ip(ip)
-    }
-
-    #[pyo3(name = "get_ip_timestamps")]
-    pub fn py_get_ip_timestamps(&self, ip: &str) -> Option<Vec<f64>> {
-        self.get_ip_timestamps(ip)
-    }
-
-    #[pyo3(name = "set_ip_timestamps")]
-    pub fn py_set_ip_timestamps(&mut self, ip: String, timestamps: Vec<f64>) {
-        self.set_ip_timestamps(ip, timestamps);
-    }
-
-    #[pyo3(name = "remove_ip")]
-    pub fn py_remove_ip(&mut self, ip: &str) -> bool {
-        self.remove_ip(ip)
-    }
-
-    #[pyo3(name = "tracked_ip_count")]
-    pub fn py_tracked_ip_count(&self) -> usize {
-        self.tracked_ip_count()
-    }
-
-    #[pyo3(name = "clear")]
-    pub fn py_clear(&mut self) {
-        self.clear();
     }
 }

@@ -56,39 +56,19 @@ class SignatureReport:
 
 
 def get_authoritative_version() -> str:
-    """Retrieve and verify version from pyproject.toml and bitchat.__init__."""
-    pyproject_file = REPO_ROOT / "pyproject.toml"
-    if not pyproject_file.exists():
-        raise FileNotFoundError(f"pyproject.toml not found at {pyproject_file}")
+    """Retrieve authoritative release version from root Cargo.toml."""
+    cargo_file = REPO_ROOT / "Cargo.toml"
+    if not cargo_file.exists():
+        raise FileNotFoundError(f"Cargo.toml not found at {cargo_file}")
 
-    with open(pyproject_file, "rb") as f:
-        pyproject_data = tomllib.load(f)
+    with open(cargo_file, "rb") as f:
+        cargo_data = tomllib.load(f)
 
-    pyproject_version = pyproject_data.get("project", {}).get("version")
-    if not pyproject_version:
-        raise ValueError("Could not find project.version in pyproject.toml")
+    cargo_version = cargo_data.get("workspace", {}).get("package", {}).get("version")
+    if not cargo_version:
+        raise ValueError("Could not find workspace.package.version in Cargo.toml")
 
-    init_file = SRC_DIR / "bitchat" / "__init__.py"
-    if not init_file.exists():
-        raise FileNotFoundError(f"__init__.py not found at {init_file}")
-
-    pkg_version = None
-    with open(init_file, encoding="utf-8") as f:
-        for line in f:
-            if line.startswith("__version__"):
-                pkg_version = line.split("=")[1].strip().strip("\"'")
-                break
-
-    if not pkg_version:
-        raise ValueError(f"Could not find __version__ in {init_file}")
-
-    if pyproject_version != pkg_version:
-        raise ValueError(
-            f"Version mismatch! pyproject.toml has '{pyproject_version}' "
-            f"while bitchat/__init__.py has '{pkg_version}'"
-        )
-
-    return str(pyproject_version)
+    return str(cargo_version).strip()
 
 
 def locate_iscc() -> Path | None:

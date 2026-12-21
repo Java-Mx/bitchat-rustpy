@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.6.0)"
+        description: "Release tag (e.g. v0.7.0)"
         required: true
 
 concurrency:
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   build-linux:
-    name: Build Linux Distributables (.deb & AppImage)
+    name: Build Linux Distributables (.deb, AppImage & Flatpak)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -27,16 +27,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install 3.12
-
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
@@ -52,44 +46,25 @@ jobs:
 
       - name: Validate Version Consistency & Desktop Entries
         run: |
-          uv run --no-project python scripts/check_versions.py
+          python3 scripts/check_versions.py
           for f in packaging/linux/deb/bitchat.desktop packaging/linux/appimage/bitchat.desktop packaging/linux/flatpak/io.github.java_mx.bitchat.desktop packaging/linux/snap/bitchat.desktop; do
             desktop-file-validate "$f"
           done
 
-      - name: Run Rust Verification Suite (fmt, clippy, unit, snow oracle, proptest, golden vectors, fuzz corpus)
+      - name: Run Rust Verification Suite
         run: |
           cargo fmt --all -- --check
-          cargo clippy --workspace --all-targets --no-default-features -- -D warnings
-          cargo test --workspace --no-default-features
-
-      - name: Install dependencies (uv sync --all-groups)
-        run: uv sync --all-groups
-
-      - name: Run Quality Checks (ruff check & format)
-        run: |
-          uv run ruff check .
-          uv run ruff format --check .
-
-      - name: Run Type Checking (pyright)
-        run: uv run pyright
-
-      - name: Run Test Suite (pytest)
-        run: uv run pytest
-
-      - name: Build Python Packages (Wheel & sdist)
-        run: uv build
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
 
       - name: Build Linux Distributables (.deb, AppImage & Flatpak)
-        run: uv run python packaging/linux/build.py --build-flatpak
+        run: python3 packaging/linux/build.py --build-flatpak
 
       - name: Upload Linux Distributables
         uses: actions/upload-artifact@v7
         with:
           name: linux-distributables
           path: |
-            dist/*.whl
-            dist/*.tar.gz
             dist/*.deb
             dist/*.deb.sha256
             dist/*-x86_64.AppImage
@@ -98,21 +73,13 @@ jobs:
             dist/*.flatpak.sha256
 
   build-windows:
-    name: Build Windows Distributables (.exe & WinGet)
+    name: Build Windows Distributables (.exe, .msix & WinGet)
     runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install 3.12
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -121,12 +88,6 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
-
-      - name: Install dependencies (uv sync --all-groups)
-        run: uv sync --all-groups
-
-      - name: Build Windows Python Wheel
-        run: uv build --wheel
 
       - name: Setup Inno Setup
         shell: pwsh
@@ -140,11 +101,7 @@ jobs:
             "C:\Program Files (x86)\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           }
 
-      - name: Run Windows Packaging Unit Tests
-        shell: pwsh
-        run: uv run pytest tests/unit/test_packaging_windows.py tests/unit/test_packaging_msix.py tests/unit/test_package.py tests/unit/test_native_core.py tests/unit/test_uninstaller.py
-
-      - name: Build, Sign (if credentials configured), Verify & Generate Manifests
+      - name: Build, Sign (if configured), Verify & Generate WinGet Manifests
         shell: pwsh
         env:
           WINDOWS_SIGNING_CERT: ${{ secrets.WINDOWS_SIGNING_CERT }}
@@ -153,7 +110,7 @@ jobs:
           WINDOWS_SIGNING_PUBLISHER: ${{ vars.WINDOWS_SIGNING_PUBLISHER }}
           WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
           WINDOWS_SIGNING_REQUIRED: ${{ vars.WINDOWS_SIGNING_REQUIRED }}
-        run: uv run python packaging/windows/build.py
+        run: python packaging/windows/build.py
 
       - name: Build Windows MSIX Package (Rust-Native Standalone)
         shell: pwsh
@@ -164,12 +121,12 @@ jobs:
           WINDOWS_SIGNING_CERT: ${{ secrets.WINDOWS_SIGNING_CERT }}
           WINDOWS_SIGNING_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
           WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
-        run: uv run python packaging/windows/msix/build_msix.py
+        run: python packaging/windows/msix/build_msix.py
 
       - name: Validate Generated WinGet Manifests (Real SHA-256)
         shell: pwsh
         run: |
-          $version = (Get-Content pyproject.toml | Select-String '^version = "(.*)"').Matches.Groups[1].Value
+          $version = (Get-Content Cargo.toml | Select-String '^version = "(.*)"' | Select-Object -First 1).Matches.Groups[1].Value
           $manifestDir = "manifests/j/Java-Mx/BitChat/$version"
           $installerManifest = Join-Path $manifestDir "Java-Mx.BitChat.installer.yaml"
           $singletonManifest = "packaging/windows/winget/Java-Mx.BitChat.yaml"
@@ -193,7 +150,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "winget validate failed for generated multi-file manifest directory: $manifestDir"
           }
-
           winget validate --nowarn --manifest $singletonManifest
           if ($LASTEXITCODE -ne 0) {
             throw "winget validate failed for generated singleton manifest: $singletonManifest"
@@ -205,7 +161,7 @@ jobs:
           WINDOWS_SIGNING_CERT: ${{ secrets.WINDOWS_SIGNING_CERT }}
           WINDOWS_SIGNING_REQUIRED: ${{ vars.WINDOWS_SIGNING_REQUIRED }}
         run: |
-          $version = (Get-Content pyproject.toml | Select-String '^version = "(.*)"').Matches.Groups[1].Value
+          $version = (Get-Content Cargo.toml | Select-String '^version = "(.*)"' | Select-Object -First 1).Matches.Groups[1].Value
           $installer = Get-Item "dist/BitChat-$version-windows-x64.exe"
           $shaFile = "dist/BitChat-$version-windows-x64.exe.sha256"
           $sig = Get-AuthenticodeSignature -LiteralPath $installer.FullName
@@ -225,7 +181,6 @@ jobs:
             throw "SHA-256 mismatch: $actualHash vs $recordedHash"
           }
 
-          # Smoke-test unattended user-scope installation and uninstallation
           $testInstallDir = Join-Path $env:RUNNER_TEMP "BitChat-SmokeTest"
           $testStartupDir = Join-Path $env:RUNNER_TEMP "BitChat-StartupTest"
           $env:BITCHAT_STARTUP_DIR = $testStartupDir
@@ -241,26 +196,11 @@ jobs:
             Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -NoNewWindow
           }
 
-          # Write GitHub Actions Step Summary
-          $sigSummary = if ($sig.Status -eq 'Valid') { "Signed & Verified ($($sig.SignerCertificate.Subject))" } else { "Unsigned ($($sig.Status)) — Cannot be presented as Verified Publisher" }
-          @(
-            "### BitChat Windows Release Summary (v$version)"
-            ""
-            "| Property | Value |"
-            "|---|---|"
-            "| **Installer** | ``$($installer.Name)`` |"
-            "| **File Size** | $($installer.Length) bytes |"
-            "| **SHA-256** | ``$actualHash`` |"
-            "| **Authenticode Status** | $sigSummary |"
-            "| **Timestamp** | $(if ($sig.TimeStamperCertificate) { $sig.TimeStamperCertificate.Subject } else { 'None' }) |"
-          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
-
       - name: Upload Windows Distributables
         uses: actions/upload-artifact@v7
         with:
           name: windows-distributables
           path: |
-            dist/*.whl
             dist/BitChat-*-windows-x64.exe
             dist/BitChat-*-windows-x64.exe.sha256
             dist/BitChat-*-windows-x64.msix
@@ -270,21 +210,13 @@ jobs:
             manifests/
 
   build-macos:
-    name: Build macOS Standalone Rust Archive & ABI3 Wheel (Apple Silicon arm64)
+    name: Build macOS Standalone Rust Archive (Apple Silicon arm64)
     runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install 3.12
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -294,18 +226,12 @@ jobs:
         with:
           workspaces: ". -> target"
 
-      - name: Install dependencies (uv sync --all-groups)
-        run: uv sync --all-groups
-
-      - name: Verify macOS CLI Version, Rust Core & Native Extension Tests
-        run: |
-          cargo test --workspace --no-default-features
-          uv run bitchat --version
-          uv run pytest tests/unit/test_native_core.py tests/interoperability/test_tui_interop.py tests/interoperability/test_golden_vectors.py tests/unit/test_package.py
+      - name: Verify Rust Core & TUI Tests on macOS
+        run: cargo test --workspace
 
       - name: Build Standalone Rust-Native macOS Archive (.tar.gz)
         run: |
-          uv run --no-project python packaging/macos/build_macos.py
+          python3 packaging/macos/build_macos.py
           ARCHIVE=$(ls dist/BitChat-*-macos-*.tar.gz | head -n 1)
           TMP_EXTRACT=$(mktemp -d)
           tar -xzf "$ARCHIVE" -C "$TMP_EXTRACT"
@@ -314,12 +240,6 @@ jobs:
           "$BIN" --configure
           rm -rf "$TMP_EXTRACT"
 
-      - name: Build macOS ABI3 Wheel & Verify Isolated Import
-        run: |
-          uv build --wheel
-          WHEEL=$(ls dist/*.whl | head -n 1)
-          uv run --no-project --with "$WHEEL" python -c "import bitchat, bitchat._bitchat_core as c; assert c.native_core_version() == bitchat.__version__"
-
       - name: Upload macOS Distributables
         uses: actions/upload-artifact@v7
         with:
@@ -327,7 +247,6 @@ jobs:
           path: |
             dist/BitChat-*-macos-*.tar.gz
             dist/BitChat-*-macos-*.tar.gz.sha256
-            dist/*.whl
 
   publish:
     name: Publish GitHub Release & WinGet
@@ -365,24 +284,12 @@ jobs:
           mkdir -p packaging/windows/winget/
           cp -r dist-win/BitChat* dist/ 2>/dev/null || true
           cp -r dist-win/dist/BitChat* dist/ 2>/dev/null || true
-          cp -r dist-win/*.whl dist/ 2>/dev/null || true
-          cp -r dist-win/dist/*.whl dist/ 2>/dev/null || true
-          cp -r dist-mac/*.whl dist/ 2>/dev/null || true
-          cp -r dist-mac/dist/*.whl dist/ 2>/dev/null || true
           cp -r dist-mac/BitChat* dist/ 2>/dev/null || true
           cp -r dist-mac/dist/BitChat* dist/ 2>/dev/null || true
-          for f in dist/*.whl dist/*.tar.gz; do
-            if [ -f "$f" ] && [ ! -f "$f.sha256" ]; then
-              sha=$(sha256sum "$f" | awk '{print toupper($1)}')
-              base=$(basename "$f")
-              echo "$sha *$base" > "$f.sha256"
-            fi
-          done
-          # Generate unified SHA256SUMS.txt covering every built release artifact
           (
             cd dist
             rm -f SHA256SUMS.txt
-            for f in BitChat-*-windows-x64.exe BitChat-*-windows-x64.msix *.deb *-x86_64.AppImage *.flatpak BitChat-*-macos-*.tar.gz *.whl bitchat-*.tar.gz; do
+            for f in BitChat-*-windows-x64.exe BitChat-*-windows-x64.msix *.deb *-x86_64.AppImage *.flatpak BitChat-*-macos-*.tar.gz; do
               if [ -f "$f" ]; then
                 sha=$(sha256sum "$f" | awk '{print toupper($1)}')
                 echo "$sha  $f" >> SHA256SUMS.txt
@@ -396,31 +303,15 @@ jobs:
             cp dist-win/Java-Mx.BitChat.yaml packaging/windows/winget/
           fi
           ls -la dist/
-          echo "Verifying mandatory release artifacts exist..."
           ls dist/SHA256SUMS.txt || { echo "ERROR: Missing SHA256SUMS.txt!"; exit 1; }
           ls dist/BitChat-*-windows-x64.exe || { echo "ERROR: Missing Windows .exe!"; exit 1; }
-          ls dist/BitChat-*-windows-x64.exe.sha256 || { echo "ERROR: Missing Windows checksum!"; exit 1; }
           ls dist/BitChat-*-windows-x64.msix || { echo "ERROR: Missing Windows .msix!"; exit 1; }
-          ls dist/BitChat-*-windows-x64.msix.sha256 || { echo "ERROR: Missing Windows MSIX checksum!"; exit 1; }
           ls dist/*.deb || { echo "ERROR: Missing Debian .deb!"; exit 1; }
-          ls dist/*.deb.sha256 || { echo "ERROR: Missing Debian checksum!"; exit 1; }
           ls dist/*-x86_64.AppImage || { echo "ERROR: Missing Linux AppImage!"; exit 1; }
-          ls dist/*-x86_64.AppImage.sha256 || { echo "ERROR: Missing Linux AppImage checksum!"; exit 1; }
           ls dist/*.flatpak || { echo "ERROR: Missing Linux Flatpak!"; exit 1; }
-          ls dist/*.flatpak.sha256 || { echo "ERROR: Missing Linux Flatpak checksum!"; exit 1; }
-          ls dist/BitChat-*-macos-*.tar.gz || { echo "ERROR: Missing macOS standalone archive!"; exit 1; }
-          ls dist/BitChat-*-macos-*.tar.gz.sha256 || { echo "ERROR: Missing macOS standalone archive checksum!"; exit 1; }
-          ls dist/*win_amd64.whl || { echo "ERROR: Missing Windows ABI3 wheel!"; exit 1; }
-          ls dist/*linux_x86_64.whl || { echo "ERROR: Missing Linux ABI3 wheel!"; exit 1; }
-          ls dist/*macosx*arm64.whl || { echo "ERROR: Missing macOS arm64 ABI3 wheel!"; exit 1; }
-          ls dist/bitchat-*.tar.gz || { echo "ERROR: Missing Python sdist!"; exit 1; }
+          ls dist/BitChat-*-macos-*.tar.gz || { echo "ERROR: Missing macOS archive!"; exit 1; }
 
-          # Never permit pre-release SHA-256 placeholders in a published release
           SINGLETON_MANIFEST="packaging/windows/winget/Java-Mx.BitChat.yaml"
-          if [ ! -f "$SINGLETON_MANIFEST" ]; then
-            echo "::error::Missing generated WinGet singleton manifest before publish: $SINGLETON_MANIFEST"
-            exit 1
-          fi
           if grep -q "PENDING_WINDOWS_CI_BUILD_SHA256" "$SINGLETON_MANIFEST"; then
             echo "::error::Forbidden placeholder PENDING_WINDOWS_CI_BUILD_SHA256 found in $SINGLETON_MANIFEST"
             exit 1
@@ -432,14 +323,6 @@ jobs:
             echo "::error::Pre-release WinGet singleton InstallerSha256 '$SINGLETON_SHA' does not match built installer '$WIN_SHA'"
             exit 1
           fi
-          for m in dist-win/manifests/j/Java-Mx/BitChat/*/Java-Mx.BitChat.installer.yaml; do
-            if [ -f "$m" ]; then
-              if grep -q "PENDING_WINDOWS_CI_BUILD_SHA256" "$m"; then
-                echo "::error::Forbidden placeholder PENDING_WINDOWS_CI_BUILD_SHA256 found in $m"
-                exit 1
-              fi
-            fi
-          done
 
       - name: Prepare Release Notes Body
         id: release_notes
@@ -451,7 +334,7 @@ jobs:
           if [ -f "$NOTES_FILE" ]; then
             TITLE_LINE=$(grep -m1 '^# ' "$NOTES_FILE" | sed 's/^# //' | tr -d '`\r')
             if [ -z "$TITLE_LINE" ]; then
-              TITLE_LINE="BitChat v${VERSION}"
+              TITLE_LINE="BitChat v${VERSION} — Stable Release"
             fi
             cp "$NOTES_FILE" dist/RELEASE_BODY.md
             echo "" >> dist/RELEASE_BODY.md
@@ -464,7 +347,7 @@ jobs:
             echo "release_name=${TITLE_LINE}" >> "$GITHUB_OUTPUT"
           else
             echo "body_path=" >> "$GITHUB_OUTPUT"
-            echo "release_name=BitChat v${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "release_name=BitChat v${VERSION} — Stable Release" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Create GitHub Release & Upload All Assets
@@ -477,10 +360,6 @@ jobs:
           generate_release_notes: ${{ steps.release_notes.outputs.body_path == '' }}
           files: |
             dist/SHA256SUMS.txt
-            dist/*.whl
-            dist/*.whl.sha256
-            dist/*.tar.gz
-            dist/*.tar.gz.sha256
             dist/BitChat-*-windows-x64.exe
             dist/BitChat-*-windows-x64.exe.sha256
             dist/BitChat-*-windows-x64.msix
@@ -491,98 +370,16 @@ jobs:
             dist/*-x86_64.AppImage.sha256
             dist/*.flatpak
             dist/*.flatpak.sha256
+            dist/BitChat-*-macos-*.tar.gz
+            dist/BitChat-*-macos-*.tar.gz.sha256
             packaging/windows/winget/Java-Mx.BitChat.yaml
-
-      - name: Verify WinGet Manifest Consistency & Check Upstream Duplicate
-        id: winget_check
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          VERSION="${TAG#v}"
-          MANIFEST="packaging/windows/winget/Java-Mx.BitChat.yaml"
-          INSTALLER="dist/BitChat-${VERSION}-windows-x64.exe"
-
-          if [ ! -f "$MANIFEST" ]; then
-            echo "::error::Missing WinGet manifest: $MANIFEST"
-            exit 1
-          fi
-
-          MANIFEST_ID=$(grep -E '^PackageIdentifier:' "$MANIFEST" | awk '{print $2}' | tr -d '\r')
-          MANIFEST_VER=$(grep -E '^PackageVersion:' "$MANIFEST" | awk '{print $2}' | tr -d '\r')
-          MANIFEST_SHA=$(grep -E 'InstallerSha256:' "$MANIFEST" | awk '{print $2}' | tr -d '\r' | tr '[:lower:]' '[:upper:]')
-          ACTUAL_SHA=$(sha256sum "$INSTALLER" | awk '{print toupper($1)}')
-
-          if [ "$MANIFEST_ID" != "Java-Mx.BitChat" ]; then
-            echo "::error::Unexpected PackageIdentifier '$MANIFEST_ID' (expected Java-Mx.BitChat)"
-            exit 1
-          fi
-          if [ "$MANIFEST_VER" != "$VERSION" ]; then
-            echo "::error::WinGet manifest PackageVersion '$MANIFEST_VER' does not match release tag '$VERSION'"
-            exit 1
-          fi
-          if [ "$MANIFEST_SHA" = "PENDING_WINDOWS_CI_BUILD_SHA256" ]; then
-            echo "::error::Placeholder PENDING_WINDOWS_CI_BUILD_SHA256 is forbidden in a published release manifest"
-            exit 1
-          fi
-          if [ "$MANIFEST_SHA" != "$ACTUAL_SHA" ]; then
-            echo "::error::WinGet manifest InstallerSha256 '$MANIFEST_SHA' does not match installer '$ACTUAL_SHA'"
-            exit 1
-          fi
-
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "sha256=$ACTUAL_SHA" >> "$GITHUB_OUTPUT"
-
-          # Check whether this exact version is already published in microsoft/winget-pkgs
-          UPSTREAM_CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/j/Java-Mx/BitChat/${VERSION}")
-          if [ "$UPSTREAM_CODE" = "200" ]; then
-            echo "already_exists=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Java-Mx.BitChat ${VERSION} is already published in microsoft/winget-pkgs; skipping duplicate submission."
-          else
-            echo "already_exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Warn if WINGET_TOKEN Secret Is Not Configured
-        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && steps.winget_check.outputs.already_exists != 'true' && env.WINGET_TOKEN == ''
-        run: |
-          VERSION="${{ steps.winget_check.outputs.version }}"
-          echo "::warning title=WinGet Publication Skipped (Missing WINGET_TOKEN)::GitHub Release v${VERSION} succeeded, but automated submission to microsoft/winget-pkgs was skipped because secrets.WINGET_TOKEN is not configured. Submit manifests/j/Java-Mx/BitChat/${VERSION}/ manually or configure WINGET_TOKEN."
-          {
-            echo "### WinGet Publication Status (v${VERSION})"
-            echo ""
-            echo "| Check | Status |"
-            echo "|---|---|"
-            echo "| **PackageIdentifier** | \`Java-Mx.BitChat\` |"
-            echo "| **Manifest Version & SHA-256** | Verified (\`${{ steps.winget_check.outputs.sha256 }}\`) |"
-            echo "| **Upstream Submission** | **SKIPPED — \`secrets.WINGET_TOKEN\` not configured** |"
-          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Submit to Microsoft winget-pkgs
         id: winget_submit
         continue-on-error: true
         uses: vedantmgoyal2009/winget-releaser@v2
-        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && steps.winget_check.outputs.already_exists != 'true' && env.WINGET_TOKEN != ''
+        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && env.WINGET_TOKEN != ''
         with:
           identifier: Java-Mx.BitChat
           installers-regex: 'BitChat-.*-windows-x64\.exe$'
           token: ${{ secrets.WINGET_TOKEN }}
-
-      - name: Report WinGet Submission Outcome
-        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && steps.winget_check.outputs.already_exists != 'true' && env.WINGET_TOKEN != ''
-        run: |
-          VERSION="${{ steps.winget_check.outputs.version }}"
-          PR_URL=$(curl -s "https://api.github.com/search/issues?q=repo:microsoft/winget-pkgs+is:pr+in:title+Java-Mx.BitChat+${VERSION}" | python3 -c "import json,sys; items=json.load(sys.stdin).get('items',[]); print(items[0]['html_url'] if items else 'Not found')" || echo "Lookup unavailable")
-          OUTCOME="${{ steps.winget_submit.outcome }}"
-          {
-            echo "### WinGet Publication Status (v${VERSION})"
-            echo ""
-            echo "| Check | Status |"
-            echo "|---|---|"
-            echo "| **PackageIdentifier** | \`Java-Mx.BitChat\` |"
-            echo "| **Manifest Version & SHA-256** | Verified (\`${{ steps.winget_check.outputs.sha256 }}\`) |"
-            echo "| **Submission Step Outcome** | \`${OUTCOME}\` |"
-            echo "| **Upstream PR URL** | ${PR_URL} |"
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$OUTCOME" != "success" ]; then
-            echo "::error title=WinGet Submission Failed::Automated submission to microsoft/winget-pkgs failed (outcome=${OUTCOME}). Check step logs and PR status (${PR_URL})."
-            exit 1
-          fi

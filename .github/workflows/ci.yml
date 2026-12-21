@@ -15,24 +15,12 @@ permissions:
 
 jobs:
   test:
-    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    name: Rust Verification (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            python-version: "3.12"
-          - os: ubuntu-latest
-            python-version: "3.13"
-          - os: windows-latest
-            python-version: "3.12"
-          - os: windows-latest
-            python-version: "3.13"
-          - os: macos-latest
-            python-version: "3.12"
-    env:
-      UV_PYTHON: ${{ matrix.python-version }}
+        os: [ubuntu-latest, windows-latest, macos-latest]
 
     steps:
       - name: Checkout
@@ -48,46 +36,46 @@ jobs:
         with:
           workspaces: ". -> target"
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      - name: Set up Python (use uv)
-        run: uv python install ${{ matrix.python-version }}
+      - name: Install Linux D-Bus dev headers
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev desktop-file-utils
 
       - name: Validate version consistency across all active release surfaces
-        run: uv run --no-project python scripts/check_versions.py
+        run: python3 scripts/check_versions.py
+        if: runner.os != 'Windows'
+
+      - name: Validate version consistency across all active release surfaces (Windows)
+        if: runner.os == 'Windows'
+        run: python scripts/check_versions.py
+
+      - name: Verify zero-PyO3 / zero-CPython dependency invariant
+        shell: bash
+        run: |
+          cargo tree --workspace -e normal | tee /tmp/rust_tree.txt
+          if grep -iE '\b(pyo3|cpython)\b' /tmp/rust_tree.txt; then
+            echo "::error::Forbidden Python/PyO3 dependency found in production Rust workspace!"
+            exit 1
+          fi
 
       - name: "Run: cargo fmt --all -- --check"
         run: cargo fmt --all -- --check
 
-      - name: "Run: cargo clippy"
-        run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+      - name: "Run: cargo clippy --workspace --all-targets -- -D warnings"
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: "Run: cargo test (unit, snow Noise oracle, proptest, golden vectors, fuzz corpus)"
-        run: cargo test --workspace --no-default-features
+      - name: "Run: cargo test --workspace (unit, TUI, BLE/Noise harness, snow oracle, proptest, golden vectors, fuzz corpus)"
+        run: cargo test --workspace
 
-      - name: "Smoke-test standalone Rust binary (bitchat-cli, zero Python)"
+      - name: "Smoke-test standalone Rust binary (bitchat, zero Python)"
         run: |
-          cargo build --manifest-path Cargo.toml -p bitchat-cli --no-default-features
-          cargo run --manifest-path Cargo.toml -p bitchat-cli --no-default-features -- --version
-          cargo run --manifest-path Cargo.toml -p bitchat-cli --no-default-features -- --help
-          cargo run --manifest-path Cargo.toml -p bitchat-cli --no-default-features -- --configure
+          cargo build --manifest-path Cargo.toml -p bitchat-cli
+          cargo run --manifest-path Cargo.toml -p bitchat-cli -- --version
+          cargo run --manifest-path Cargo.toml -p bitchat-cli -- --help
+          cargo run --manifest-path Cargo.toml -p bitchat-cli -- --configure
 
-      - name: Install dependencies (uv sync --all-groups)
-        run: uv sync --all-groups
-
-      - name: "Run: cargo clippy (PyO3 bindings)"
-        run: uv run cargo clippy -p bitchat-core --features python -- -D warnings
-
-      - name: Verify compiled Rust native extension import and runtime version
-        run: uv run python scripts/check_versions.py --check-runtime
-
-      - name: Validate Linux desktop entries & icons
+      - name: Validate Linux desktop entries
         if: matrix.os == 'ubuntu-latest'
         run: |
-          sudo apt-get update && sudo apt-get install -y desktop-file-utils
           for f in \
             packaging/linux/deb/bitchat.desktop \
             packaging/linux/appimage/bitchat.desktop \
@@ -95,15 +83,3 @@ jobs:
             packaging/linux/snap/bitchat.desktop; do
             desktop-file-validate "$f"
           done
-
-      - name: "Run: ruff check ."
-        run: uv run ruff check .
-
-      - name: "Run: ruff format --check ."
-        run: uv run ruff format --check .
-
-      - name: "Run: pyright"
-        run: uv run pyright
-
-      - name: "Run: pytest"
-        run: uv run pytest

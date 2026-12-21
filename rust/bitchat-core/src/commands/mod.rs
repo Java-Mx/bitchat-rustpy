@@ -4,14 +4,9 @@
 //! argument validation, capability/permission checks (e.g., offline mode
 //! restrictions), typed dispatch plans, autocomplete suggestions, and help metadata.
 
+use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::time::{SystemTime, UNIX_EPOCH};
-
-#[cfg(feature = "python")]
-use pyo3::prelude::*;
-#[cfg(feature = "python")]
-use pyo3::types::{PyDict, PyList};
-use serde::{Deserialize, Serialize};
 
 pub const MAX_COMMAND_HISTORY: usize = 128;
 
@@ -650,7 +645,6 @@ pub fn get_suggestions_inner(prefix: &str) -> Vec<&'static CommandSpecRecord> {
 }
 
 /// Authoritative Rust Command Engine.
-#[cfg_attr(feature = "python", pyclass)]
 pub struct NativeCommandEngine {
     slash_only: bool,
     history: VecDeque<CommandExecutionRecord>,
@@ -923,124 +917,6 @@ impl NativeCommandEngine {
                 }
             }
         }
-    }
-}
-
-#[cfg(feature = "python")]
-fn spec_to_pydict(py: Python<'_>, s: &CommandSpecRecord) -> PyResult<Py<PyAny>> {
-    let d = PyDict::new(py);
-    d.set_item("name", s.name)?;
-    d.set_item("usage", s.usage)?;
-    d.set_item("description", s.description)?;
-    d.set_item("category", s.category)?;
-    d.set_item("arg_type", s.arg_type)?;
-    d.set_item("example", s.example)?;
-    d.set_item("requires_network", s.requires_network)?;
-    Ok(d.into_any().unbind())
-}
-
-#[cfg(feature = "python")]
-#[pyfunction]
-#[pyo3(signature = (text, slash_only=false))]
-pub fn parse_command_raw(py: Python<'_>, text: &str, slash_only: bool) -> PyResult<Py<PyAny>> {
-    let parsed = parse_command_inner(text, slash_only);
-    let d = PyDict::new(py);
-    d.set_item("command_type", parsed.command_type)?;
-    d.set_item("raw_input", parsed.raw_input)?;
-    d.set_item("args", parsed.args)?;
-    d.set_item("error_message", parsed.error_message)?;
-    Ok(d.into_any().unbind())
-}
-
-#[cfg(feature = "python")]
-#[pyfunction]
-pub fn get_command_suggestions_raw(py: Python<'_>, prefix: &str) -> PyResult<Py<PyAny>> {
-    let list = PyList::empty(py);
-    for spec in get_suggestions_inner(prefix) {
-        list.append(spec_to_pydict(py, spec)?)?;
-    }
-    Ok(list.into_any().unbind())
-}
-
-#[cfg(feature = "python")]
-#[pymethods]
-impl NativeCommandEngine {
-    #[new]
-    #[pyo3(signature = (slash_only=false))]
-    pub fn py_new(slash_only: bool) -> Self {
-        Self::new_inner(slash_only)
-    }
-
-    #[pyo3(signature = (text, slash_only=None))]
-    pub fn parse(
-        &self,
-        py: Python<'_>,
-        text: &str,
-        slash_only: Option<bool>,
-    ) -> PyResult<Py<PyAny>> {
-        parse_command_raw(py, text, slash_only.unwrap_or(self.slash_only))
-    }
-
-    #[pyo3(signature = (text, offline_mode=false, has_coordinator=true, slash_only=None))]
-    pub fn dispatch(
-        &mut self,
-        py: Python<'_>,
-        text: &str,
-        offline_mode: bool,
-        has_coordinator: bool,
-        slash_only: Option<bool>,
-    ) -> PyResult<Py<PyAny>> {
-        let res = self.dispatch_inner(text, offline_mode, has_coordinator, slash_only);
-        let d = PyDict::new(py);
-        d.set_item("ok", res.ok)?;
-        d.set_item("command_type", res.command_type)?;
-        d.set_item("action", res.action)?;
-        d.set_item("args", res.args)?;
-        d.set_item("message", res.message)?;
-        d.set_item("error_category", res.error_category)?;
-        d.set_item("requires_async", res.requires_async)?;
-        Ok(d.into_any().unbind())
-    }
-
-    pub fn get_suggestions(&self, py: Python<'_>, prefix: &str) -> PyResult<Py<PyAny>> {
-        get_command_suggestions_raw(py, prefix)
-    }
-
-    pub fn get_registry(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let list = PyList::empty(py);
-        for spec in COMMAND_SPECS {
-            list.append(spec_to_pydict(py, spec)?)?;
-        }
-        Ok(list.into_any().unbind())
-    }
-
-    pub fn get_extended_commands(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let list = PyList::empty(py);
-        for (syntax, cat, desc, example) in EXTENDED_REFERENCE {
-            list.append((*syntax, *cat, *desc, *example))?;
-        }
-        Ok(list.into_any().unbind())
-    }
-
-    pub fn get_keyboard_shortcuts(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let list = PyList::empty(py);
-        for (key, action, desc) in KEYBOARD_SHORTCUTS {
-            list.append((*key, *action, *desc))?;
-        }
-        Ok(list.into_any().unbind())
-    }
-
-    pub fn recent_history(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let list = PyList::empty(py);
-        for rec in &self.history {
-            let d = PyDict::new(py);
-            d.set_item("command_type", &rec.command_type)?;
-            d.set_item("ok", rec.ok)?;
-            d.set_item("error_category", rec.error_category.as_deref())?;
-            d.set_item("timestamp", rec.timestamp)?;
-            list.append(d)?;
-        }
-        Ok(list.into_any().unbind())
     }
 }
 

@@ -3,11 +3,6 @@
 
 use std::fmt;
 
-#[cfg(feature = "python")]
-use pyo3::exceptions::PyValueError;
-#[cfg(feature = "python")]
-use pyo3::PyErr;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoreErrorKind {
     InvalidPacket,
@@ -239,14 +234,3 @@ impl fmt::Display for CoreError {
 }
 
 impl std::error::Error for CoreError {}
-
-#[cfg(feature = "python")]
-impl From<CoreError> for PyErr {
-    fn from(err: CoreError) -> Self {
-        PyValueError::new_err(format!(
-            "__BITCHAT_ERR__:{}::{}",
-            err.kind.tag(),
-            err.message
-        ))
-    }
-}

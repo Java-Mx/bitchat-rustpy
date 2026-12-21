@@ -19,11 +19,7 @@ pub use advertisement::{
     bitchat_ble_uuids_raw, compute_ble_write_chunk_size, decode_ble_manufacturer_payload,
     encode_ble_manufacturer_payload_bytes, extract_ble_service_data_peer_id,
 };
-#[cfg(feature = "python")]
-pub use advertisement::{encode_ble_manufacturer_payload, validate_ble_gatt_characteristic_raw};
 pub use connection::NativeBleConnectionEngine;
-#[cfg(feature = "python")]
-pub use manager::probe_native_ble_adapter_raw;
 pub use manager::{probe_native_adapter_sync, BleTelemetrySnapshot, NativeBleTransportManager};
 
 #[cfg(test)]

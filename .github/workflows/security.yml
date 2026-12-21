@@ -6,7 +6,6 @@ on:
   pull_request:
     branches: ["main"]
   schedule:
-    # Run weekly on Sundays at 00:00 UTC
     - cron: "0 0 * * 0"
 
 permissions:
@@ -28,7 +27,7 @@ jobs:
         uses: actions/dependency-review-action@v5
 
   audit:
-    name: Dependency Audit (Python & Rust Supply Chain)
+    name: Dependency Audit (Rust Supply Chain)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -40,36 +39,10 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      - name: Set up Python (use uv)
-        run: uv python install 3.12
-
-      - name: Verify runtime dependency isolation (no snow/proptest/cryptography in runtime deps)
+      - name: Verify production dependency isolation (no snow/proptest/pyo3 in normal deps)
         run: |
-          uv run --no-project python -c "
-          import tomllib
-          py = tomllib.load(open('pyproject.toml', 'rb'))
-          runtime_deps = [d.lower() for d in py['project']['dependencies']]
-          assert not any(d.startswith('cryptography') for d in runtime_deps), f'cryptography must be dev-only: {runtime_deps}'
-          print('Python runtime dependencies clean:', runtime_deps)
-          "
-          cargo tree --workspace --no-default-features -e normal --depth 1 | tee /tmp/rust_normal_deps.txt
-          ! grep -E '\b(snow|proptest)\b' /tmp/rust_normal_deps.txt
-
-      - name: Install dependencies (uv sync --all-groups)
-        run: uv sync --all-groups
-
-      - name: Run Python dependency audit
-        run: |
-          if uv pip audit --help >/dev/null 2>&1; then
-            uv pip audit
-          else
-            uv run --with pip-audit pip-audit
-          fi
+          cargo tree --workspace -e normal --depth 1 | tee /tmp/rust_normal_deps.txt
+          ! grep -E '\b(snow|proptest|pyo3)\b' /tmp/rust_normal_deps.txt
 
       - name: Run Rust security advisory audit (cargo-audit)
         uses: rustsec/audit-check@v2.0.0

@@ -3,9 +3,6 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-#[cfg(feature = "python")]
-use pyo3::prelude::*;
-
 use crate::ble::advertisement::compute_ble_write_chunk_size;
 use crate::ble::types::{
     now_unix_seconds, BleDiscoveredPeer, BleWriteMode, MAX_BUFFERED_NOTIFICATIONS,
@@ -14,7 +11,6 @@ use crate::ble::types::{
 
 /// Deterministic BLE GATT connection & subscription state machine with bounded
 /// early-notification buffering and bounded outbound write queue.
-#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativeBleConnectionEngine {
     address: String,
     state: String,
@@ -199,150 +195,6 @@ impl NativeBleConnectionEngine {
 
     pub fn clear_server_clients(&mut self) {
         self.server_clients.clear();
-    }
-}
-
-#[cfg(feature = "python")]
-#[pymethods]
-impl NativeBleConnectionEngine {
-    #[new]
-    #[pyo3(signature = (address="", mtu=185, max_clients=32))]
-    pub fn py_new(address: &str, mtu: usize, max_clients: usize) -> Self {
-        Self::new(address, mtu, max_clients)
-    }
-
-    #[getter]
-    #[pyo3(name = "address")]
-    pub fn py_address(&self) -> &str {
-        self.address()
-    }
-
-    #[getter]
-    #[pyo3(name = "state")]
-    pub fn py_state(&self) -> &str {
-        self.state()
-    }
-
-    #[pyo3(name = "set_state")]
-    pub fn py_set_state(&mut self, state: &str) {
-        self.set_state(state);
-    }
-
-    #[getter]
-    #[pyo3(name = "mtu")]
-    pub fn py_mtu(&self) -> usize {
-        self.mtu()
-    }
-
-    #[setter]
-    #[pyo3(name = "mtu")]
-    pub fn py_set_mtu(&mut self, mtu: usize) {
-        self.set_mtu(mtu);
-    }
-
-    #[getter]
-    #[pyo3(name = "write_mode")]
-    pub fn py_write_mode(&self) -> &'static str {
-        self.write_mode()
-    }
-
-    #[pyo3(name = "set_write_mode")]
-    pub fn py_set_write_mode(&mut self, mode: &str) {
-        self.set_write_mode(mode);
-    }
-
-    #[pyo3(name = "max_write_chunk_size")]
-    pub fn py_max_write_chunk_size(&self) -> usize {
-        self.max_write_chunk_size()
-    }
-
-    #[pyo3(name = "chunk_payload")]
-    pub fn py_chunk_payload(&self, data: &[u8]) -> Vec<Vec<u8>> {
-        self.chunk_payload(data)
-    }
-
-    #[pyo3(name = "enqueue_write")]
-    pub fn py_enqueue_write(&mut self, data: &[u8]) -> bool {
-        self.enqueue_write(data)
-    }
-
-    #[pyo3(name = "dequeue_write")]
-    pub fn py_dequeue_write(&mut self) -> Option<Vec<u8>> {
-        self.dequeue_write()
-    }
-
-    #[pyo3(name = "pending_write_count")]
-    pub fn py_pending_write_count(&self) -> usize {
-        self.pending_write_count()
-    }
-
-    #[pyo3(name = "record_reconnect_attempt")]
-    pub fn py_record_reconnect_attempt(&mut self, reason: &str) -> u32 {
-        self.record_reconnect_attempt(reason)
-    }
-
-    #[getter]
-    #[pyo3(name = "reconnect_attempts")]
-    pub fn py_reconnect_attempts(&self) -> u32 {
-        self.reconnect_attempts()
-    }
-
-    #[getter]
-    #[pyo3(name = "notifications_buffered_total")]
-    pub fn py_notifications_buffered_total(&self) -> u64 {
-        self.notifications_buffered_total()
-    }
-
-    #[getter]
-    #[pyo3(name = "writes_dropped_total")]
-    pub fn py_writes_dropped_total(&self) -> u64 {
-        self.writes_dropped_total()
-    }
-
-    #[getter]
-    #[pyo3(name = "last_error")]
-    pub fn py_last_error(&self) -> Option<String> {
-        self.last_error()
-    }
-
-    #[pyo3(name = "on_notification")]
-    pub fn py_on_notification(&mut self, data: &[u8]) -> Option<Vec<u8>> {
-        self.on_notification(data)
-    }
-
-    #[pyo3(name = "mark_ready_and_drain")]
-    pub fn py_mark_ready_and_drain(&mut self) -> Vec<Vec<u8>> {
-        self.mark_ready_and_drain()
-    }
-
-    #[pyo3(name = "buffered_notification_count")]
-    pub fn py_buffered_notification_count(&self) -> usize {
-        self.buffered_notification_count()
-    }
-
-    #[pyo3(name = "register_server_client")]
-    pub fn py_register_server_client(&mut self, client_address: &str) -> bool {
-        self.register_server_client(client_address)
-    }
-
-    #[pyo3(name = "unregister_server_client")]
-    pub fn py_unregister_server_client(&mut self, client_address: &str) -> bool {
-        self.unregister_server_client(client_address)
-    }
-
-    #[pyo3(name = "is_server_client")]
-    pub fn py_is_server_client(&self, client_address: &str) -> bool {
-        self.is_server_client(client_address)
-    }
-
-    #[pyo3(name = "server_clients")]
-    pub fn py_server_clients(&self) -> Vec<String> {
-        self.server_clients()
-    }
-
-    #[pyo3(name = "clear_server_clients")]
-    pub fn py_clear_server_clients(&mut self) {
-        self.clear_server_clients();
     }
 }
 

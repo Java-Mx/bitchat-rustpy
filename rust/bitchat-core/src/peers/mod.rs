@@ -4,14 +4,9 @@
 //! duplicate handling, endpoint migration, BLE/LAN transport association without
 //! cross-identity merging, self-peer filtering, trust state, and peer events.
 
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
-
-#[cfg(feature = "python")]
-use pyo3::prelude::*;
-#[cfg(feature = "python")]
-use pyo3::types::{PyDict, PyList};
-use serde::{Deserialize, Serialize};
 
 use crate::errors::CoreError;
 
@@ -167,7 +162,6 @@ fn is_loopback_addr(addr: &str) -> bool {
 }
 
 /// Authoritative Rust Peer Registry.
-#[cfg_attr(feature = "python", pyclass)]
 pub struct NativePeerRegistry {
     local_peer_id: Option<String>,
     local_nickname: Option<String>,
@@ -846,187 +840,6 @@ impl NativePeerRegistry {
         let norm = normalize_transport(transport)?;
         let key = Self::make_key(&norm, address);
         Ok(self.records.remove(&key).is_some())
-    }
-}
-
-#[cfg(feature = "python")]
-fn peer_to_pydict(py: Python<'_>, r: &PeerRecord) -> PyResult<Py<PyAny>> {
-    let d = PyDict::new(py);
-    d.set_item("record_key", &r.record_key)?;
-    d.set_item("peer_id", r.peer_id.as_deref())?;
-    d.set_item("nickname", &r.nickname)?;
-    d.set_item("address", &r.address)?;
-    d.set_item("transport", &r.transport)?;
-    d.set_item("state", r.state.as_str())?;
-    d.set_item("trust_state", r.trust_state.as_str())?;
-    d.set_item("fingerprint", r.fingerprint.as_deref())?;
-    d.set_item("rssi", r.rssi)?;
-    d.set_item("first_seen_at", r.first_seen_at)?;
-    d.set_item("last_seen_at", r.last_seen_at)?;
-    d.set_item("connected_at", r.connected_at)?;
-    d.set_item("authenticated", r.authenticated)?;
-    Ok(d.into_any().unbind())
-}
-
-#[cfg(feature = "python")]
-#[pymethods]
-impl NativePeerRegistry {
-    #[new]
-    pub fn py_new() -> Self {
-        Self::new_inner()
-    }
-
-    #[pyo3(signature = (local_peer_id=None, local_nickname=None, local_addresses=None))]
-    pub fn set_local_identity(
-        &mut self,
-        local_peer_id: Option<String>,
-        local_nickname: Option<String>,
-        local_addresses: Option<Vec<String>>,
-    ) {
-        self.local_peer_id = local_peer_id
-            .map(|s| s.trim().to_ascii_lowercase())
-            .filter(|s| !s.is_empty());
-        self.local_nickname = local_nickname
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty());
-        self.local_addresses = local_addresses
-            .unwrap_or_default()
-            .into_iter()
-            .map(|a| a.trim().to_string())
-            .filter(|a| !a.is_empty())
-            .collect();
-    }
-
-    #[pyo3(signature = (address, transport, peer_id=None, nickname=None, rssi=None, now_ts=None))]
-    #[allow(clippy::too_many_arguments)]
-    pub fn upsert_discovered(
-        &mut self,
-        py: Python<'_>,
-        address: &str,
-        transport: &str,
-        peer_id: Option<String>,
-        nickname: Option<String>,
-        rssi: Option<i32>,
-        now_ts: Option<f64>,
-    ) -> PyResult<Option<Py<PyAny>>> {
-        match self.upsert_discovered_inner(address, transport, peer_id, nickname, rssi, now_ts)? {
-            Some(rec) => Ok(Some(peer_to_pydict(py, &rec)?)),
-            None => Ok(None),
-        }
-    }
-
-    pub fn mark_connecting(
-        &mut self,
-        py: Python<'_>,
-        address: &str,
-        transport: &str,
-    ) -> PyResult<Py<PyAny>> {
-        let rec = self.mark_connecting_inner(address, transport)?;
-        peer_to_pydict(py, &rec)
-    }
-
-    #[pyo3(signature = (address, transport, peer_id, fingerprint, nickname=None, trust_verified=false, fingerprint_mismatch=false))]
-    #[allow(clippy::too_many_arguments)]
-    pub fn mark_authenticated_and_connected(
-        &mut self,
-        py: Python<'_>,
-        address: &str,
-        transport: &str,
-        peer_id: &str,
-        fingerprint: &str,
-        nickname: Option<String>,
-        trust_verified: bool,
-        fingerprint_mismatch: bool,
-    ) -> PyResult<Py<PyAny>> {
-        let rec = self.mark_authenticated_and_connected_inner(
-            address,
-            transport,
-            peer_id,
-            fingerprint,
-            nickname,
-            trust_verified,
-            fingerprint_mismatch,
-        )?;
-        peer_to_pydict(py, &rec)
-    }
-
-    pub fn update_endpoint(
-        &mut self,
-        py: Python<'_>,
-        peer_id: &str,
-        transport: &str,
-        new_address: &str,
-    ) -> PyResult<Py<PyAny>> {
-        let rec = self.update_endpoint_inner(peer_id, transport, new_address)?;
-        peer_to_pydict(py, &rec)
-    }
-
-    #[pyo3(signature = (target, transport=None))]
-    pub fn mark_disconnected(&mut self, target: &str, transport: Option<&str>) -> PyResult<bool> {
-        Ok(self.mark_disconnected_inner(target, transport)?)
-    }
-
-    #[pyo3(signature = (now_ts=None, stale_after_secs=45.0, expire_after_secs=180.0))]
-    pub fn expire_stale(
-        &mut self,
-        now_ts: Option<f64>,
-        stale_after_secs: f64,
-        expire_after_secs: f64,
-    ) -> (usize, usize) {
-        self.expire_stale_inner(
-            now_ts.unwrap_or_else(now_epoch_secs),
-            stale_after_secs,
-            expire_after_secs,
-        )
-    }
-
-    #[pyo3(signature = (identifier, reason=None))]
-    pub fn block_peer(&mut self, identifier: &str, reason: Option<String>) -> PyResult<()> {
-        self.block_peer_inner(identifier, reason)?;
-        Ok(())
-    }
-
-    pub fn unblock_peer(&mut self, identifier: &str) -> bool {
-        self.unblock_peer_inner(identifier)
-    }
-
-    #[pyo3(signature = (transport=None))]
-    pub fn list_peers(&self, py: Python<'_>, transport: Option<&str>) -> PyResult<Py<PyAny>> {
-        let list = PyList::empty(py);
-        for rec in self.list_peers_inner(transport) {
-            list.append(peer_to_pydict(py, &rec)?)?;
-        }
-        Ok(list.into_any().unbind())
-    }
-
-    pub fn remove_peer(&mut self, address: &str, transport: &str) -> PyResult<bool> {
-        let norm = normalize_transport(transport)?;
-        let key = Self::make_key(&norm, address);
-        Ok(self.records.remove(&key).is_some())
-    }
-
-    pub fn clear_transport(&mut self, transport: &str) -> PyResult<usize> {
-        let norm = normalize_transport(transport)?;
-        let before = self.records.len();
-        self.records.retain(|_, r| r.transport != norm);
-        Ok(before - self.records.len())
-    }
-
-    pub fn drain_events(&mut self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let list = PyList::empty(py);
-        while let Some(ev) = self.events.pop_front() {
-            let d = PyDict::new(py);
-            d.set_item("event_type", ev.event_type)?;
-            d.set_item("record_key", ev.record_key)?;
-            d.set_item("peer_id", ev.peer_id)?;
-            d.set_item("address", ev.address)?;
-            d.set_item("transport", ev.transport)?;
-            d.set_item("state", ev.state)?;
-            d.set_item("message", ev.message)?;
-            d.set_item("timestamp", ev.timestamp)?;
-            list.append(d)?;
-        }
-        Ok(list.into_any().unbind())
     }
 }
 

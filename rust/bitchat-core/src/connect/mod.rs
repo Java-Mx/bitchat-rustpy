@@ -7,14 +7,9 @@
 //! - Reaching `Connected` requires passing through `Authenticated`.
 //! - A failure in one transport (e.g. BLE) never marks another transport (e.g. LAN) unavailable.
 
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
-
-#[cfg(feature = "python")]
-use pyo3::prelude::*;
-#[cfg(feature = "python")]
-use pyo3::types::{PyDict, PyList};
-use serde::{Deserialize, Serialize};
 
 use crate::errors::CoreError;
 
@@ -307,7 +302,6 @@ fn is_loopback_or_unspecified_ip(ip: std::net::IpAddr) -> bool {
 }
 
 /// Authoritative Rust Connect backend manager.
-#[cfg_attr(feature = "python", pyclass)]
 pub struct NativeConnectManager {
     selected_transport: TransportKind,
     transports: HashMap<TransportKind, TransportSlot>,
@@ -875,211 +869,6 @@ impl NativeConnectManager {
 
     pub fn drain_events_inner(&mut self) -> Vec<ConnectEvent> {
         self.events.drain(..).collect()
-    }
-}
-
-#[cfg(feature = "python")]
-fn slot_to_pydict(py: Python<'_>, slot: &TransportSlot) -> PyResult<Py<PyAny>> {
-    let d = PyDict::new(py);
-    d.set_item("transport", slot.transport.as_str())?;
-    d.set_item("state", slot.state.as_str())?;
-    d.set_item("available", slot.available)?;
-    d.set_item("degraded", slot.degraded)?;
-    d.set_item("degraded_reason", slot.degraded_reason.as_deref())?;
-    d.set_item("last_error", slot.last_error.as_deref())?;
-    d.set_item("last_error_category", slot.last_error_category.as_deref())?;
-    d.set_item("updated_at", slot.updated_at)?;
-    Ok(d.into_any().unbind())
-}
-
-#[cfg(feature = "python")]
-fn peer_rec_to_pydict(py: Python<'_>, rec: &PeerConnectionRecord) -> PyResult<Py<PyAny>> {
-    let d = PyDict::new(py);
-    d.set_item("target", &rec.target)?;
-    d.set_item("peer_id", rec.peer_id.as_deref())?;
-    d.set_item("transport", rec.transport.as_str())?;
-    d.set_item("state", rec.state.as_str())?;
-    d.set_item("trusted", rec.trusted)?;
-    d.set_item("authenticated", rec.authenticated)?;
-    d.set_item("requested_at", rec.requested_at)?;
-    d.set_item("updated_at", rec.updated_at)?;
-    d.set_item("timeout_secs", rec.timeout_secs)?;
-    d.set_item("retry_count", rec.retry_count)?;
-    d.set_item("max_retries", rec.max_retries)?;
-    d.set_item("next_retry_delay_ms", rec.next_retry_delay_ms)?;
-    d.set_item("last_error", rec.last_error.as_deref())?;
-    d.set_item("last_error_category", rec.last_error_category.as_deref())?;
-    d.set_item("cancelled", rec.cancelled)?;
-    Ok(d.into_any().unbind())
-}
-
-#[cfg(feature = "python")]
-fn event_to_pydict(py: Python<'_>, ev: &ConnectEvent) -> PyResult<Py<PyAny>> {
-    let d = PyDict::new(py);
-    d.set_item("event_type", &ev.event_type)?;
-    d.set_item("transport", &ev.transport)?;
-    d.set_item("target", ev.target.as_deref())?;
-    d.set_item("from_state", ev.from_state.as_deref())?;
-    d.set_item("to_state", &ev.to_state)?;
-    d.set_item("message", &ev.message)?;
-    d.set_item("error_category", ev.error_category.as_deref())?;
-    d.set_item("timestamp", ev.timestamp)?;
-    Ok(d.into_any().unbind())
-}
-
-#[cfg(feature = "python")]
-#[pymethods]
-impl NativeConnectManager {
-    #[new]
-    #[pyo3(signature = (initial_transport="bluetooth", default_timeout_secs=10.0, max_retries=3))]
-    pub fn py_new(
-        initial_transport: &str,
-        default_timeout_secs: f64,
-        max_retries: u32,
-    ) -> PyResult<Self> {
-        let kind = TransportKind::parse(initial_transport)?;
-        Ok(Self::new_inner(kind, default_timeout_secs, max_retries))
-    }
-
-    pub fn set_local_identity_context(
-        &mut self,
-        local_peer_id: Option<String>,
-        local_addresses: Vec<String>,
-    ) {
-        self.local_peer_id = local_peer_id.map(|s| s.trim().to_ascii_lowercase());
-        self.local_addresses = local_addresses
-            .into_iter()
-            .map(|a| a.trim().to_string())
-            .filter(|a| !a.is_empty())
-            .collect();
-    }
-
-    #[getter]
-    pub fn selected_transport(&self) -> &'static str {
-        self.selected_transport.as_str()
-    }
-
-    pub fn select_transport(&mut self, transport: &str) -> PyResult<String> {
-        let kind = TransportKind::parse(transport)?;
-        self.select_transport_inner(kind)?;
-        Ok(kind.as_str().to_string())
-    }
-
-    #[pyo3(signature = (transport, state, degraded_reason=None, error=None))]
-    pub fn update_transport_state(
-        &mut self,
-        transport: &str,
-        state: &str,
-        degraded_reason: Option<String>,
-        error: Option<String>,
-    ) -> PyResult<()> {
-        let kind = TransportKind::parse(transport)?;
-        let st = ConnectionState::parse(state)?;
-        self.update_transport_state_inner(kind, st, degraded_reason, error)?;
-        Ok(())
-    }
-
-    pub fn get_transport_status(&self, py: Python<'_>, transport: &str) -> PyResult<Py<PyAny>> {
-        let kind = TransportKind::parse(transport)?;
-        let slot = self
-            .transports
-            .get(&kind)
-            .ok_or_else(|| CoreError::validation("Transport not registered"))?;
-        slot_to_pydict(py, slot)
-    }
-
-    pub fn get_all_transport_statuses(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let out = PyDict::new(py);
-        for kind in [
-            TransportKind::Bluetooth,
-            TransportKind::Lan,
-            TransportKind::Offline,
-        ] {
-            if let Some(slot) = self.transports.get(&kind) {
-                out.set_item(kind.as_str(), slot_to_pydict(py, slot)?)?;
-            }
-        }
-        Ok(out.into_any().unbind())
-    }
-
-    pub fn validate_connection_request(&self, target: &str, transport: &str) -> PyResult<bool> {
-        let kind = TransportKind::parse(transport)?;
-        self.validate_connection_request_inner(target, kind)?;
-        Ok(true)
-    }
-
-    #[pyo3(signature = (target, transport, peer_id=None))]
-    pub fn record_peer_discovered(
-        &mut self,
-        py: Python<'_>,
-        target: &str,
-        transport: &str,
-        peer_id: Option<String>,
-    ) -> PyResult<Py<PyAny>> {
-        let kind = TransportKind::parse(transport)?;
-        let rec = self.record_peer_discovered_inner(target, peer_id, kind)?;
-        peer_rec_to_pydict(py, &rec)
-    }
-
-    #[pyo3(signature = (target, transport, timeout_secs=None))]
-    pub fn request_connection(
-        &mut self,
-        py: Python<'_>,
-        target: &str,
-        transport: &str,
-        timeout_secs: Option<f64>,
-    ) -> PyResult<Py<PyAny>> {
-        let kind = TransportKind::parse(transport)?;
-        let rec = self.request_connection_inner(target, kind, timeout_secs)?;
-        peer_rec_to_pydict(py, &rec)
-    }
-
-    #[pyo3(signature = (target, state, peer_id=None, error=None))]
-    pub fn transition_peer_state(
-        &mut self,
-        py: Python<'_>,
-        target: &str,
-        state: &str,
-        peer_id: Option<String>,
-        error: Option<String>,
-    ) -> PyResult<Py<PyAny>> {
-        let st = ConnectionState::parse(state)?;
-        let rec = self.transition_peer_state_inner(target, st, peer_id, error)?;
-        peer_rec_to_pydict(py, &rec)
-    }
-
-    pub fn cancel_connection(&mut self, target: &str) -> PyResult<bool> {
-        Ok(self.cancel_connection_inner(target)?)
-    }
-
-    #[pyo3(signature = (now_ts=None))]
-    pub fn check_timeouts(&mut self, now_ts: Option<f64>) -> Vec<String> {
-        self.check_timeouts_inner(now_ts.unwrap_or_else(now_epoch_secs))
-    }
-
-    pub fn should_retry(&self, target: &str) -> (bool, u64) {
-        self.should_retry_inner(target)
-    }
-
-    pub fn get_peer_state(&self, py: Python<'_>, target: &str) -> PyResult<Option<Py<PyAny>>> {
-        let clean = Self::normalize_target(target);
-        match self.peers.get(&clean) {
-            Some(rec) => Ok(Some(peer_rec_to_pydict(py, rec)?)),
-            None => Ok(None),
-        }
-    }
-
-    pub fn normalize_error(&self, transport: &str, raw_error: &str) -> PyResult<(String, String)> {
-        let kind = TransportKind::parse(transport)?;
-        Ok(normalize_connect_error(kind, raw_error))
-    }
-
-    pub fn drain_events(&mut self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let list = PyList::empty(py);
-        while let Some(ev) = self.events.pop_front() {
-            list.append(event_to_pydict(py, &ev)?)?;
-        }
-        Ok(list.into_any().unbind())
     }
 }
 

@@ -39,6 +39,7 @@ jobs:
             website/terms.html \
             website/about.html \
             website/roadmap.html \
+            website/performance.html \
             website/404.html \
             website/robots.txt \
             website/sitemap.xml \
@@ -56,7 +57,7 @@ jobs:
 
       - name: Validate Release Data JSON Schema
         run: |
-          python3 -c "import json, re, tomllib; pyproject_ver = tomllib.load(open('pyproject.toml', 'rb'))['project']['version']; cargo_ver = tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version']; init_ver = re.search(r'^__version__\s*=\s*\"([^\"]+)\"', open('src/bitchat/__init__.py', encoding='utf-8').read(), re.M).group(1); data = json.load(open('website/assets/data/releases.json')); assert pyproject_ver == cargo_ver == init_ver == data['version'], f'Version mismatch: {pyproject_ver}, {cargo_ver}, {init_ver}, {data[\"version\"]}'; assert data['release_tag'] == f'v{pyproject_ver}'; assert len(data['packages']) >= 7; print(f'Validated releases.json version {pyproject_ver}: {len(data[\"packages\"])} packages found.')"
+          python3 -c "import json, tomllib; cargo_ver = tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version']; data = json.load(open('website/assets/data/releases.json')); assert cargo_ver == data['version'], f'Version mismatch: {cargo_ver} vs {data[\"version\"]}'; assert data['release_tag'] == f'v{cargo_ver}'; assert len(data['packages']) >= 5; print(f'Validated releases.json version {cargo_ver}: {len(data[\"packages\"])} packages found.')"
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v6

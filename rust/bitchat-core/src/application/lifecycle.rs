@@ -9,14 +9,9 @@
 //! 6. Sensitive material zeroization
 //! 7. Backend service closure
 
+use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::time::{SystemTime, UNIX_EPOCH};
-
-#[cfg(feature = "python")]
-use pyo3::prelude::*;
-#[cfg(feature = "python")]
-use pyo3::types::{PyDict, PyList};
-use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
 
 pub const MAX_LIFECYCLE_EVENTS: usize = 128;
@@ -102,7 +97,6 @@ pub struct LifecycleEvent {
 }
 
 /// Authoritative Rust Shutdown & Lifecycle Coordinator.
-#[cfg_attr(feature = "python", pyclass)]
 pub struct NativeShutdownCoordinator {
     state: AppLifecycleState,
     reason: Option<String>,
@@ -307,132 +301,6 @@ impl NativeShutdownCoordinator {
 impl Drop for NativeShutdownCoordinator {
     fn drop(&mut self) {
         self.zeroize_all_sensitive_inner();
-    }
-}
-
-#[cfg(feature = "python")]
-#[pymethods]
-impl NativeShutdownCoordinator {
-    #[new]
-    pub fn py_new() -> Self {
-        Self::new_inner()
-    }
-
-    pub fn mark_running(&mut self) {
-        self.mark_running_inner();
-    }
-
-    pub fn register_sensitive_material(&mut self, data: &[u8]) {
-        self.register_sensitive_material_inner(data.to_vec());
-    }
-
-    #[pyo3(signature = (reason="user_requested"))]
-    pub fn begin_shutdown(&mut self, reason: &str) -> bool {
-        self.begin_shutdown_inner(reason)
-    }
-
-    pub fn ordered_phases(&self) -> Vec<String> {
-        ORDERED_SHUTDOWN_PHASES
-            .iter()
-            .map(|s| (*s).to_string())
-            .collect()
-    }
-
-    pub fn start_phase(&mut self, phase: &str) -> bool {
-        self.start_phase_inner(phase)
-    }
-
-    #[pyo3(signature = (phase, status="completed", detail=None))]
-    pub fn complete_phase(&mut self, phase: &str, status: &str, detail: Option<String>) -> bool {
-        let st = match status.trim().to_ascii_lowercase().as_str() {
-            "completed" | "ok" => PhaseStatus::Completed,
-            "skipped" => PhaseStatus::Skipped,
-            "failed" | "error" => PhaseStatus::Failed,
-            "in_progress" => PhaseStatus::InProgress,
-            _ => PhaseStatus::Completed,
-        };
-        self.complete_phase_inner(phase, st, detail)
-    }
-
-    pub fn zeroize_sensitive(&mut self) -> usize {
-        self.start_phase_inner("zeroize_sensitive_material");
-        let n = self.zeroize_all_sensitive_inner();
-        self.complete_phase_inner(
-            "zeroize_sensitive_material",
-            PhaseStatus::Completed,
-            Some(format!("Zeroized {n} sensitive buffer(s).")),
-        );
-        n
-    }
-
-    pub fn finalize_shutdown(&mut self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        self.finalize_shutdown_inner();
-        self.get_report(py)
-    }
-
-    #[getter]
-    pub fn state(&self) -> &'static str {
-        self.state.as_str()
-    }
-
-    #[getter]
-    pub fn is_shutting_down(&self) -> bool {
-        matches!(
-            self.state,
-            AppLifecycleState::ShuttingDown
-                | AppLifecycleState::ShutdownComplete
-                | AppLifecycleState::ShutdownFailed
-        )
-    }
-
-    #[getter]
-    pub fn shutdown_requests(&self) -> u32 {
-        self.shutdown_requests
-    }
-
-    pub fn get_report(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let out = PyDict::new(py);
-        out.set_item("state", self.state.as_str())?;
-        out.set_item("reason", self.reason.as_deref())?;
-        out.set_item("shutdown_requests", self.shutdown_requests)?;
-        out.set_item("started_at", self.shutdown_started_at)?;
-        out.set_item("completed_at", self.shutdown_completed_at)?;
-        let elapsed_ms = match (self.shutdown_started_at, self.shutdown_completed_at) {
-            (Some(s), Some(e)) => ((e - s) * 1000.0).max(0.0),
-            _ => 0.0,
-        };
-        out.set_item("total_duration_ms", elapsed_ms)?;
-        let phases_list = PyList::empty(py);
-        let mut failed_phases = Vec::new();
-        for p in &self.phases {
-            let pd = PyDict::new(py);
-            pd.set_item("phase", &p.phase)?;
-            pd.set_item("status", p.status.as_str())?;
-            pd.set_item("detail", p.detail.as_deref())?;
-            pd.set_item("duration_ms", p.duration_ms)?;
-            phases_list.append(pd)?;
-            if p.status == PhaseStatus::Failed {
-                failed_phases.push(p.phase.clone());
-            }
-        }
-        out.set_item("phases", phases_list)?;
-        out.set_item("failed_phases", failed_phases)?;
-        out.set_item("clean", self.state == AppLifecycleState::ShutdownComplete)?;
-        Ok(out.into_any().unbind())
-    }
-
-    pub fn drain_events(&mut self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let list = PyList::empty(py);
-        while let Some(ev) = self.events.pop_front() {
-            let d = PyDict::new(py);
-            d.set_item("event_type", ev.event_type)?;
-            d.set_item("state", ev.state)?;
-            d.set_item("phase", ev.phase)?;
-            d.set_item("message", ev.message)?;
-            d.set_item("timestamp", ev.timestamp)?;
-            list.append(d)?;
-        }
-        Ok(list.into_any().unbind())
     }
 }
 

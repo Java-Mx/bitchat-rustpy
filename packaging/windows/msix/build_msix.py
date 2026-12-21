@@ -73,9 +73,9 @@ _BITCHAT_GLYPH = (
 
 
 def get_authoritative_version() -> str:
-    """Return authoritative version from pyproject.toml."""
-    data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    version = str(data["project"]["version"]).strip()
+    """Return authoritative version from root Cargo.toml."""
+    data = tomllib.loads((REPO_ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+    version = str(data["workspace"]["package"]["version"]).strip()
     if not re.match(r"^\d+\.\d+\.\d+$", version):
         raise ValueError(
             f"Unsupported version format for MSIX 4-part conversion: {version!r}"

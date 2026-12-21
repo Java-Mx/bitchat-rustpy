@@ -15,7 +15,7 @@ name = "bitchat-tui"
 path = "src/main.rs"
 
 [dependencies]
-bitchat-core = { path = "../bitchat-core", default-features = false }
+bitchat-core = { path = "../bitchat-core" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 crossterm = "0.28"
 ratatui = "0.29"

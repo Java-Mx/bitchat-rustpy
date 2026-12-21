@@ -1,9 +1,5 @@
 //! Wire-compatible binary packet encoding, decoding, PKCS#7-style block padding, and Peer ID helpers.
 
-#[cfg(feature = "python")]
-use pyo3::prelude::*;
-#[cfg(feature = "python")]
-use pyo3::types::PyBytes;
 use rand::RngCore;
 
 use crate::errors::CoreError;
@@ -317,30 +313,6 @@ pub fn decode_packet_slice(data: &[u8]) -> Result<RawDecodedPacket, CoreError> {
     ))
 }
 
-#[cfg(feature = "python")]
-#[pyfunction]
-pub fn get_optimal_block_size(data_length: usize) -> usize {
-    optimal_block_size(data_length)
-}
-
-#[cfg(feature = "python")]
-#[pyfunction]
-pub fn pad_packet_data<'py>(
-    py: Python<'py>,
-    data: &[u8],
-    target_size: usize,
-) -> Bound<'py, PyBytes> {
-    let out = pad_bytes(data, target_size);
-    PyBytes::new(py, &out)
-}
-
-#[cfg(feature = "python")]
-#[pyfunction]
-pub fn unpad_packet_data<'py>(py: Python<'py>, data: &[u8]) -> Bound<'py, PyBytes> {
-    let slice = unpad_slice(data);
-    PyBytes::new(py, slice)
-}
-
 pub fn hex_encode_lower(bytes: &[u8]) -> String {
     const HEX_CHARS: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
@@ -349,19 +321,6 @@ pub fn hex_encode_lower(bytes: &[u8]) -> String {
         out.push(HEX_CHARS[(b & 0x0f) as usize] as char);
     }
     out
-}
-
-#[cfg(feature = "python")]
-#[pyfunction]
-pub fn peer_id_to_hex(peer_id: &[u8]) -> PyResult<String> {
-    if peer_id.len() != SENDER_ID_SIZE {
-        return Err(CoreError::invalid_packet(format!(
-            "Peer ID must be exactly {SENDER_ID_SIZE} bytes, got {}",
-            peer_id.len()
-        ))
-        .into());
-    }
-    Ok(hex_encode_lower(peer_id))
 }
 
 pub fn parse_peer_id_hex_bytes(hex_str: &str) -> Result<[u8; SENDER_ID_SIZE], CoreError> {
@@ -403,124 +362,4 @@ pub fn parse_peer_id_hex_bytes(hex_str: &str) -> Result<[u8; SENDER_ID_SIZE], Co
 #[inline]
 pub fn is_legacy_tui_peer_id_bytes(peer_id: &[u8; SENDER_ID_SIZE]) -> bool {
     peer_id[4..8] == [0u8; 4] && peer_id[0..4] != [0u8; 4]
-}
-
-/// Strictly validate and classify a 16-hex-character peer ID as `"legacy_tui"`
-/// or `"modern"`. Rejects non-hex strings, wrong lengths, all-zeros, and
-/// broadcast (`ffffffffffffffff`).
-#[cfg(feature = "python")]
-#[pyfunction]
-pub fn classify_peer_id_raw(hex_str: &str) -> PyResult<&'static str> {
-    let id = parse_peer_id_hex_bytes(hex_str)?;
-    if id == [0u8; SENDER_ID_SIZE] {
-        return Err(CoreError::invalid_packet("Peer ID must not be all zeros").into());
-    }
-    if id == [0xFFu8; SENDER_ID_SIZE] {
-        return Err(
-            CoreError::invalid_packet("Broadcast ID is not a valid unicast peer ID").into(),
-        );
-    }
-    if is_legacy_tui_peer_id_bytes(&id) {
-        Ok("legacy_tui")
-    } else {
-        Ok("modern")
-    }
-}
-
-/// Strictly validate and normalize a 16-hex-character peer ID to lowercase hex.
-/// Never silently truncates or treats invalid hex as ASCII.
-#[cfg(feature = "python")]
-#[pyfunction]
-pub fn normalize_peer_id_raw(hex_str: &str) -> PyResult<String> {
-    let id = parse_peer_id_hex_bytes(hex_str)?;
-    Ok(hex_encode_lower(&id))
-}
-
-#[cfg(feature = "python")]
-#[pyfunction]
-pub fn peer_id_from_hex<'py>(py: Python<'py>, hex_str: &str) -> PyResult<Bound<'py, PyBytes>> {
-    let out = parse_peer_id_hex_bytes(hex_str)?;
-    Ok(PyBytes::new(py, &out))
-}
-
-#[cfg(feature = "python")]
-#[pyfunction]
-#[pyo3(signature = (version, message_type, ttl, timestamp, flags, sender_id, recipient_id, payload, signature, add_padding=true))]
-#[allow(clippy::too_many_arguments)]
-pub fn encode_packet_raw<'py>(
-    py: Python<'py>,
-    version: i64,
-    message_type: i64,
-    ttl: i64,
-    timestamp: i128,
-    flags: i64,
-    sender_id: &[u8],
-    recipient_id: Option<&[u8]>,
-    payload: &[u8],
-    signature: Option<&[u8]>,
-    add_padding: bool,
-) -> PyResult<Bound<'py, PyBytes>> {
-    let encoded = if payload.len() >= 2048 {
-        py.detach(|| {
-            encode_packet_bytes(
-                version,
-                message_type,
-                ttl,
-                timestamp,
-                flags,
-                sender_id,
-                recipient_id,
-                payload,
-                signature,
-                add_padding,
-            )
-        })?
-    } else {
-        encode_packet_bytes(
-            version,
-            message_type,
-            ttl,
-            timestamp,
-            flags,
-            sender_id,
-            recipient_id,
-            payload,
-            signature,
-            add_padding,
-        )?
-    };
-    Ok(PyBytes::new(py, &encoded))
-}
-
-#[cfg(feature = "python")]
-#[allow(clippy::type_complexity)]
-#[pyfunction]
-pub fn decode_packet_raw<'py>(
-    py: Python<'py>,
-    raw_bytes: &[u8],
-) -> PyResult<(
-    u8,
-    u8,
-    u8,
-    u64,
-    u8,
-    Bound<'py, PyBytes>,
-    Option<Bound<'py, PyBytes>>,
-    Bound<'py, PyBytes>,
-    Option<Bound<'py, PyBytes>>,
-)> {
-    let (version, msg_type_raw, ttl, timestamp, flags, sender, recipient, payload, signature) =
-        decode_packet_slice(raw_bytes)?;
-
-    Ok((
-        version,
-        msg_type_raw,
-        ttl,
-        timestamp,
-        flags,
-        PyBytes::new(py, &sender),
-        recipient.as_ref().map(|r| PyBytes::new(py, r)),
-        PyBytes::new(py, &payload),
-        signature.as_ref().map(|s| PyBytes::new(py, s)),
-    ))
 }

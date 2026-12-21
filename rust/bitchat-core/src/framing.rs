@@ -1,10 +1,5 @@
 //! High-performance 8-byte magic + length-prefixed TCP stream framing with O(1) cursor compaction.
 
-#[cfg(feature = "python")]
-use pyo3::prelude::*;
-#[cfg(feature = "python")]
-use pyo3::types::PyBytes;
-
 use crate::errors::CoreError;
 use crate::protocol::hex_encode_lower;
 
@@ -26,19 +21,6 @@ pub fn encode_frame_vec(payload: &[u8], max_frame_size: usize) -> Result<Vec<u8>
     Ok(out)
 }
 
-#[cfg(feature = "python")]
-#[pyfunction]
-#[pyo3(signature = (payload, max_frame_size=MAX_FRAME_SIZE))]
-pub fn encode_frame_bytes<'py>(
-    py: Python<'py>,
-    payload: &[u8],
-    max_frame_size: usize,
-) -> PyResult<Bound<'py, PyBytes>> {
-    let out = encode_frame_vec(payload, max_frame_size)?;
-    Ok(PyBytes::new(py, &out))
-}
-
-#[cfg_attr(feature = "python", pyclass)]
 pub struct NativeStreamFramer {
     max_frame_size: usize,
     buffer: Vec<u8>,
@@ -122,48 +104,6 @@ impl NativeStreamFramer {
 
         self.compact_if_needed();
         Ok(frames)
-    }
-}
-
-#[cfg(feature = "python")]
-#[pymethods]
-impl NativeStreamFramer {
-    #[new]
-    #[pyo3(signature = (max_frame_size=MAX_FRAME_SIZE))]
-    pub fn py_new(max_frame_size: usize) -> Self {
-        Self::new(max_frame_size)
-    }
-
-    #[getter]
-    #[pyo3(name = "max_frame_size")]
-    pub fn py_max_frame_size(&self) -> usize {
-        self.max_frame_size()
-    }
-
-    #[setter]
-    #[pyo3(name = "max_frame_size")]
-    pub fn py_set_max_frame_size(&mut self, value: usize) {
-        self.set_max_frame_size(value);
-    }
-
-    #[getter]
-    #[pyo3(name = "buffered_bytes")]
-    pub fn py_buffered_bytes(&self) -> usize {
-        self.buffered_bytes()
-    }
-
-    #[pyo3(name = "clear")]
-    pub fn py_clear(&mut self) {
-        self.clear();
-    }
-
-    pub fn feed<'py>(
-        &mut self,
-        py: Python<'py>,
-        chunk: &[u8],
-    ) -> PyResult<Vec<Bound<'py, PyBytes>>> {
-        let raw_frames = self.feed_vec(chunk)?;
-        Ok(raw_frames.iter().map(|f| PyBytes::new(py, f)).collect())
     }
 }
 

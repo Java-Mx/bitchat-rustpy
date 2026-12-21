@@ -10,12 +10,6 @@ use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use serde::{Deserialize, Serialize};
-
-#[cfg(feature = "python")]
-use pyo3::prelude::*;
-#[cfg(feature = "python")]
-use pyo3::types::{PyDict, PyList};
-
 const VIRTUAL_INTERFACE_KEYWORDS: &[&str] = &[
     "loopback",
     "vethernet",
@@ -99,7 +93,6 @@ pub fn is_virtual_or_vpn_label(label: &str) -> bool {
     false
 }
 
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn is_virtual_or_vpn_interface(name: &str) -> bool {
     is_virtual_or_vpn_label(name)
 }
@@ -126,7 +119,6 @@ pub fn compute_subnet_broadcast_ip(ip: Ipv4Addr, prefix_len: u8) -> Option<Ipv4A
     Some(broadcast_ip)
 }
 
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn compute_subnet_broadcast(ip_str: &str, prefix_len: u8) -> Option<String> {
     let ip: Ipv4Addr = ip_str.parse().ok()?;
     compute_subnet_broadcast_ip(ip, prefix_len).map(|b| b.to_string())
@@ -554,7 +546,6 @@ fn enumerate_platform_interfaces() -> Vec<NativeLanInterface> {
 ///
 /// Backwards-compatible PyO3 API. Note that callers can also pass `"Name | Description"`
 /// or use `enumerate_lan_interfaces_raw()` for full OS metadata including gateways.
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn select_best_lan_ip(interfaces: Vec<(String, String, u8, bool)>) -> String {
     let mut best_ip: Option<(i32, String)> = None;
 
@@ -579,7 +570,6 @@ pub fn select_best_lan_ip(interfaces: Vec<(String, String, u8, bool)>) -> String
 
 /// Compute directed subnet broadcast targets using the ACTUAL supplied prefix
 /// lengths (never silently fabricating a `/24` target) plus global `255.255.255.255`.
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn compute_broadcast_targets(interfaces: Vec<(String, String, u8, bool)>) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut targets = Vec::new();
@@ -609,32 +599,6 @@ pub fn compute_broadcast_targets(interfaces: Vec<(String, String, u8, bool)>) ->
     }
 
     targets
-}
-
-/// Enumerate active OS IPv4 LAN interfaces natively and return a list of Python dicts.
-#[cfg(feature = "python")]
-#[pyfunction]
-pub fn enumerate_lan_interfaces_raw(py: Python<'_>) -> PyResult<Py<PyList>> {
-    let ifaces = py.detach(enumerate_lan_interfaces_native);
-    let list = PyList::empty(py);
-    for iface in ifaces {
-        let d = PyDict::new(py);
-        d.set_item("name", &iface.name)?;
-        d.set_item("description", &iface.description)?;
-        d.set_item("kind", &iface.kind)?;
-        d.set_item("ipv4", iface.ipv4.to_string())?;
-        d.set_item("prefix_len", iface.prefix_len)?;
-        d.set_item("broadcast", iface.broadcast.map(|b| b.to_string()))?;
-        d.set_item("gateway", iface.gateway.map(|g| g.to_string()))?;
-        d.set_item("interface_index", iface.interface_index)?;
-        d.set_item("is_up", iface.is_up)?;
-        d.set_item("is_virtual", iface.is_virtual)?;
-        d.set_item("is_default_route", iface.is_default_route)?;
-        d.set_item("score", iface.score)?;
-        d.set_item("selection_reason", &iface.selection_reason)?;
-        list.append(d)?;
-    }
-    Ok(list.unbind())
 }
 
 // ---------------------------------------------------------------------------

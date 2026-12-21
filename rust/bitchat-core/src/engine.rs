@@ -14,8 +14,6 @@
 use std::collections::{HashMap, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-#[cfg(feature = "python")]
-use pyo3::prelude::*;
 use zeroize::Zeroize;
 
 use crate::crypto::{validate_x25519_public_key_slice, x25519_public_from_private_slice};
@@ -209,30 +207,6 @@ pub fn encode_bitchat_message_payload_bytes(
     Ok(out)
 }
 
-/// Encode a `bitchat-tui` / Swift compatible binary `BitchatMessage` payload (PyO3).
-#[cfg(feature = "python")]
-#[pyfunction]
-#[pyo3(signature = (sender, content, sender_peer_id, message_id="msg-1", is_private=true, channel=None, timestamp_ms=None))]
-pub fn encode_bitchat_message_payload_raw(
-    sender: &str,
-    content: &str,
-    sender_peer_id: &str,
-    message_id: &str,
-    is_private: bool,
-    channel: Option<&str>,
-    timestamp_ms: Option<u64>,
-) -> PyResult<Vec<u8>> {
-    Ok(encode_bitchat_message_payload_bytes(
-        sender,
-        content,
-        sender_peer_id,
-        message_id,
-        is_private,
-        channel,
-        timestamp_ms,
-    )?)
-}
-
 pub(crate) fn decode_chat_payload_lossy(payload: &[u8]) -> String {
     let raw = decode_chat_payload_raw_inner(payload);
     crate::telemetry::sanitize_terminal_text(&raw, true)
@@ -283,7 +257,6 @@ fn decode_chat_payload_raw_inner(payload: &[u8]) -> String {
 
 /// Decode a chat payload (supporting raw UTF-8, `[0x04] || UTF-8`, `[0x04] || BitchatMessage`,
 /// bare binary `BitchatMessage`, and nested `BitchatPacket(Message)`).
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn decode_chat_payload_raw(payload: &[u8]) -> String {
     decode_chat_payload_lossy(payload)
 }
@@ -321,7 +294,6 @@ struct IdentityBinding {
 ///
 /// Rejects silent reassignment of any established `peer_id <-> fingerprint`
 /// binding across both modern and legacy `bitchat-tui` routing IDs.
-#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativePeerStateEngine {
     local_peer_id_hex: String,
     local_nickname: String,
@@ -751,185 +723,11 @@ impl NativePeerStateEngine {
     }
 }
 
-#[cfg(feature = "python")]
-#[pymethods]
-impl NativePeerStateEngine {
-    #[new]
-    #[pyo3(signature = (
-        local_peer_id_hex,
-        local_nickname="Anonymous",
-        max_peers=DEFAULT_MAX_PEERS,
-        max_pending_per_peer=DEFAULT_MAX_PENDING_PER_PEER,
-        max_total_pending=DEFAULT_MAX_TOTAL_PENDING
-    ))]
-    pub fn py_new(
-        local_peer_id_hex: &str,
-        local_nickname: &str,
-        max_peers: usize,
-        max_pending_per_peer: usize,
-        max_total_pending: usize,
-    ) -> Self {
-        Self::new(
-            local_peer_id_hex,
-            local_nickname,
-            max_peers,
-            max_pending_per_peer,
-            max_total_pending,
-        )
-    }
-
-    #[pyo3(name = "set_local_nickname")]
-    pub fn py_set_local_nickname(&mut self, nickname: &str) {
-        self.set_local_nickname(nickname);
-    }
-
-    #[pyo3(signature = (peer_id_hex, fingerprint, verified=false))]
-    pub fn seed_trusted_contact(
-        &mut self,
-        peer_id_hex: &str,
-        fingerprint: &str,
-        verified: bool,
-    ) -> PyResult<()> {
-        self.seed_trusted_contact_internal(peer_id_hex, fingerprint, verified);
-        Ok(())
-    }
-
-    #[pyo3(signature = (peer_id_hex, fingerprint, identity_mode="modern", now=0.0))]
-    pub fn bind_authenticated_identity(
-        &mut self,
-        peer_id_hex: &str,
-        fingerprint: &str,
-        identity_mode: &str,
-        now: f64,
-    ) -> PyResult<()> {
-        Ok(self.bind_authenticated_identity_internal(
-            peer_id_hex,
-            fingerprint,
-            identity_mode,
-            now,
-        )?)
-    }
-
-    #[pyo3(signature = (peer_id_hex, fingerprint, now=0.0))]
-    pub fn record_observed_identity_announce(
-        &mut self,
-        peer_id_hex: &str,
-        fingerprint: &str,
-        now: f64,
-    ) -> PyResult<()> {
-        Ok(self.record_observed_identity_announce_internal(peer_id_hex, fingerprint, now)?)
-    }
-
-    #[pyo3(name = "get_bound_identity_mode")]
-    pub fn py_get_bound_identity_mode(&self, peer_id_hex: &str) -> Option<String> {
-        self.get_bound_identity_mode(peer_id_hex)
-    }
-
-    pub fn get_bound_fingerprint(&self, peer_id_hex: &str) -> Option<String> {
-        self.get_bound_fingerprint_internal(peer_id_hex)
-    }
-
-    #[pyo3(name = "get_trust_level")]
-    pub fn py_get_trust_level(&self, peer_id_hex: &str) -> String {
-        self.get_trust_level(peer_id_hex)
-    }
-
-    pub fn mark_verified(&mut self, peer_id_hex: &str) -> PyResult<()> {
-        Ok(self.mark_verified_internal(peer_id_hex)?)
-    }
-
-    #[pyo3(name = "untrust_peer")]
-    pub fn py_untrust_peer(&mut self, peer_id_hex: &str) -> bool {
-        self.untrust_peer(peer_id_hex)
-    }
-
-    pub fn is_nickname_spoofed(&self, peer_id_hex: &str, nickname: &str) -> bool {
-        self.is_nickname_spoofed_internal(peer_id_hex, nickname)
-    }
-
-    #[pyo3(name = "observe_peer", signature = (peer_id_hex, endpoint=None, nickname=None, connected=None, now=0.0))]
-    pub fn py_observe_peer(
-        &mut self,
-        peer_id_hex: &str,
-        endpoint: Option<&str>,
-        nickname: Option<&str>,
-        connected: Option<bool>,
-        now: f64,
-    ) -> bool {
-        self.observe_peer(peer_id_hex, endpoint, nickname, connected, now)
-    }
-
-    pub fn enqueue_pending_message(&mut self, peer_id_hex: &str, text: String) -> bool {
-        self.enqueue_pending_internal(peer_id_hex, text)
-    }
-
-    pub fn drain_pending_messages(&mut self, peer_id_hex: &str) -> Vec<String> {
-        self.drain_pending_internal(peer_id_hex)
-    }
-
-    pub fn clear_pending_messages(&mut self, peer_id_hex: &str) {
-        let _ = self.drain_pending_internal(peer_id_hex);
-    }
-
-    pub fn pending_message_count(&self, peer_id_hex: Option<&str>) -> usize {
-        match peer_id_hex {
-            Some(pid) => self
-                .pending_messages
-                .get(&Self::normalize_pid(pid))
-                .map_or(0, |q| q.len()),
-            None => self.total_pending_messages,
-        }
-    }
-
-    #[pyo3(name = "prune_expired_peers", signature = (max_age_seconds=DEFAULT_PEER_EXPIRY_SECONDS, now=0.0))]
-    pub fn py_prune_expired_peers(&mut self, max_age_seconds: f64, now: f64) -> Vec<String> {
-        self.prune_expired_peers(max_age_seconds, now)
-    }
-
-    #[pyo3(name = "peer_count")]
-    pub fn py_peer_count(&self) -> usize {
-        self.peer_count()
-    }
-
-    #[pyo3(name = "authenticated_peer_count")]
-    pub fn py_authenticated_peer_count(&self) -> usize {
-        self.authenticated_peer_count()
-    }
-
-    #[pyo3(name = "get_peer_snapshot")]
-    #[allow(clippy::type_complexity)]
-    pub fn py_get_peer_snapshot(
-        &self,
-        peer_id_hex: &str,
-    ) -> Option<(
-        String,
-        String,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-        String,
-        f64,
-        bool,
-    )> {
-        self.get_peer_snapshot(peer_id_hex)
-    }
-
-    pub fn clear_peers(&mut self) {
-        self.peers.clear();
-        self.pending_messages.clear();
-        self.total_pending_messages = 0;
-    }
-}
-
 // ---------------------------------------------------------------------------
 // NativeInboundResult & NativeProtocolEngine
 // ---------------------------------------------------------------------------
 
 /// Result of processing a single inbound wire frame through `NativeProtocolEngine`.
-#[cfg_attr(
-    feature = "python",
-    pyclass(module = "bitchat._bitchat_core", from_py_object, get_all)
-)]
 #[derive(Debug, Clone, Default)]
 pub struct NativeInboundResult {
     pub outbound_packets: Vec<(String, Vec<u8>)>,
@@ -948,7 +746,6 @@ pub struct NativeInboundResult {
 /// Executes decode -> fragment reassembly -> mesh routing/dedup/rate-limit ->
 /// protocol message dispatch -> Noise XX state advancement -> identity binding ->
 /// outbound packet encoding inside one native Rust transition.
-#[cfg_attr(feature = "python", pyclass(module = "bitchat._bitchat_core"))]
 pub struct NativeProtocolEngine {
     local_x25519_private: [u8; 32],
     local_peer_id: [u8; 8],
@@ -1784,160 +1581,6 @@ impl NativeProtocolEngine {
             expired_hs.len(),
             p_acks,
         )
-    }
-}
-
-#[cfg(feature = "python")]
-#[pymethods]
-impl NativeProtocolEngine {
-    #[new]
-    #[pyo3(signature = (
-        local_x25519_private,
-        local_peer_id_hex,
-        local_nickname="Anonymous",
-        transport="lan",
-        max_relay_ttl=10,
-        rate_limit_per_peer=50,
-        allow_legacy_peer_id=true
-    ))]
-    #[allow(clippy::too_many_arguments)]
-    pub fn py_new(
-        local_x25519_private: &[u8],
-        local_peer_id_hex: &str,
-        local_nickname: &str,
-        transport: &str,
-        max_relay_ttl: i64,
-        rate_limit_per_peer: usize,
-        allow_legacy_peer_id: bool,
-    ) -> PyResult<Self> {
-        Ok(Self::new(
-            local_x25519_private,
-            local_peer_id_hex,
-            local_nickname,
-            transport,
-            max_relay_ttl,
-            rate_limit_per_peer,
-            allow_legacy_peer_id,
-        )?)
-    }
-
-    #[pyo3(signature = (raw_bytes, ingress_source=None, now=0.0))]
-    pub fn process_inbound_frame(
-        &mut self,
-        raw_bytes: &[u8],
-        ingress_source: Option<&str>,
-        now: f64,
-    ) -> PyResult<NativeInboundResult> {
-        Ok(self.process_inbound_frame_internal(raw_bytes, ingress_source, now)?)
-    }
-
-    #[pyo3(signature = (target_peer_id_hex, text, now=0.0))]
-    pub fn prepare_direct_message(
-        &mut self,
-        target_peer_id_hex: &str,
-        text: &str,
-        now: f64,
-    ) -> PyResult<Vec<(String, Vec<u8>)>> {
-        Ok(self.prepare_direct_message_internal(target_peer_id_hex, text, now)?)
-    }
-
-    #[pyo3(signature = (text, now=0.0))]
-    pub fn prepare_broadcast_message(&mut self, text: &str, now: f64) -> PyResult<Vec<u8>> {
-        Ok(self.prepare_broadcast_message_internal(text, now)?)
-    }
-
-    #[pyo3(signature = (target_peer_id_hex, msg_id, now=0.0))]
-    pub fn prepare_delivery_ack(
-        &mut self,
-        target_peer_id_hex: &str,
-        msg_id: &str,
-        now: f64,
-    ) -> PyResult<Vec<u8>> {
-        Ok(self.prepare_delivery_ack_internal(target_peer_id_hex, msg_id, now)?)
-    }
-
-    #[pyo3(signature = (msg_id, peer_id_hex, now=0.0, timeout_seconds=10.0, max_retries=3))]
-    pub fn track_delivery_ack(
-        &mut self,
-        msg_id: &str,
-        peer_id_hex: &str,
-        now: f64,
-        timeout_seconds: f64,
-        max_retries: u32,
-    ) {
-        self.ack_tracker
-            .track_message(msg_id, peer_id_hex, now, timeout_seconds, max_retries);
-    }
-
-    #[pyo3(signature = (peer_id_hex, fingerprint, verified=false))]
-    pub fn seed_trusted_contact(
-        &mut self,
-        peer_id_hex: &str,
-        fingerprint: &str,
-        verified: bool,
-    ) -> PyResult<()> {
-        self.seed_trusted_contact_internal(peer_id_hex, fingerprint, verified);
-        Ok(())
-    }
-
-    pub fn mark_peer_verified(&mut self, peer_id_hex: &str) -> PyResult<()> {
-        Ok(self.mark_peer_verified_internal(peer_id_hex)?)
-    }
-
-    #[pyo3(name = "untrust_peer")]
-    pub fn py_untrust_peer(&mut self, peer_id_hex: &str) -> bool {
-        self.untrust_peer(peer_id_hex)
-    }
-
-    #[pyo3(name = "on_peer_disconnected", signature = (peer_id_hex, now=0.0))]
-    pub fn py_on_peer_disconnected(&mut self, peer_id_hex: &str, now: f64) {
-        self.on_peer_disconnected(peer_id_hex, now);
-    }
-
-    #[pyo3(name = "get_session_state")]
-    pub fn py_get_session_state(&self, peer_id_hex: &str) -> Option<String> {
-        self.get_session_state(peer_id_hex)
-    }
-
-    #[pyo3(name = "get_session_identity_mode")]
-    pub fn py_get_session_identity_mode(&self, peer_id_hex: &str) -> Option<String> {
-        self.get_session_identity_mode(peer_id_hex)
-    }
-
-    #[pyo3(name = "get_session_fingerprint")]
-    pub fn py_get_session_fingerprint(&self, peer_id_hex: &str) -> Option<String> {
-        self.get_session_fingerprint(peer_id_hex)
-    }
-
-    #[pyo3(name = "session_count")]
-    pub fn py_session_count(&self) -> usize {
-        self.session_count()
-    }
-
-    #[pyo3(name = "pending_handshakes_count")]
-    pub fn py_pending_handshakes_count(&self) -> usize {
-        self.pending_handshakes_count()
-    }
-
-    #[pyo3(name = "peer_count")]
-    pub fn py_peer_count(&self) -> usize {
-        self.peer_count()
-    }
-
-    #[pyo3(name = "authenticated_peer_count")]
-    pub fn py_authenticated_peer_count(&self) -> usize {
-        self.authenticated_peer_count()
-    }
-
-    #[pyo3(name = "get_next_hop")]
-    pub fn py_get_next_hop(&mut self, destination: &str, now: f64) -> Option<String> {
-        self.get_next_hop(destination, now)
-    }
-
-    #[pyo3(name = "prune_all", signature = (now=0.0))]
-    #[allow(clippy::type_complexity)]
-    pub fn py_prune_all(&mut self, now: f64) -> (usize, usize, usize, usize, usize, usize, usize) {
-        self.prune_all(now)
     }
 }
 

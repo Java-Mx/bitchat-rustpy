@@ -14,58 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build Package
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Rust build artifacts
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: ". -> target"
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install 3.12
-
-      - name: "Build: uv build"
-        run: uv build
-
-      - name: Verify wheel/sdist created and isolated native extension import
-        run: |
-          ls -la dist/
-          uv run --no-project python -c "
-          import glob, sys
-          wheels = glob.glob('dist/*.whl')
-          sdists = glob.glob('dist/*.tar.gz')
-          if not wheels:
-              sys.exit('Verification failed: No .whl wheel file found in dist/')
-          if not sdists:
-              sys.exit('Verification failed: No .tar.gz source distribution file found in dist/')
-          print(f'Build verification succeeded: found {len(wheels)} wheel(s) and {len(sdists)} sdist(s).')
-          for artifact in wheels + sdists:
-              print(f'  - {artifact}')
-          "
-          WHEEL=$(ls dist/*.whl | head -n 1)
-          uv run --no-project --with "$WHEEL" python -c "
-          import bitchat
-          from bitchat._native import HAS_NATIVE_CORE, _core
-          assert HAS_NATIVE_CORE is True and _core is not None
-          assert _core.native_core_version() == bitchat.__version__
-          print('Isolated wheel import verified:', _core.native_core_version())
-          "
-
   package-windows:
-    name: Build & Validate Windows Package
+    name: Build & Validate Windows Packages (.exe & .msix)
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -79,17 +29,6 @@ jobs:
         with:
           workspaces: ". -> target"
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install 3.12
-
-      - name: Install dependencies (uv sync --all-groups)
-        run: uv sync --all-groups
-
       - name: Setup Inno Setup
         shell: pwsh
         run: |
@@ -102,21 +41,18 @@ jobs:
             "C:\Program Files (x86)\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           }
 
-      - name: Run Packaging Unit Tests
-        run: uv run pytest tests/unit/test_packaging_windows.py tests/unit/test_packaging_msix.py tests/unit/test_package.py
-
       - name: Build Windows Distributable & WinGet Manifests
         shell: pwsh
-        run: uv run python packaging/windows/build.py
+        run: python packaging/windows/build.py
 
       - name: Build & Validate Windows MSIX Package
         shell: pwsh
-        run: uv run python packaging/windows/msix/build_msix.py
+        run: python packaging/windows/msix/build_msix.py
 
       - name: Verify Packaging Artifacts & Installer Lifecycle
         shell: pwsh
         run: |
-          $version = (Get-Content pyproject.toml | Select-String '^version = "(.*)"').Matches.Groups[1].Value
+          $version = (Get-Content Cargo.toml | Select-String '^version = "(.*)"' | Select-Object -First 1).Matches.Groups[1].Value
           $installer = "dist/BitChat-$version-windows-x64.exe"
           $shaFile = "dist/BitChat-$version-windows-x64.exe.sha256"
           $msix = "dist/BitChat-$version-windows-x64.msix"
@@ -158,7 +94,7 @@ jobs:
             packaging/windows/winget/
 
   package-linux:
-    name: Build & Validate Linux Packages
+    name: Build & Validate Linux Packages (.deb, AppImage, Flatpak)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -172,14 +108,6 @@ jobs:
         with:
           workspaces: ". -> target"
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install 3.12
-
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -187,30 +115,16 @@ jobs:
           flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
           flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08 || true
 
-      - name: Install dependencies (uv sync --all-groups)
-        run: uv sync --all-groups
-
-      - name: Run Ruff Checks
-        run: |
-          uv run ruff check .
-          uv run ruff format --check .
-
-      - name: Run Pyright Type Checking
-        run: uv run pyright
-
-      - name: Run Packaging Unit Tests
-        run: uv run pytest tests/unit/test_packaging_linux.py tests/unit/test_package.py
-
       - name: Build Linux Distributables (.deb, AppImage & Flatpak)
-        run: uv run python packaging/linux/build.py --build-flatpak
+        run: python3 packaging/linux/build.py --build-flatpak
 
       - name: Verify Linux Packaging Artifacts
         run: |
-          version=$(grep '^version = ' pyproject.toml | cut -d '"' -f 2)
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml','rb'))['workspace']['package']['version'])")
           deb_file="dist/bitchat_${version}_amd64.deb"
           appimage_file="dist/BitChat-${version}-x86_64.AppImage"
           flatpak_bundle="dist/io.github.java_mx.bitchat.flatpak"
-          
+
           if [ ! -f "$deb_file" ]; then
             echo "Expected .deb package $deb_file not found!" >&2
             exit 1
@@ -219,33 +133,25 @@ jobs:
             echo "Expected AppImage $appimage_file not found!" >&2
             exit 1
           fi
-          
-          # Test .deb installation and uninstallation
-          echo "Testing .deb installation..."
+
           sudo dpkg -i "$deb_file"
           which bitchat
           bitchat --version
           bitchat --help
           bitchat --configure
           sudo dpkg -r bitchat
-          
-          # Test AppImage execution
-          echo "Testing AppImage execution..."
+
           chmod +x "$appimage_file"
           ./"$appimage_file" --version
           ./"$appimage_file" --help
           ./"$appimage_file" --configure
-          
-          # Test Flatpak execution if bundle was created
+
           if [ -f "$flatpak_bundle" ]; then
-            echo "Testing Flatpak bundle installation and execution..."
             flatpak install --user -y "$flatpak_bundle"
             flatpak run io.github.java_mx.bitchat --version
             flatpak run io.github.java_mx.bitchat --help
             flatpak uninstall --user -y io.github.java_mx.bitchat
           fi
-          
-          echo "Linux artifact validation succeeded!"
 
       - name: Upload Linux Packaging Artifacts
         uses: actions/upload-artifact@v7
@@ -261,7 +167,7 @@ jobs:
             packaging/linux/flatpak/
 
   package-macos:
-    name: Build & Validate macOS Standalone Archive & Wheel
+    name: Build & Validate macOS Standalone Archive (.tar.gz)
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -275,17 +181,9 @@ jobs:
         with:
           workspaces: ". -> target"
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install 3.12
-
       - name: Build & Verify Standalone Rust-Native macOS Archive
         run: |
-          uv run --no-project python packaging/macos/build_macos.py
+          python3 packaging/macos/build_macos.py
           ARCHIVE=$(ls dist/BitChat-*-macos-*.tar.gz | head -n 1)
           if [ -z "$ARCHIVE" ]; then
             echo "Expected macOS standalone archive not found!" >&2
@@ -299,18 +197,6 @@ jobs:
           "$BIN" --configure
           rm -rf "$TMP_EXTRACT"
 
-      - name: Build macOS ABI3 Wheel & Verify Isolated Import
-        run: |
-          uv build --wheel
-          WHEEL=$(ls dist/*.whl | head -n 1)
-          uv run --no-project --with "$WHEEL" python -c "
-          import bitchat
-          from bitchat._native import HAS_NATIVE_CORE, _core
-          assert HAS_NATIVE_CORE is True and _core is not None
-          assert _core.native_core_version() == bitchat.__version__
-          print('Isolated macOS wheel import verified:', _core.native_core_version())
-          "
-
       - name: Upload macOS Packaging Artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -318,4 +204,3 @@ jobs:
           path: |
             dist/BitChat-*-macos-*.tar.gz
             dist/BitChat-*-macos-*.tar.gz.sha256
-

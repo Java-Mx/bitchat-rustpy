@@ -4,8 +4,6 @@ pub mod interfaces;
 pub mod manager;
 pub mod protocol;
 
-#[cfg(feature = "python")]
-pub use interfaces::enumerate_lan_interfaces_raw;
 pub use interfaces::{
     build_host_network_snapshot, collect_host_network_snapshot, compute_broadcast_targets,
     compute_subnet_broadcast, compute_subnet_broadcast_ip, enumerate_lan_interfaces_native,
@@ -18,10 +16,6 @@ pub use manager::{
     NativeLanTransportManager, DEFAULT_BROADCAST_INTERVAL_SECS, DEFAULT_MAX_CONNECTIONS,
     DEFAULT_PEER_TTL_SECS, MAX_DISCOVERED_PEERS, MAX_LAN_EVENTS,
 };
-#[cfg(feature = "python")]
-pub use manager::{tokio_send_framed_packet, tokio_udp_broadcast_beacon};
-#[cfg(feature = "python")]
-pub use protocol::encode_discovery_packet_raw;
 pub use protocol::{
     arbitrate_simultaneous_connection, decode_discovery_beacon_checked,
     decode_discovery_packet_full_raw, decode_discovery_packet_raw, encode_discovery_beacon,

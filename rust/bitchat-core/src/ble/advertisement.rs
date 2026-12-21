@@ -1,9 +1,6 @@
 //! BLE advertisement payload encoding/decoding, strict scanner filtering,
 //! peer-ID extraction, UUID normalization, and GATT characteristic validation.
 
-#[cfg(feature = "python")]
-use pyo3::prelude::*;
-
 use crate::ble::types::{
     BleWriteMode, BITCHAT_BLE_PREFIX, BITCHAT_CHARACTERISTIC_UUID_STR, BITCHAT_SERVICE_UUID_STR,
     BITCHAT_SERVICE_UUID_U128, MAX_BLE_CHUNK_SIZE, MIN_BLE_CHUNK_SIZE, PEER_ID_BYTES_LEN,
@@ -94,26 +91,12 @@ pub fn encode_ble_manufacturer_payload_bytes(
     Ok(out)
 }
 
-#[cfg(feature = "python")]
-#[pyfunction]
-#[pyo3(signature = (service_uuid_bytes, peer_id=None))]
-pub fn encode_ble_manufacturer_payload(
-    service_uuid_bytes: &[u8],
-    peer_id: Option<&[u8]>,
-) -> PyResult<Vec<u8>> {
-    Ok(encode_ble_manufacturer_payload_bytes(
-        service_uuid_bytes,
-        peer_id,
-    )?)
-}
-
 /// Validate and decode a BitChat BLE manufacturer payload.
 ///
 /// Returns:
 /// - `(false, None)` if payload does not match `b"BC" + expected_uuid_bytes`
 /// - `(true, None)` if payload matches 18-byte legacy format without peer_id
 /// - `(true, Some(peer_id_hex))` if payload includes a valid non-zero/non-broadcast 8-byte peer_id
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn decode_ble_manufacturer_payload(
     payload: &[u8],
     expected_uuid_bytes: &[u8],
@@ -156,13 +139,11 @@ pub fn validate_extracted_peer_id_bytes(raw: &[u8]) -> Option<String> {
 ///
 /// Strict Phase 3 rule: requires at least 8 full bytes (never silently emits
 /// 12-char or 14-char truncated IDs) and rejects all-zero/broadcast values.
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn extract_ble_service_data_peer_id(service_data: &[u8]) -> Option<String> {
     validate_extracted_peer_id_bytes(service_data)
 }
 
 /// Compute the usable GATT write chunk size from a negotiated ATT MTU.
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn compute_ble_write_chunk_size(negotiated_mtu: usize) -> usize {
     negotiated_mtu
         .saturating_sub(3)
@@ -278,22 +259,7 @@ pub fn validate_gatt_characteristic(
     }
 }
 
-/// PyO3 wrapper for validating GATT characteristic UUID and properties.
-#[cfg(feature = "python")]
-#[pyfunction]
-#[pyo3(signature = (char_uuid, properties, expected_char_uuid=None))]
-pub fn validate_ble_gatt_characteristic_raw(
-    char_uuid: &str,
-    properties: Vec<String>,
-    expected_char_uuid: Option<&str>,
-) -> PyResult<String> {
-    validate_gatt_characteristic(char_uuid, &properties, expected_char_uuid)
-        .map(|mode| mode.as_str().to_string())
-        .map_err(|e| CoreError::ble(e).into())
-}
-
 /// Return canonical BitChat BLE service and characteristic UUID strings.
-#[cfg_attr(feature = "python", pyfunction)]
 pub fn bitchat_ble_uuids_raw() -> (String, String) {
     (
         BITCHAT_SERVICE_UUID_STR.to_uppercase(),
