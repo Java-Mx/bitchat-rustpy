@@ -11,11 +11,20 @@ use ratatui::Frame;
 
 use crate::app::state::AppState;
 
-/// Exact 3-line geometric block wordmark from `src/bitchat/tui/screens/home.py`.
+/// Exact 25×3 pixel-art `BITCHAT` wordmark derived from `bitchat-new-logo.svg`
+/// (`viewBox="0 0 25 3"`). Each pixel is rendered as two full blocks (`██`) so
+/// pixels remain square in standard 1:2 terminal character cells (50 cols × 3 rows).
 pub const WORDMARK_LINES: [&str; 3] = [
-    "█▀▀▄ ▀█▀ ▀█▀ █▀▀ █  █ ▄▀▀▄ ▀█▀",
-    "█▀▀▄  █   █  █   █▀▀█ █▀▀█  █ ",
-    "▀▀▀  ▀▀▀  ▀  ▀▀▀ ▀  ▀ ▀  ▀  ▀ ",
+    "██████  ██  ██████  ██████  ██  ██  ██████  ██████",
+    "████    ██    ██    ██      ██████  ██████    ██  ",
+    "██████  ██    ██    ██████  ██  ██  ██  ██    ██  ",
+];
+
+/// Compact 1× pixel-art fallback (25 cols × 3 rows) for very narrow terminals (< 54 cols).
+pub const WORDMARK_LINES_COMPACT: [&str; 3] = [
+    "███ █ ███ ███ █ █ ███ ███",
+    "██  █  █  █   ███ ███  █ ",
+    "███ █  █  ███ █ █ █ █  █ ",
 ];
 
 pub const HOME_MENU_ITEMS: [(&str, &str, &str); 6] = [
@@ -38,8 +47,13 @@ pub fn render_home(f: &mut Frame<'_>, area: Rect, state: &mut AppState) {
     let content_h = 17u16;
     let start_y = area.y + area.height.saturating_sub(content_h) / 2;
 
-    // 1. Wordmark
-    let mut wm_lines: Vec<Line<'static>> = WORDMARK_LINES
+    // 1. Theme-adaptable pixel-art wordmark (2× square pixels on normal terminals, 1× compact on narrow)
+    let wordmark = if area.width >= 54 {
+        &WORDMARK_LINES
+    } else {
+        &WORDMARK_LINES_COMPACT
+    };
+    let mut wm_lines: Vec<Line<'static>> = wordmark
         .iter()
         .map(|l| {
             Line::from(Span::styled(

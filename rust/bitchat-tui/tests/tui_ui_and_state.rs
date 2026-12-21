@@ -1381,3 +1381,49 @@ fn lan_status_bar_and_telemetry_never_claim_active_when_disabled_stopped_error_o
     assert!(err_frame.contains("LAN Error"));
     assert!(!err_frame.contains("LAN Active"));
 }
+
+#[test]
+fn home_screen_renders_new_pixel_logo_and_adapts_to_active_theme_and_width() {
+    use bitchat_tui::ui::screens::home::{WORDMARK_LINES, WORDMARK_LINES_COMPACT};
+
+    let mut state = AppState::for_testing();
+    state.screen = Screen::Home;
+
+    // 1. Wide terminal uses crisp 2x square-pixel wordmark and adapts fg/bg to active theme
+    state.settings.base_theme = "platinum_black".into();
+    state.settings.accent = "emerald".into();
+    let expected_palette = state.palette();
+
+    let term = render_to_terminal(&mut state, 100, 30);
+    let rendered = buffer_to_string(&term, 100, 30);
+    for row in WORDMARK_LINES {
+        assert!(
+            rendered.contains(row),
+            "Expected 2x pixel logo row `{row}` on Home screen"
+        );
+    }
+
+    // Verify rendered block cells use active theme's logo_primary fg and app_bg bg (zero white box)
+    let buf = term.backend().buffer();
+    let mut found_colored_block = false;
+    for y in 0..30 {
+        for x in 0..100 {
+            let cell = &buf[(x, y)];
+            if cell.symbol() == "█" {
+                assert_eq!(cell.fg, expected_palette.logo_primary);
+                assert_eq!(cell.bg, expected_palette.app_bg);
+                found_colored_block = true;
+            }
+        }
+    }
+    assert!(found_colored_block, "Logo block cells must be rendered");
+
+    // 2. Narrow terminal (< 54 cols) cleanly falls back to 25-col compact pixel wordmark
+    let narrow = render_to_string(&mut state, 48, 24);
+    for row in WORDMARK_LINES_COMPACT {
+        assert!(
+            narrow.contains(row),
+            "Expected compact 1x pixel logo row `{row}` on 48-col terminal"
+        );
+    }
+}
