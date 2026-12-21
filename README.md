@@ -186,7 +186,7 @@ BitChat `v0.7.0` ships **100% standalone native Rust binaries** — no Python in
 
 > [!NOTE]
 > **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`; historical PRs: `v0.1.0` [#443445](https://github.com/microsoft/winget-pkgs/pull/443445) through `v0.5.0` [#499825](https://github.com/microsoft/winget-pkgs/pull/499825), `v0.5.1` [#506336](https://github.com/microsoft/winget-pkgs/pull/506336), `v0.6.0` [#507284](https://github.com/microsoft/winget-pkgs/pull/507284)).
-> `v0.7.0` WinGet manifests are prepared and `winget validate`-checked under [`manifests/j/Java-Mx/BitChat/0.7.0/`](manifests/j/Java-Mx/BitChat/0.7.0/), ready for upstream submission once the `v0.7.0` GitHub Release installer SHA-256 is published by CI.
+> `v0.7.0` WinGet manifests are validated under [`manifests/j/Java-Mx/BitChat/0.7.0/`](manifests/j/Java-Mx/BitChat/0.7.0/) and submitted upstream in [#513048](https://github.com/microsoft/winget-pkgs/pull/513048) (historical: `v0.6.0` merged in [#507284](https://github.com/microsoft/winget-pkgs/pull/507284), `v0.5.1` in [#506336](https://github.com/microsoft/winget-pkgs/pull/506336), `v0.5.0` in [#499825](https://github.com/microsoft/winget-pkgs/pull/499825)).
 
 ```powershell
 winget install bitchat-rustpy
@@ -194,7 +194,7 @@ winget install bitchat-rustpy
 winget install --id Java-Mx.BitChat --exact
 ```
 
-To install from this repository's local manifest (once populated with the Windows CI SHA-256):
+To install directly from this repository's verified local manifest:
 ```powershell
 winget install --manifest manifests/j/Java-Mx/BitChat/0.7.0/
 ```

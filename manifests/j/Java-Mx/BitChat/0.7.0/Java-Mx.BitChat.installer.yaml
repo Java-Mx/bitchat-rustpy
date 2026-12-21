@@ -1,7 +1,4 @@
-# Created for BitChat v0.7.0 — Rust-only Stable Release
-# Pre-release manifest: replace PENDING_WINDOWS_CI_BUILD_SHA256 with the actual
-# SHA-256 of BitChat-0.7.0-windows-x64.exe from the published v0.7.0 GitHub release
-# before submitting an upstream PR to microsoft/winget-pkgs.
+# Created for BitChat v0.7.0 — 100% Native Rust Stable Release
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 
 PackageIdentifier: Java-Mx.BitChat
@@ -13,9 +10,6 @@ InstallModes:
   - interactive
   - silent
   - silentWithProgress
-InstallerSwitches:
-  Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-  SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART
 UpgradeBehavior: install
 Commands:
   - bitchat
@@ -23,6 +17,6 @@ ReleaseDate: 2026-12-21
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.0/BitChat-0.7.0-windows-x64.exe
-    InstallerSha256: PENDING_WINDOWS_CI_BUILD_SHA256
+    InstallerSha256: FB2785AE5643430BD6EA5B08023EDC5A8A8358C294802AABAFB72C339B9387CC
 ManifestType: installer
 ManifestVersion: 1.28.0
