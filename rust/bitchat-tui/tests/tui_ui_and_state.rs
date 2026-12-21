@@ -1322,3 +1322,62 @@ fn settings_path_integration_supports_toggle_save_cancel_and_msix_readonly() {
         "MSIX PATH setting must be read-only and never mark settings dirty"
     );
 }
+
+#[test]
+fn lan_status_bar_and_telemetry_never_claim_active_when_disabled_stopped_error_or_zero_peers() {
+    use _bitchat_core::lan::LanTransportPhase;
+
+    // 1. Discovery-only with 0 peers -> shows LAN Scanning, NEVER "LAN Active"
+    let mut state = AppState::for_testing();
+    state.screen = Screen::Chat;
+    state.active_transport = TransportKind::Lan;
+    state.lan_started = true;
+    state.lan_telemetry.is_running = true;
+    state.lan_telemetry.phase = LanTransportPhase::DiscoveryOnly;
+    state.lan_telemetry.tcp_listener_active = true;
+    state.lan_telemetry.udp_listener_active = true;
+    state.lan_telemetry.listening_port = 41235;
+    state.lan_telemetry.discovery_port = 41234;
+    state.lan_telemetry.connected_peers_count = 0;
+
+    let frame = render_to_string(&mut state, 120, 40);
+    assert!(
+        frame.contains("LAN Scanning"),
+        "0-peer discovery should display LAN Scanning:\n{frame}"
+    );
+    assert!(
+        !frame.contains("LAN Active"),
+        "0-peer LAN must NEVER falsely display 'LAN Active':\n{frame}"
+    );
+
+    // 2. Connected peer -> shows LAN Connected
+    state.lan_telemetry.phase = LanTransportPhase::Connected;
+    state.lan_telemetry.connected_peers_count = 1;
+    state.lan_telemetry.has_connected_peers = true;
+    state.lan_telemetry.is_active_connection = true;
+    state.peers.push(sample_peer());
+    let conn_frame = render_to_string(&mut state, 120, 40);
+    assert!(
+        conn_frame.contains("LAN Connected"),
+        "Connected LAN peer should display LAN Connected:\n{conn_frame}"
+    );
+
+    // 3. Disabled / Stopped / Error states
+    state.peers.clear();
+    state.lan_started = false;
+    state.lan_telemetry.is_running = false;
+    state.lan_telemetry.connected_peers_count = 0;
+    state.lan_telemetry.has_connected_peers = false;
+    state.lan_telemetry.is_active_connection = false;
+
+    state.lan_telemetry.phase = LanTransportPhase::Disabled;
+    let dis_frame = render_to_string(&mut state, 120, 40);
+    assert!(dis_frame.contains("LAN Disabled"));
+    assert!(!dis_frame.contains("LAN Active"));
+
+    state.lan_telemetry.phase = LanTransportPhase::Error;
+    state.lan_telemetry.last_error = Some("Port 41234 in use".into());
+    let err_frame = render_to_string(&mut state, 120, 40);
+    assert!(err_frame.contains("LAN Error"));
+    assert!(!err_frame.contains("LAN Active"));
+}

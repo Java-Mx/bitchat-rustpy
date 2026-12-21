@@ -8,6 +8,7 @@
 //! - Deterministic simultaneous connection arbitration, connection/frame caps,
 //!   timeouts, bounded event queue, and real-time runtime telemetry.
 
+use serde::{Deserialize, Serialize};
 use socket2::{Domain, Protocol, SockAddr, SockRef, Socket, TcpKeepalive, Type};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -37,10 +38,66 @@ pub const DEFAULT_READ_TIMEOUT_SECS: f64 = 120.0;
 pub const DEFAULT_WRITE_TIMEOUT_SECS: f64 = 5.0;
 pub const CONNECTION_WRITE_QUEUE_CAP: usize = 64;
 
+/// Authoritative, unambiguous lifecycle phase of the native LAN transport.
+///
+/// Separates disabled/stopped states, socket startup, passive listening,
+/// discovery-only scanning (0 peers), active peer connections (≥1 peer), and
+/// startup/bind error states so UI and telemetry never report LAN as "active"
+/// when disabled, stopped, failed, or merely scanning with 0 connected peers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum LanTransportPhase {
+    /// LAN transport is disabled (not selected, offline, or BLE active).
+    #[default]
+    Disabled,
+    /// LAN transport was explicitly stopped or shut down.
+    Stopped,
+    /// LAN sockets/listeners are currently starting.
+    Starting,
+    /// TCP listener is bound and accepting connections, discovery is off, 0 connected peers.
+    Listening,
+    /// TCP listener and UDP discovery are running/scanning, but 0 peers are connected.
+    DiscoveryOnly,
+    /// At least one active LAN TCP peer connection is established.
+    Connected,
+    /// Startup or socket bind failed; transport is not running.
+    Error,
+}
+
+impl LanTransportPhase {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Disabled => "disabled",
+            Self::Stopped => "stopped",
+            Self::Starting => "starting",
+            Self::Listening => "listening",
+            Self::DiscoveryOnly => "discovery_only",
+            Self::Connected => "connected",
+            Self::Error => "error",
+        }
+    }
+
+    /// True ONLY when at least one peer is actively connected over LAN.
+    pub const fn is_active_connection(self) -> bool {
+        matches!(self, Self::Connected)
+    }
+
+    /// True when the LAN transport engine is running (listening, discovering, or connected).
+    pub const fn is_running_transport(self) -> bool {
+        matches!(
+            self,
+            Self::Listening | Self::DiscoveryOnly | Self::Connected
+        )
+    }
+}
+
 /// Pure-Rust real-time LAN transport telemetry snapshot.
 #[derive(Debug, Clone, Default)]
 pub struct LanTelemetrySnapshot {
     pub is_running: bool,
+    pub phase: LanTransportPhase,
+    pub has_connected_peers: bool,
+    pub is_discovery_running: bool,
+    pub is_active_connection: bool,
     pub engine_state: String,
     pub status_summary: String,
     pub last_error: Option<String>,
@@ -253,6 +310,8 @@ struct SharedLanState {
     max_connections: usize,
 
     is_running: bool,
+    disabled: bool,
+    explicitly_stopped: bool,
     engine_state: String,
     last_error: Option<String>,
 
@@ -312,6 +371,8 @@ impl SharedLanState {
             read_timeout_secs: DEFAULT_READ_TIMEOUT_SECS,
             max_connections: max_connections.max(1),
             is_running: false,
+            disabled: false,
+            explicitly_stopped: false,
             engine_state: "offline".to_string(),
             last_error: None,
             tcp_listening: false,
@@ -651,18 +712,52 @@ impl SharedLanState {
         None
     }
 
+    fn compute_phase(&self) -> LanTransportPhase {
+        if self.engine_state == "checking" {
+            return LanTransportPhase::Starting;
+        }
+        if !self.is_running {
+            if self.engine_state == "error" {
+                return LanTransportPhase::Error;
+            }
+            if self.disabled {
+                return LanTransportPhase::Disabled;
+            }
+            return LanTransportPhase::Stopped;
+        }
+        if !self.connections.is_empty() {
+            return LanTransportPhase::Connected;
+        }
+        if self.udp_listening {
+            return LanTransportPhase::DiscoveryOnly;
+        }
+        if self.tcp_listening {
+            return LanTransportPhase::Listening;
+        }
+        LanTransportPhase::Stopped
+    }
+
     fn honest_status_label(&self) -> String {
         if !self.is_running {
+            if self.engine_state == "error" {
+                return "LAN: Error".to_string();
+            }
+            if self.disabled {
+                return "LAN: Disabled".to_string();
+            }
             return "LAN: Stopped".to_string();
         }
         if self.last_error.is_some() && !self.udp_listening {
             return "LAN: Error".to_string();
         }
+        if !self.connections.is_empty() {
+            return "LAN: Connected".to_string();
+        }
         if !self.udp_listening {
             return "UDP Listener: Inactive".to_string();
         }
-        if !self.connections.is_empty() || !self.discovered_peers.is_empty() {
-            return "LAN: Operational".to_string();
+        if !self.discovered_peers.is_empty() {
+            return "LAN: Peers Discovered (Not Connected)".to_string();
         }
         if self.telemetry.outbound_sends_succeeded == 0 && self.telemetry.outbound_sends_failed > 0
         {
@@ -1223,6 +1318,7 @@ impl NativeLanTransportManager {
                 let _ = entry.cancel_tx.send(true);
             }
             st.is_running = false;
+            st.explicitly_stopped = true;
             st.tcp_listening = false;
             st.tcp_bind_address.clear();
             st.bound_tcp_port = 0;
@@ -1231,9 +1327,31 @@ impl NativeLanTransportManager {
             st.udp_bind_address.clear();
             st.bound_discovery_port = 0;
             st.discovered_peers.clear();
-            st.engine_state = "offline".to_string();
+            st.engine_state = if st.disabled {
+                "disabled".to_string()
+            } else {
+                "offline".to_string()
+            };
         }
         await_aborted_tasks(handles);
+    }
+
+    /// Explicitly mark LAN transport as disabled (stopping it first if active) or re-enabled.
+    pub fn set_disabled(&self, disabled: bool) {
+        if disabled {
+            self.stop_all_internal();
+            if let Ok(mut st) = self.state.lock() {
+                st.disabled = true;
+                st.explicitly_stopped = false;
+                st.last_error = None;
+                st.engine_state = "disabled".to_string();
+            }
+        } else if let Ok(mut st) = self.state.lock() {
+            st.disabled = false;
+            if !st.is_running && st.engine_state == "disabled" {
+                st.engine_state = "offline".to_string();
+            }
+        }
     }
 
     fn start_discovery_internal(&self) -> Result<u16, CoreError> {
@@ -1452,6 +1570,8 @@ impl NativeLanTransportManager {
             if st.is_running {
                 return Ok((st.bound_tcp_port, st.bound_discovery_port));
             }
+            st.disabled = false;
+            st.explicitly_stopped = false;
             st.engine_state = "checking".to_string();
             st.last_error = None;
             st.apply_interfaces(fresh_ifaces, false);
@@ -1624,6 +1744,7 @@ impl NativeLanTransportManager {
             Err(e) => {
                 self.stop_all_internal();
                 if let Ok(mut st) = self.state.lock() {
+                    st.explicitly_stopped = false;
                     st.engine_state = "error".to_string();
                     st.last_error = Some(e.message.clone());
                 }
@@ -2159,6 +2280,10 @@ impl NativeLanTransportManager {
         let Ok(st) = self.state.lock() else {
             return LanTelemetrySnapshot {
                 is_running: false,
+                phase: LanTransportPhase::Error,
+                has_connected_peers: false,
+                is_discovery_running: false,
+                is_active_connection: false,
                 engine_state: "error".to_string(),
                 status_summary: "LAN: State Lock Poisoned".to_string(),
                 last_error: Some("LAN state lock poisoned".to_string()),
@@ -2188,8 +2313,14 @@ impl NativeLanTransportManager {
                 tcp_frames_sent: 0,
             };
         };
+        let phase = st.compute_phase();
+        let has_connected = !st.connections.is_empty();
         LanTelemetrySnapshot {
             is_running: st.is_running,
+            phase,
+            has_connected_peers: has_connected,
+            is_discovery_running: st.is_running && st.udp_listening,
+            is_active_connection: phase.is_active_connection(),
             engine_state: st.engine_state.clone(),
             status_summary: st.honest_status_label(),
             last_error: st.last_error.clone(),

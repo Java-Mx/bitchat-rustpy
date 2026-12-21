@@ -30,7 +30,7 @@ use crate::lan::interfaces::{
     NativeLanInterface,
 };
 use crate::lan::{
-    LanRuntimeEvent, LanTelemetrySnapshot, NativeLanTransportManager,
+    LanRuntimeEvent, LanTelemetrySnapshot, LanTransportPhase, NativeLanTransportManager,
     DEFAULT_BROADCAST_INTERVAL_SECS, DEFAULT_MAX_CONNECTIONS,
 };
 use crate::peers::{PeerLifecycleState, PeerRecord};
@@ -287,6 +287,9 @@ impl NativeSessionRuntime {
             options.allow_loopback,
             "",
         );
+        if initial_transport != TransportKind::Lan {
+            lan.set_disabled(true);
+        }
 
         let ble = NativeBleTransportManager::new(identity.peer_id(), &cfg.nickname);
 
@@ -389,6 +392,57 @@ impl NativeSessionRuntime {
         self.lan_started
     }
 
+    pub fn lan_phase(&self) -> LanTransportPhase {
+        self.lan.telemetry_snapshot().phase
+    }
+
+    /// Manually stop the LAN transport (transitions cleanly to `Stopped`).
+    pub fn stop_lan_transport(&mut self) {
+        if self.lan_started || self.lan.is_running() {
+            self.lan.stop_sync();
+            self.lan_started = false;
+            self.peer_id_to_lan_addr.clear();
+            self.lan_addr_to_peer_id.clear();
+            let _ = self.backend.connect.update_transport_state_inner(
+                TransportKind::Lan,
+                ConnectionState::Disconnected,
+                None,
+                None,
+            );
+            self.backend.telemetry.update_runtime_context_inner(
+                self.active_transport.as_str(),
+                "running",
+                usize::from(self.ble_started),
+            );
+        }
+    }
+
+    /// Explicitly disable the LAN transport (stops it if running and marks `Disabled`).
+    pub fn disable_lan_transport(&mut self) {
+        self.lan.set_disabled(true);
+        self.lan_started = false;
+        self.peer_id_to_lan_addr.clear();
+        self.lan_addr_to_peer_id.clear();
+        let _ = self.backend.connect.update_transport_state_inner(
+            TransportKind::Lan,
+            ConnectionState::Disconnected,
+            None,
+            None,
+        );
+        if self.active_transport == TransportKind::Lan {
+            self.active_transport = TransportKind::Offline;
+            let _ = self
+                .backend
+                .connect
+                .select_transport_inner(TransportKind::Offline);
+        }
+        self.backend.telemetry.update_runtime_context_inner(
+            self.active_transport.as_str(),
+            "running",
+            usize::from(self.ble_started),
+        );
+    }
+
     pub fn is_ble_started(&self) -> bool {
         self.ble_started
     }
@@ -430,6 +484,7 @@ impl NativeSessionRuntime {
         match kind {
             TransportKind::Offline => {
                 self.stop_active_transport();
+                self.lan.set_disabled(true);
                 self.active_transport = TransportKind::Offline;
                 let _ = self
                     .backend
@@ -450,6 +505,7 @@ impl NativeSessionRuntime {
                 }
                 if !self.lan_started {
                     let nick = self.backend.settings.committed().nickname.clone();
+                    self.lan.set_disabled(false);
                     self.lan.update_identity(self.identity.peer_id(), &nick, "");
                     match self.lan.start_sync() {
                         Ok((tcp_port, udp_port)) => {
@@ -491,10 +547,11 @@ impl NativeSessionRuntime {
                                 );
                             }
                             Ok(format!(
-                                "LAN transport active (TCP :{tcp_port}, UDP discovery :{udp_port})."
+                                "LAN discovery listening (TCP :{tcp_port}, UDP :{udp_port}; awaiting peers)."
                             ))
                         }
                         Err(err) => {
+                            self.lan_started = false;
                             let _ = self.backend.connect.update_transport_state_inner(
                                 TransportKind::Lan,
                                 ConnectionState::Failed,
@@ -519,14 +576,31 @@ impl NativeSessionRuntime {
                         }
                     }
                 } else {
-                    Ok("LAN transport is already active.".to_string())
+                    let snap = self.lan.telemetry_snapshot();
+                    if snap.has_connected_peers {
+                        Ok(format!(
+                            "LAN connected ({} peer{}).",
+                            snap.connected_peers_count,
+                            if snap.connected_peers_count == 1 {
+                                ""
+                            } else {
+                                "s"
+                            }
+                        ))
+                    } else {
+                        Ok(format!(
+                            "LAN discovery already running (TCP :{}, UDP :{}, 0 peers connected).",
+                            snap.listening_port, snap.discovery_port
+                        ))
+                    }
                 }
             }
             TransportKind::Bluetooth => {
-                if self.lan_started {
+                if self.lan_started || self.lan.is_running() {
                     self.lan.stop_sync();
                     self.lan_started = false;
                 }
+                self.lan.set_disabled(true);
                 let snap = self.ble.probe_adapter_sync();
                 let mut status_parts = Vec::new();
                 let mut central_ok = false;
@@ -2004,6 +2078,19 @@ impl NativeSessionRuntime {
         }
         if let Some(ref mut log) = self.logger {
             log.set_debug_enabled(saved.debug);
+        }
+        // If settings switched away from LAN while LAN is running, immediately stop & disable LAN.
+        if let Ok(desired_transport) = TransportKind::parse(&saved.transport) {
+            if desired_transport != TransportKind::Lan
+                && (self.lan_started || self.lan.is_running())
+            {
+                self.disable_lan_transport();
+                self.active_transport = desired_transport;
+                let _ = self
+                    .backend
+                    .connect
+                    .select_transport_inner(desired_transport);
+            }
         }
         Ok(saved)
     }

@@ -12,9 +12,9 @@ pub use interfaces::{
     HostNetworkInterface, HostNetworkSnapshot, NativeLanInterface,
 };
 pub use manager::{
-    lan_runtime, tokio_read_single_frame, LanRuntimeEvent, LanTelemetrySnapshot, NativeLanPeer,
-    NativeLanTransportManager, DEFAULT_BROADCAST_INTERVAL_SECS, DEFAULT_MAX_CONNECTIONS,
-    DEFAULT_PEER_TTL_SECS, MAX_DISCOVERED_PEERS, MAX_LAN_EVENTS,
+    lan_runtime, tokio_read_single_frame, LanRuntimeEvent, LanTelemetrySnapshot, LanTransportPhase,
+    NativeLanPeer, NativeLanTransportManager, DEFAULT_BROADCAST_INTERVAL_SECS,
+    DEFAULT_MAX_CONNECTIONS, DEFAULT_PEER_TTL_SECS, MAX_DISCOVERED_PEERS, MAX_LAN_EVENTS,
 };
 pub use protocol::{
     arbitrate_simultaneous_connection, decode_discovery_beacon_checked,

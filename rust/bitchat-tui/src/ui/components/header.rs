@@ -2,6 +2,7 @@
 //! separated from the main chat body by a subtle full-width `p.divider` rule.
 
 use _bitchat_core::connect::TransportKind;
+use _bitchat_core::lan::LanTransportPhase;
 use _bitchat_core::telemetry::sanitize_terminal_text;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Modifier, Style};
@@ -45,6 +46,10 @@ pub fn render_header(f: &mut Frame<'_>, area: Rect, state: &AppState) {
         (format!("● {connected} peer{plural}"), p.success)
     } else if state.active_transport == TransportKind::Offline {
         ("○ Offline".to_string(), p.error)
+    } else if state.active_transport == TransportKind::Lan
+        && state.lan_telemetry.phase == LanTransportPhase::Error
+    {
+        ("● LAN Error".to_string(), p.error)
     } else if state.ble_started || state.lan_started {
         ("○ Scanning...".to_string(), p.accent)
     } else {

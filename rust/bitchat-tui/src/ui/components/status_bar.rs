@@ -8,6 +8,7 @@
 
 use _bitchat_core::application::session::PUBLIC_CHANNEL;
 use _bitchat_core::connect::TransportKind;
+use _bitchat_core::lan::LanTransportPhase;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -89,21 +90,47 @@ pub fn render_status_bar(f: &mut Frame<'_>, area: Rect, state: &mut AppState) {
     let (mesh_text, mesh_color) = match state.active_transport {
         TransportKind::Offline => ("● Offline Mode (Local Only)".to_string(), p.error),
         TransportKind::Lan => {
-            if state.lan_started {
-                let peers = state.connected_peer_count();
-                let plural = if peers == 1 { "peer" } else { "peers" };
-                (
-                    format!(
-                        "● LAN Active • TCP :{} • UDP :{} • {} {}",
-                        state.lan_telemetry.listening_port,
-                        state.lan_telemetry.discovery_port,
-                        peers,
-                        plural
-                    ),
-                    p.dm_badge,
-                )
+            let lan = &state.lan_telemetry;
+            let connected = state.connected_peer_count().max(lan.connected_peers_count);
+            let effective_phase = if lan.phase == LanTransportPhase::Disabled && state.lan_started {
+                if connected > 0 {
+                    LanTransportPhase::Connected
+                } else if lan.udp_listener_active {
+                    LanTransportPhase::DiscoveryOnly
+                } else {
+                    LanTransportPhase::Listening
+                }
             } else {
-                ("○ LAN Standby • Not Listening".to_string(), p.warning)
+                lan.phase
+            };
+            match effective_phase {
+                LanTransportPhase::Connected => {
+                    let plural = if connected == 1 { "peer" } else { "peers" };
+                    (
+                        format!(
+                            "● LAN Connected • TCP :{} • UDP :{} • {} {}",
+                            lan.listening_port, lan.discovery_port, connected, plural
+                        ),
+                        p.success,
+                    )
+                }
+                LanTransportPhase::DiscoveryOnly => (
+                    format!(
+                        "○ LAN Scanning • TCP :{} • UDP :{} • 0 peers",
+                        lan.listening_port, lan.discovery_port
+                    ),
+                    p.accent,
+                ),
+                LanTransportPhase::Listening => (
+                    format!("○ LAN Listening • TCP :{} • 0 peers", lan.listening_port),
+                    p.accent,
+                ),
+                LanTransportPhase::Starting => ("○ LAN Starting...".to_string(), p.warning),
+                LanTransportPhase::Error => ("● LAN Error • Startup Failed".to_string(), p.error),
+                LanTransportPhase::Stopped => {
+                    ("○ LAN Stopped • Not Listening".to_string(), p.warning)
+                }
+                LanTransportPhase::Disabled => ("○ LAN Disabled".to_string(), p.muted_text),
             }
         }
         TransportKind::Bluetooth => {

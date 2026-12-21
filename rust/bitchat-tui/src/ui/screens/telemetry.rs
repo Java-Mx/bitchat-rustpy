@@ -203,6 +203,31 @@ pub fn render_telemetry(f: &mut Frame<'_>, area: Rect, state: &mut AppState) {
     };
 
     // Card 1: Application Status
+    let lan_phase = state.lan_telemetry.phase;
+    let transport_status_text = if state.active_transport
+        == _bitchat_core::connect::TransportKind::Lan
+        || state.lan_started
+    {
+        match lan_phase {
+            _bitchat_core::lan::LanTransportPhase::Connected => "LAN CONNECTED",
+            _bitchat_core::lan::LanTransportPhase::DiscoveryOnly => "LAN SCANNING (0 PEERS)",
+            _bitchat_core::lan::LanTransportPhase::Listening => "LAN LISTENING (0 PEERS)",
+            _bitchat_core::lan::LanTransportPhase::Starting => "LAN STARTING",
+            _bitchat_core::lan::LanTransportPhase::Error => "LAN ERROR",
+            _bitchat_core::lan::LanTransportPhase::Stopped => "LAN STOPPED",
+            _bitchat_core::lan::LanTransportPhase::Disabled => {
+                if state.lan_started {
+                    "LAN SCANNING (0 PEERS)"
+                } else {
+                    "LAN DISABLED"
+                }
+            }
+        }
+    } else if state.ble_started {
+        "BLUETOOTH ACTIVE"
+    } else {
+        "OFFLINE"
+    };
     let mut app_rows = vec![
         CardRow::check(
             true,
@@ -214,16 +239,10 @@ pub fn render_telemetry(f: &mut Frame<'_>, area: Rect, state: &mut AppState) {
             ),
         ),
         CardRow::check(
-            state.lan_started || state.ble_started,
+            lan_phase.is_running_transport() || state.ble_started,
             format!(
                 "Transport: {}; selected: {} • Health: {}",
-                if state.lan_started {
-                    "LAN ACTIVE"
-                } else if state.ble_started {
-                    "BLUETOOTH ACTIVE"
-                } else {
-                    "OFFLINE"
-                },
+                transport_status_text,
                 state.active_transport.as_str().to_uppercase(),
                 state.overall_health.to_uppercase()
             ),
@@ -525,19 +544,38 @@ pub fn render_telemetry(f: &mut Frame<'_>, area: Rect, state: &mut AppState) {
     }
 
     net_rows.push(CardRow::Spacer);
+    let lan_card_label = match lan.phase {
+        _bitchat_core::lan::LanTransportPhase::Connected => format!(
+            "BitChat LAN Transport: Connected — TCP :{} • UDP Discovery :{} • {} peers",
+            lan.listening_port, lan.discovery_port, lan.connected_peers_count
+        ),
+        _bitchat_core::lan::LanTransportPhase::DiscoveryOnly => format!(
+            "BitChat LAN Transport: Scanning / Discovery Only — TCP :{} • UDP :{} • 0 connected peers",
+            lan.listening_port, lan.discovery_port
+        ),
+        _bitchat_core::lan::LanTransportPhase::Listening => format!(
+            "BitChat LAN Transport: Listening (Discovery Off) — TCP :{} • 0 connected peers",
+            lan.listening_port
+        ),
+        _bitchat_core::lan::LanTransportPhase::Starting => {
+            "BitChat LAN Transport: Starting...".to_string()
+        }
+        _bitchat_core::lan::LanTransportPhase::Error => format!(
+            "BitChat LAN Transport: Error — {}",
+            lan.last_error.as_deref().unwrap_or("Startup failed")
+        ),
+        _bitchat_core::lan::LanTransportPhase::Stopped => format!(
+            "BitChat LAN Transport: Stopped (TCP :{}, UDP :{})",
+            state.settings.lan_tcp_port, state.settings.lan_discovery_port
+        ),
+        _bitchat_core::lan::LanTransportPhase::Disabled => format!(
+            "BitChat LAN Transport: Disabled (TCP :{}, UDP :{})",
+            state.settings.lan_tcp_port, state.settings.lan_discovery_port
+        ),
+    };
     net_rows.push(CardRow::check(
-        state.lan_started,
-        if state.lan_started {
-            format!(
-                "BitChat LAN Transport: Active — TCP :{} • UDP Discovery :{} • {} peers",
-                lan.listening_port, lan.discovery_port, lan.connected_peers_count
-            )
-        } else {
-            format!(
-                "BitChat LAN Transport: Standby (TCP :{}, UDP :{})",
-                state.settings.lan_tcp_port, state.settings.lan_discovery_port
-            )
-        },
+        lan.phase.is_running_transport(),
+        lan_card_label,
     ));
     if !lan.broadcast_targets.is_empty() {
         net_rows.push(CardRow::KeyVal {
