@@ -192,6 +192,23 @@ fn configure_tcp_socket_options(stream: &TcpStream) {
 ///   silently hijack port `41234`.
 /// - On Unix (Linux / macOS): does NOT set `SO_REUSEADDR` or `SO_REUSEPORT`
 ///   (UDP sockets have no `TIME_WAIT` state), preventing port hijacking and
+#[cfg(unix)]
+fn set_socket_cloexec(sock: &Socket) -> Result<(), std::io::Error> {
+    use std::os::unix::io::AsRawFd;
+    let fd = sock.as_raw_fd();
+    // Prevent child processes (e.g. macOS `route -n get default`) from inheriting
+    // UDP socket descriptors and keeping ports bound (EADDRINUSE) after close().
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFD) };
+    if flags < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    let rc = unsafe { libc::fcntl(fd, libc::F_SETFD, flags | libc::FD_CLOEXEC) };
+    if rc < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 ///   ensuring bind conflicts are consistently detected across all platforms.
 fn bind_udp_listener_socket(bind_host: &str, port: u16) -> Result<UdpSocket, std::io::Error> {
     let ip: Ipv4Addr = bind_host.parse().unwrap_or(Ipv4Addr::UNSPECIFIED);
@@ -215,6 +232,7 @@ fn bind_udp_listener_socket(bind_host: &str, port: u16) -> Result<UdpSocket, std
 
     #[cfg(unix)]
     {
+        set_socket_cloexec(&sock)?;
         sock.set_reuse_address(false)?;
     }
 
@@ -232,6 +250,10 @@ fn bind_udp_listener_socket(bind_host: &str, port: u16) -> Result<UdpSocket, std
 /// that specific physical adapter rather than an unintended default route.
 fn bind_udp_sender_socket(source_ip: Ipv4Addr) -> Result<UdpSocket, std::io::Error> {
     let sock = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+    #[cfg(unix)]
+    {
+        set_socket_cloexec(&sock)?;
+    }
     sock.set_broadcast(true)?;
     sock.set_nonblocking(true)?;
     let bind_addr = SocketAddr::new(IpAddr::V4(source_ip), 0);
@@ -1231,8 +1253,15 @@ fn spawn_prepared_peer_tasks(
     }
 }
 
-/// Fires a oneshot notification when dropped. Declare before owned sockets so
-/// Rust's reverse drop order guarantees `close(fd)` completes before signalling.
+/// Pairs a UDP listener socket with a drop-notification guard. Rust guarantees
+/// struct fields drop in declaration order, so `socket` closes before `_guard`
+/// signals completion — even if the owning task is dropped before its first poll.
+struct GuardedUdpSocket {
+    socket: UdpSocket,
+    _guard: SocketDropGuard,
+}
+
+/// Fires a oneshot notification when dropped.
 struct SocketDropGuard(Option<tokio::sync::oneshot::Sender<()>>);
 
 impl Drop for SocketDropGuard {
@@ -1464,10 +1493,12 @@ impl NativeLanTransportManager {
         if let Ok(mut slot) = self.discovery_socket_dropped_rx.lock() {
             *slot = Some(sock_dropped_rx);
         }
+        let guarded_listener = GuardedUdpSocket {
+            socket: listener_sock,
+            _guard: SocketDropGuard(Some(sock_dropped_tx)),
+        };
         let state_listen = Arc::clone(&self.state);
         let listen_handle = rt.spawn(async move {
-            let _sock_drop_guard = SocketDropGuard(Some(sock_dropped_tx));
-            let listener_sock = listener_sock;
             let mut buf = vec![0u8; 2048];
             loop {
                 tokio::select! {
@@ -1476,7 +1507,7 @@ impl NativeLanTransportManager {
                             break;
                         }
                     }
-                    recv = listener_sock.recv_from(&mut buf) => {
+                    recv = guarded_listener.socket.recv_from(&mut buf) => {
                         match recv {
                             Ok((n, src)) => {
                                 if let Ok(mut st) = state_listen.lock() {
