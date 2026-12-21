@@ -1178,10 +1178,9 @@ fn collect_platform_host_network() -> HostNetworkSnapshot {
     let (default_iface, default_gw): (Option<String>, Option<String>) = {
         let mut di = None;
         let mut dg = None;
-        if let Ok(out) = std::process::Command::new("route")
-            .args(["-n", "get", "default"])
-            .output()
-        {
+        let mut route_cmd = std::process::Command::new("route");
+        route_cmd.args(["-n", "get", "default"]);
+        if let Ok(out) = crate::runtime::run_command_output_cloexec_safe(&mut route_cmd) {
             if out.status.success() {
                 for line in String::from_utf8_lossy(&out.stdout).lines() {
                     let t = line.trim();

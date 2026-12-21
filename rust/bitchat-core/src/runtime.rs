@@ -33,3 +33,47 @@ pub fn shared_runtime() -> Result<&'static Runtime, CoreError> {
 pub fn shared_handle() -> Result<Handle, CoreError> {
     Ok(shared_runtime()?.handle().clone())
 }
+
+/// macOS lacks atomic `SOCK_CLOEXEC`, so there is a microsecond window between
+/// `socket()` and `fcntl(fd, F_SETFD, FD_CLOEXEC)` where a concurrent
+/// `std::process::Command::spawn()` on another thread can inherit an open
+/// TCP/UDP socket fd and cause `EADDRINUSE` (`os error 48`) after `close()`.
+///
+/// Socket creation acquires a shared read lock across `socket()` + `FD_CLOEXEC`;
+/// subprocess spawning acquires the exclusive write lock only across `spawn()`
+/// (released immediately before `wait_with_output()`).
+#[cfg(target_os = "macos")]
+static MACOS_FD_SPAWN_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
+#[cfg(target_os = "macos")]
+pub(crate) fn macos_fd_creation_guard() -> std::sync::RwLockReadGuard<'static, ()> {
+    MACOS_FD_SPAWN_LOCK
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Run a child command safely without racing non-atomic socket `FD_CLOEXEC`
+/// creation on macOS.
+#[cfg(unix)]
+pub(crate) fn run_command_output_cloexec_safe(
+    cmd: &mut std::process::Command,
+) -> std::io::Result<std::process::Output> {
+    #[cfg(target_os = "macos")]
+    {
+        use std::process::Stdio;
+        let child = {
+            let _spawn_guard = MACOS_FD_SPAWN_LOCK
+                .write()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            cmd.stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()?
+        };
+        child.wait_with_output()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        cmd.output()
+    }
+}

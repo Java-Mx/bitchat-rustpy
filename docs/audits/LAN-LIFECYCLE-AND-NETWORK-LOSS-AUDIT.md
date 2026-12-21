@@ -31,11 +31,13 @@ called `Result::unwrap()` on an `Err` value: CoreError { kind: Value, message: "
 
 ### 2.2 Root Causes Identified
 
-1. **macOS XNU `in_pcbbind` rejection with `SO_REUSEADDR = false` on rapid UDP close/rebind:**
-   - The failure occurred in ~4.5 ms — well below the 250 ms task join timeout and 500 ms `SocketDropGuard` oneshot timeout — proving `listen_handle` exited, `GuardedUdpSocket` dropped `UdpSocket` (closing the fd), and `SocketDropGuard` signaled completion before line 405 ran.
-   - `bind_udp_listener_socket()` explicitly set `sock.set_reuse_address(false)` on all Unix platforms including macOS. On macOS XNU, closing a `kqueue`-registered UDP socket with `SO_BROADCAST = true` and immediately rebinding the exact same `(127.0.0.1, port)` in a tight 10-iteration loop while `SO_REUSEADDR = 0` hits `EADDRINUSE` (`os error 48`) during XNU PCB teardown.
-   - On BSD/XNU, setting `SO_REUSEADDR = true` **with `SO_REUSEPORT = false`** allows immediate rebinding of a recently-closed socket while still rejecting any two concurrently active UDP sockets bound to the exact same `(addr, port)` with `EADDRINUSE` (preserving honest bind-conflict detection).
-2. **Lifecycle & cancellation edge cases hardened concurrently:**
+1. **macOS non-atomic `socket()` + `FD_CLOEXEC` vs. concurrent `std::process::Command::spawn()` FD inheritance race:**
+   - Unlike Linux (atomic `SOCK_CLOEXEC`) and Windows (`WSA_FLAG_NO_HANDLE_INHERIT`), macOS lacks `SOCK_CLOEXEC`. Both `socket2::Socket::new()` and `mio::net::TcpListener::bind()` perform a non-atomic two-step `socket()` followed by `fcntl(fd, F_SETFD, FD_CLOEXEC)`.
+   - Because Rust's `std::process::Command::spawn()` on macOS does not set `POSIX_SPAWN_CLOEXEC_DEFAULT`, concurrent subprocess invocations (`route -n get default` in `interfaces.rs` during parallel tests, or `system_profiler` in `ble/macos_corebt.rs`) inherited newly created UDP and TCP socket descriptors during that window and held the ports bound until the child exited (~5–15 ms later), producing `EADDRINUSE (os error 48)` immediately after `close()`.
+   - Confirmed across three consecutive macOS CI logs: in runs `50772052624` (UDP), `50773731073` (UDP), and `50821039555` (TCP), the `EADDRINUSE` failure occurred 5–8 ms before `test_host_network_snapshot_parsing_and_missing_fields` (which spawns `route -n get default`) completed.
+2. **macOS XNU `in_pcbbind` rejection with `SO_REUSEADDR = false` on rapid UDP close/rebind:**
+   - `bind_udp_listener_socket()` explicitly set `sock.set_reuse_address(false)` on all Unix platforms including macOS. On BSD/XNU, setting `SO_REUSEADDR = true` **with `SO_REUSEPORT = false`** allows immediate rebinding of a recently-closed socket while still rejecting any two concurrently active UDP sockets bound to the exact same `(addr, port)` with `EADDRINUSE` (preserving honest bind-conflict detection).
+3. **Lifecycle & cancellation edge cases hardened concurrently:**
    - `listen_handle` and `bcast_handle` used unbiased `tokio::select!` without checking `borrow_and_update()` at loop entry or breaking on `watch::RecvError` (sender dropped).
    - `bcast_handle` ran its initial `transmit_broadcast_round()` outside `tokio::select!`, ignoring an immediate stop signal.
    - The TCP listener in `start_sync()` lacked a `GuardedTcpListener` + drop-acknowledgement channel matching `GuardedUdpSocket`.
@@ -59,12 +61,14 @@ Tracing the full lifecycle from OS network interfaces through `NativeLanTranspor
 
 ## 4. Architectural Changes Implemented
 
-### 4.1 `rust/bitchat-core/src/lan/manager.rs`
+### 4.1 `rust/bitchat-core/src/runtime.rs`, `lan/manager.rs`, `lan/interfaces.rs`, `ble/macos_corebt.rs`
 
-- **Platform-correct UDP socket options (`bind_udp_listener_socket`):**
-  - Windows: `SO_REUSEADDR = false` + `SO_EXCLUSIVEADDRUSE = 1`.
-  - macOS: `FD_CLOEXEC`, `SO_REUSEADDR = true`, `SO_REUSEPORT = false`.
-  - Linux / other Unix: `FD_CLOEXEC`, `SO_REUSEADDR = false`.
+- **macOS `FD_CLOEXEC` / `Command::spawn()` synchronization (`runtime.rs`):**
+  - Added `MACOS_FD_SPAWN_LOCK: RwLock<()>` on macOS: `bind_udp_listener_socket`, `bind_udp_sender_socket`, and `bind_tcp_listener_socket` hold a shared read lock across `Socket::new()` + `set_socket_cloexec()`, while `run_command_output_cloexec_safe()` holds the exclusive write lock only across `Command::spawn()` (immediately released before `wait_with_output()`). Applied to `route -n get default` (`lan/interfaces.rs`) and `system_profiler` (`ble/macos_corebt.rs`), eliminating child-process socket fd inheritance completely.
+- **Platform-correct UDP & TCP socket options (`bind_udp_listener_socket`, `bind_tcp_listener_socket`):**
+  - Windows: `SO_REUSEADDR = false` + `SO_EXCLUSIVEADDRUSE = 1` for both UDP and TCP listeners.
+  - macOS: `FD_CLOEXEC` (under `macos_fd_creation_guard()`), `SO_REUSEADDR = true` + `SO_REUSEPORT = false` on UDP, `SO_REUSEADDR = true` on TCP.
+  - Linux / other Unix: `FD_CLOEXEC`, `SO_REUSEADDR = false` on UDP, `SO_REUSEADDR = true` on TCP.
 - **Deterministic socket & task teardown:**
   - Added `GuardedTcpListener` + `tcp_socket_dropped_rx` alongside `GuardedUdpSocket` + `discovery_socket_dropped_rx`.
   - Upgraded `listen_handle`, `bcast_handle`, `accept_handle`, `read_handle`, and `write_handle` to check `borrow_and_update()` before selecting, use `biased;` `tokio::select!`, break on `watch::RecvError`, and cancel initial `transmit_broadcast_round` on stop.

@@ -149,10 +149,9 @@ mod platform {
 
     pub fn probe_macos_adapter() -> BleAdapterSnapshot {
         // Prefer structured JSON output on modern macOS (Ventura/Sonoma/Sequoia)
-        if let Ok(out) = Command::new("system_profiler")
-            .args(["SPBluetoothDataType", "-json"])
-            .output()
-        {
+        let mut json_cmd = Command::new("system_profiler");
+        json_cmd.args(["SPBluetoothDataType", "-json"]);
+        if let Ok(out) = crate::runtime::run_command_output_cloexec_safe(&mut json_cmd) {
             if out.status.success() {
                 let stdout = String::from_utf8_lossy(&out.stdout);
                 if let Some(snap) = parse_macos_bluetooth_json(&stdout) {
@@ -161,10 +160,9 @@ mod platform {
             }
         }
 
-        let Ok(out) = Command::new("system_profiler")
-            .arg("SPBluetoothDataType")
-            .output()
-        else {
+        let mut text_cmd = Command::new("system_profiler");
+        text_cmd.arg("SPBluetoothDataType");
+        let Ok(out) = crate::runtime::run_command_output_cloexec_safe(&mut text_cmd) else {
             return BleAdapterSnapshot::unavailable(
                 MACOS_BACKEND_LABEL,
                 "Unable to query macOS Bluetooth controller via system_profiler",

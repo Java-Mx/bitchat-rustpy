@@ -220,7 +220,14 @@ fn bind_udp_listener_socket(bind_host: &str, port: u16) -> Result<UdpSocket, std
     let ip: Ipv4Addr = bind_host.parse().unwrap_or(Ipv4Addr::UNSPECIFIED);
     let addr = SocketAddr::new(IpAddr::V4(ip), port);
 
-    let sock = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+    let sock = {
+        #[cfg(target_os = "macos")]
+        let _fd_guard = crate::runtime::macos_fd_creation_guard();
+        let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+        #[cfg(unix)]
+        set_socket_cloexec(&s)?;
+        s
+    };
 
     #[cfg(target_os = "windows")]
     {
@@ -238,14 +245,12 @@ fn bind_udp_listener_socket(bind_host: &str, port: u16) -> Result<UdpSocket, std
 
     #[cfg(target_os = "macos")]
     {
-        set_socket_cloexec(&sock)?;
         sock.set_reuse_address(true)?;
         sock.set_reuse_port(false)?;
     }
 
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        set_socket_cloexec(&sock)?;
         sock.set_reuse_address(false)?;
     }
 
@@ -257,16 +262,61 @@ fn bind_udp_listener_socket(bind_host: &str, port: u16) -> Result<UdpSocket, std
     UdpSocket::from_std(std_sock)
 }
 
+/// Create a platform-correct TCP LAN listener socket with deterministic
+/// `FD_CLOEXEC` protection on macOS so concurrent subprocesses cannot inherit
+/// the listening descriptor and trigger `EADDRINUSE` during rapid restarts.
+fn bind_tcp_listener_socket(bind_host: &str, port: u16) -> Result<TcpListener, std::io::Error> {
+    let ip: Ipv4Addr = bind_host.parse().unwrap_or(Ipv4Addr::UNSPECIFIED);
+    let addr = SocketAddr::new(IpAddr::V4(ip), port);
+
+    let sock = {
+        #[cfg(target_os = "macos")]
+        let _fd_guard = crate::runtime::macos_fd_creation_guard();
+        let s = Socket::new(Domain::IPV4, Type::STREAM, Some(Protocol::TCP))?;
+        #[cfg(unix)]
+        set_socket_cloexec(&s)?;
+        s
+    };
+
+    #[cfg(target_os = "windows")]
+    {
+        sock.set_reuse_address(false)?;
+        use std::os::windows::io::AsRawSocket;
+        use windows::Win32::Networking::WinSock::{
+            setsockopt, SOCKET, SOL_SOCKET, SO_EXCLUSIVEADDRUSE,
+        };
+        let raw = sock.as_raw_socket() as usize;
+        let optval: i32 = 1;
+        let bytes = optval.to_ne_bytes();
+        let _ = unsafe { setsockopt(SOCKET(raw), SOL_SOCKET, SO_EXCLUSIVEADDRUSE, Some(&bytes)) };
+    }
+
+    #[cfg(unix)]
+    {
+        sock.set_reuse_address(true)?;
+    }
+
+    sock.set_nonblocking(true)?;
+    sock.bind(&SockAddr::from(addr))?;
+    sock.listen(128)?;
+
+    let std_listener: std::net::TcpListener = sock.into();
+    TcpListener::from_std(std_listener)
+}
+
 /// Create a UDP sender socket bound to a specific local IPv4 interface address
 /// with `SO_BROADCAST` enabled. Binding to the interface IP forces Windows,
 /// Linux, and macOS to emit both directed broadcasts and `255.255.255.255` out
 /// that specific physical adapter rather than an unintended default route.
 fn bind_udp_sender_socket(source_ip: Ipv4Addr) -> Result<UdpSocket, std::io::Error> {
-    let sock = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
-    #[cfg(unix)]
-    {
-        set_socket_cloexec(&sock)?;
-    }
+    let sock = {
+        #[cfg(target_os = "macos")]
+        let _fd_guard = crate::runtime::macos_fd_creation_guard();
+        let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+        #[cfg(unix)]
+        set_socket_cloexec(&s)?;
+        s
+    };
     sock.set_broadcast(true)?;
     sock.set_nonblocking(true)?;
     let bind_addr = SocketAddr::new(IpAddr::V4(source_ip), 0);
@@ -2090,12 +2140,10 @@ impl NativeLanTransportManager {
         // 1. Bind TCP listener
         let tcp_listener = rt
             .block_on(async {
-                let primary = format!("{}:{}", bind_host, desired_tcp_port);
-                match TcpListener::bind(&primary).await {
+                match bind_tcp_listener_socket(&bind_host, desired_tcp_port) {
                     Ok(l) => Ok(l),
                     Err(e) if allow_fallback && desired_tcp_port != 0 => {
-                        let fallback = format!("{}:0", bind_host);
-                        TcpListener::bind(&fallback).await.map_err(|_| e)
+                        bind_tcp_listener_socket(&bind_host, 0).map_err(|_| e)
                     }
                     Err(e) => Err(e),
                 }
