@@ -1,4 +1,4 @@
-# BitChat Release Engineering Process (`v0.6.0`)
+# BitChat Release Engineering Process (`v0.7.0`)
 
 This document describes the official release process for BitChat (`https://github.com/Java-Mx/bitchat-rustpy`), reflecting the actual build scripts (`packaging/windows/build.py`, `packaging/windows/msix/build_msix.py`, `packaging/linux/build.py`, `packaging/macos/build_macos.py`) and GitHub Actions workflows (`.github/workflows/ci.yml`, `.github/workflows/build.yml`, `.github/workflows/security.yml`, `.github/workflows/release.yml`, and `.github/workflows/msix-store.yml`).
 
@@ -6,18 +6,18 @@ This document describes the official release process for BitChat (`https://githu
 
 ## 1. Version Synchronization Locations
 
-BitChat uses Semantic Versioning (`MAJOR.MINOR.PATCH`, currently `0.6.0`). Every release must update the version consistently across the following files:
+BitChat uses Semantic Versioning (`MAJOR.MINOR.PATCH`, currently `0.7.0`). Every release must update the version consistently across the following files:
 
 | File | Field / Location |
 | :--- | :--- |
-| `pyproject.toml` | `[project] version = "0.6.0"` |
-| `src/bitchat/__init__.py` | `__version__ = "0.6.0"` |
-| `Cargo.toml` | `[workspace.package] version = "0.6.0"` (inherited by `rust/bitchat-core`, `rust/bitchat-cli`, and `rust/bitchat-fw-helper`) |
+| `pyproject.toml` | `[project] version = "0.7.0"` |
+| `src/bitchat/__init__.py` | `__version__ = "0.7.0"` |
+| `Cargo.toml` | `[workspace.package] version = "0.7.0"` (inherited by `rust/bitchat-core`, `rust/bitchat-cli`, and `rust/bitchat-fw-helper`) |
 | `Cargo.lock` & `uv.lock` | Workspace package versions synchronized via `cargo update --workspace --offline` and `uv lock` |
-| `packaging/windows/bitchat.iss` | `#define MyAppVersion "0.6.0"` (preserving `AppId={{B17CHA70-B1EC-4E87-99B7-4DA78D0B7001}}`) |
+| `packaging/windows/bitchat.iss` | `#define MyAppVersion "0.7.0"` (preserving `AppId={{B17CHA70-B1EC-4E87-99B7-4DA78D0B7001}}`) |
 | `packaging/windows/version_info.txt` | `filevers=(0, 6, 0, 0)`, `prodvers=(0, 6, 0, 0)`, `FileVersion`, `ProductVersion` |
-| `packaging/windows/msix/AppxManifest.xml.template` | Converted automatically from `0.6.0` to 4-part `0.6.0.0` by `packaging/windows/msix/build_msix.py` |
-| `packaging/windows/winget/Java-Mx.BitChat.yaml` & `manifests/j/Java-Mx/BitChat/0.6.0/` | `PackageVersion: 0.6.0`, `PackageIdentifier: Java-Mx.BitChat`, `Moniker: bitchat-rustpy`, `InstallerUrl`, and real Windows CI `InstallerSha256` |
+| `packaging/windows/msix/AppxManifest.xml.template` | Converted automatically from `0.7.0` to 4-part `0.7.0.0` by `packaging/windows/msix/build_msix.py` |
+| `packaging/windows/winget/Java-Mx.BitChat.yaml` & `manifests/j/Java-Mx/BitChat/0.7.0/` | `PackageVersion: 0.7.0`, `PackageIdentifier: Java-Mx.BitChat`, `Moniker: bitchat-rustpy`, `InstallerUrl`, and real Windows CI `InstallerSha256` |
 | `packaging/linux/flatpak/io.github.java_mx.bitchat.metainfo.xml` | `<release version="0.5.1" date="YYYY-MM-DD">` |
 | `packaging/linux/rpm/bitchat.spec` | `Version: 0.5.1` |
 | `packaging/linux/arch/PKGBUILD` | `pkgver=0.5.1` |
@@ -111,20 +111,20 @@ Pushing a version tag matching `v*` (e.g., `git tag -a v0.5.1 -m "Release v0.5.1
 4. **`publish` (`ubuntu-latest`):**
    - Collects all Linux, Windows, and macOS artifacts, generates `.sha256` files for wheels and sdist archives, verifies that all mandatory artifacts exist, and publishes the GitHub Release via `softprops/action-gh-release@v3`.
 
-### Official Release Asset Inventory (`v0.6.0`)
+### Official Release Asset Inventory (`v0.7.0`)
 
-Every official `v0.6.0` release publishes the following verified standalone Rust-native artifacts and optional dev/legacy compatibility wheels with checksums:
+Every official `v0.7.0` release publishes the following verified standalone Rust-native artifacts and optional dev/legacy compatibility wheels with checksums:
 
-1. `BitChat-0.6.0-windows-x64.exe` + `.sha256` (standalone Rust-native Inno Setup installer)
-2. `BitChat-0.6.0-windows-x64.msix` + `.sha256` (standalone Rust-native Windows MSIX package)
-3. `bitchat_0.6.0_amd64.deb` + `.sha256` (install via `sudo apt install ./bitchat_0.6.0_amd64.deb`)
-4. `BitChat-0.6.0-x86_64.AppImage` + `.sha256` (run via `chmod +x BitChat-0.6.0-x86_64.AppImage && ./BitChat-0.6.0-x86_64.AppImage`)
+1. `BitChat-0.7.0-windows-x64.exe` + `.sha256` (standalone Rust-native Inno Setup installer)
+2. `BitChat-0.7.0-windows-x64.msix` + `.sha256` (standalone Rust-native Windows MSIX package)
+3. `bitchat_0.7.0_amd64.deb` + `.sha256` (install via `sudo apt install ./bitchat_0.7.0_amd64.deb`)
+4. `BitChat-0.7.0-x86_64.AppImage` + `.sha256` (run via `chmod +x BitChat-0.7.0-x86_64.AppImage && ./BitChat-0.7.0-x86_64.AppImage`)
 5. `io.github.java_mx.bitchat.flatpak` + `.sha256`
-6. `BitChat-0.6.0-macos-arm64.tar.gz` + `.sha256` (standalone Rust-native Apple Silicon binary)
-7. `bitchat-0.6.0-cp312-abi3-win_amd64.whl` + `.sha256` (optional dev/legacy wheel)
-8. `bitchat-0.6.0-cp312-abi3-linux_x86_64.whl` + `.sha256` (optional dev/legacy wheel)
-9. `bitchat-0.6.0-cp312-abi3-macosx_*_arm64.whl` + `.sha256` (optional dev/legacy wheel)
-10. `bitchat-0.6.0.tar.gz` + `.sha256`
+6. `BitChat-0.7.0-macos-arm64.tar.gz` + `.sha256` (standalone Rust-native Apple Silicon binary)
+7. `bitchat-0.7.0-cp312-abi3-win_amd64.whl` + `.sha256` (optional dev/legacy wheel)
+8. `bitchat-0.7.0-cp312-abi3-linux_x86_64.whl` + `.sha256` (optional dev/legacy wheel)
+9. `bitchat-0.7.0-cp312-abi3-macosx_*_arm64.whl` + `.sha256` (optional dev/legacy wheel)
+10. `bitchat-0.7.0.tar.gz` + `.sha256`
 11. `Java-Mx.BitChat.yaml` + unified `SHA256SUMS.txt` (WinGet manifest; upstream PR submitted to `microsoft/winget-pkgs` after Windows CI populates the real `.exe` SHA-256)
 
 ---

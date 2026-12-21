@@ -2,26 +2,24 @@
 
 BitChat RustPy follows a strict layered architecture to maintain separation of concerns and testability.
 
-## Layered Architecture
+## Layered Architecture (`v0.7.0` — 100% Native Rust)
 
 ```
-TUI (Textual — bitchat.tui) / Headless CLI (bitchat.app)
+Native Rust TUI (Ratatui + Crossterm — rust/bitchat-tui) / CLI (rust/bitchat-cli)
+ ↓  (bounded in-process Tokio mpsc channels — zero FFI / zero Python)
+AsyncSessionRuntime & NativeSessionRuntime (rust/bitchat-core/src/application/session.rs)
  ↓
-Application Core / Session Coordinator (bitchat.app)
+Application Domains & Mesh Protocol Engine (rust/bitchat-core/src/{engine,mesh,noise,crypto,protocol,fragmentation,framing,settings,peers,commands,connect,telemetry,storage}.rs)
  ↓
-Mesh Router (Relay, Dedup, Rate Limit, Store & Forward — bitchat.mesh + _bitchat_core)
- ↓
-Protocol / Crypto / Storage (bitchat.protocol + _bitchat_core, bitchat.crypto, bitchat.storage)
- ↓
-Transport Abstraction Layer (BaseTransport — bitchat.transport)
- ├── Bluetooth Low Energy (BLEManager, BLEServer via Bleak / WinRT / BlueZ D-Bus)
- ├── LAN / Wi-Fi (UDP Discovery 41234 + Framed TCP Streaming 41235 via _bitchat_core)
- └── Offline Mode (OfflineTransport — zero radio / zero socket operation)
+Independent Native Transport Drivers (Shared Tokio Runtime — rust/bitchat-core/src/runtime.rs)
+ ├── Bluetooth Low Energy (Windows WinRT GATT Central+Peripheral / Linux BlueZ D-Bus / macOS capability probe)
+ ├── LAN / Wi-Fi (Tokio UDP Discovery 41234 + Framed TCP Streaming 41235 + LanTransportPhase FSM)
+ └── Offline Mode (Zero-radio / zero-socket local state)
 ```
 
-## Native Rust Core (`rust/bitchat-core` / `bitchat._bitchat_core`)
+## Native Rust Workspace (`Cargo.toml` — Zero Python Runtime)
 
-In `v0.6.0`, **BitChat ships a standalone pure-Rust production executable (`rust/bitchat-cli/`)** linked directly against `rust/bitchat-core` (`default-features = false`, zero CPython, zero PyO3, zero PyInstaller in production installers). Rust owns the wire codecs, cryptography, Noise XX sessions, mesh routing, Windows/Linux BLE drivers (with pure-Rust outbound MTU fragmentation), Rust/Tokio LAN networking on a single shared Tokio runtime (`runtime.rs`), all six application-logic domains (`NativeApplicationBackend`), non-blocking `AsyncSessionRuntime`, OS advisory-locked JSON storage (`storage/`), and host platform services (`platform/`). Legacy Python/Textual modules (`src/bitchat/tui/`) remain compatible via PyO3 (`abi3-py312`) for dev/test tooling ahead of the planned `v0.7.0` native Rust TUI (**Ratatui + Crossterm**), while the experimental prototype remains isolated under `prototypes/rust-frontend/`.
+In `v0.7.0`, **BitChat is a 100% pure-Rust application** composed of four workspace crates (`bitchat-core`, `bitchat-tui`, `bitchat-cli`, and `bitchat-fw-helper`). The legacy Python runtime (`src/bitchat/`), `pyproject.toml`, `uv.lock`, PyO3 bindings, PyInstaller bundles, and experimental prototypes have been completely retired from production. User data in `~/.bitchat/` (`identity.json`, `config.json`) remains 100% compatible across upgrades.
 
 - **`protocol.rs`**: `encode_packet_raw`, `decode_packet_raw`, `pad_packet_data`, `unpad_packet_data`, `get_optimal_block_size`, `peer_id_to_hex`, `peer_id_from_hex`, `classify_peer_id_raw`, `normalize_peer_id_raw`.
 - **`fragmentation.rs`**: `should_fragment_bytes`, `split_chunks`, `create_fragment_payload`, `parse_fragment_payload`, `fragment_encoded_packet_raw`, and `NativeFragmentReassembler`.

@@ -5,6 +5,22 @@ All notable changes to this project will be documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-21
+
+### 100% Rust-Only Stable Release & Python Production Retirement
+- **Complete Python Production Retirement:** Removed `src/bitchat/`, `pyproject.toml`, `uv.lock`, PyInstaller `.spec` files, `pyo3` crate dependency and `python` feature gates from `rust/bitchat-core/Cargo.toml`, obsolete `prototypes/rust-frontend/`, and Python-runtime CI/build/release jobs. The production application is now a 100% pure-Rust Cargo workspace (`bitchat-core`, `bitchat-tui`, `bitchat-cli`, `bitchat-fw-helper`) producing a `3.25 MB` standalone Windows x64 executable with zero Python DLLs.
+- **Official Native Rust TUI (`rust/bitchat-tui/`):** Embedded the complete Ratatui + Crossterm terminal UI directly into `bitchat`, preserving the BitChat design language (Midnight & Platinum Black base themes, 5 accent palettes, modal 8-category Settings, full mouse & keyboard parity, centralized keybinding editor, compact 3×2 chat footer button grid, and responsive peer sidebar).
+- **Theme-Adaptable Pixel Home Logo (`rust/bitchat-tui/src/ui/screens/home.rs`):** Integrated the exact 25×3 pixel-art `BITCHAT` wordmark on the TUI Home screen (2× square-pixel rendering on standard terminals with 1× narrow fallback), dynamically adapting foreground and background colors to the active theme and accent with zero background box.
+
+### Windows BLE GATT, Noise XX & LAN Transport Reliability
+- **Windows WinRT GATT Peripheral & Noise XX Reliability Fixes (`rust/bitchat-core/src/ble/`, `noise.rs`, `engine.rs`, `fragmentation.rs`, `application/session.rs`):** Resolved the Windows WinRT GATT Peripheral Status 3 (`Aborted` with `BluetoothError::Success`) startup race, corrected the 35-byte BLE fragment overhead calculation, added ATT PDU stream reassembly (`BlePduStreamReassembler`), hardened Noise XX empty-payload AEAD tag handling and role/step enforcement, added established-session DoS protection, enforced fail-closed TOFU ordering, implemented per-peer unicast GATT notification routing, removed unauthenticated GATT read leaks, and added the deterministic `ble_noise_reliability_harness` and `windows_ble_hardware_probe` suites.
+- **Truthful LAN Transport Activity State (`rust/bitchat-core/src/lan/manager.rs`, `application/session.rs`, `rust/bitchat-tui/`):** Introduced `LanTransportPhase` (`Disabled`, `Stopped`, `Starting`, `Listening`, `DiscoveryOnly`, `Connected`, `Error`) so disabled, stopped, BLE-active, failed, and zero-peer scanning states never falsely display as `LAN Active`. Added 6 integration tests (`lan_state_accuracy.rs`) covering all 10 required lifecycle/connection/failure/coexistence scenarios plus TUI regression assertions.
+
+### Settings PATH Integration, Benchmarks & Ecosystem Synchronization
+- **Platform-Aware PATH & MSIX Integration (`rust/bitchat-core/src/platform/path_integration.rs`, `rust/bitchat-tui/src/ui/screens/settings.rs`):** Added admin-free `Add BitChat to PATH` in Settings (`About & Diagnostics`): updates `HKCU\Environment\Path` with `WM_SETTINGCHANGE` broadcast on traditional Windows installs, reports read-only OS-managed `bitchat.exe` App Execution Alias status on MSIX installs without mutating user PATH, and manages `~/.local/bin/bitchat` symlinks on Unix — wired to Save/Cancel/Reset dirty-state tracking.
+- **Reproducible Rust Benchmarks & Website Performance Dashboard (`rust/bitchat-core/examples/bench_v070.rs`, `website/performance.html`, `website/assets/data/benchmarks-v0.7.0.json`):** Measured real `--release` Rust benchmarks on Windows 11 x64 (`5.21M` packet decodes/s, `98.7k` encrypted DMs/s, `3.25 MB` standalone binary, `13.12 MB` peak RAM, `58.42 ms` median cold startup) and published an interactive `<InstrumentDial />` dashboard with transparent historical citations.
+- **Repository-Wide `v0.7.0` Synchronization & WinGet Preparation:** Synchronized Cargo, Windows Inno Setup / MSIX, Linux `.deb` / `.AppImage` / `.flatpak` / RPM / Arch / Snap, macOS standalone + Homebrew, WinGet (`manifests/j/Java-Mx/BitChat/0.7.0/` validated via `winget validate`), website, docs, and `scripts/check_versions.py` (now anchored to `Cargo.toml`) to `0.7.0`.
+
 ## [0.6.0] - 2026-12-15
 
 ### Rust-Native Standalone Runtime & Architecture Transition

@@ -10,8 +10,8 @@ Security fixes are applied to the latest release on the `main` branch. Earlier p
 
 | Version | Supported | Status |
 | :--- | :--- | :--- |
-| **`0.6.0` (`main`)** | ✅ Yes | Current release (Standalone Rust-Native `bitchat-cli` Binary + Authoritative `bitchat-core` Backend) |
-| `< 0.6.0` | ❌ No | Upgrade to `0.6.0` |
+| **`0.7.0` (`main`)** | ✅ Yes | Current release (100% Native Rust Application: `bitchat-cli` + `bitchat-tui` + `bitchat-core`, zero Python runtime) |
+| `< 0.7.0` | ❌ No | Upgrade to `0.7.0` |
 
 ---
 
@@ -47,7 +47,7 @@ We ask researchers to act in good faith, avoid disrupting other users' devices o
 
 ## 3. Audit Status
 
-> **Important Notice:** BitChat `v0.6.0` has **not** undergone an independent third-party cryptographic or security audit. While the codebase uses standard cryptographic primitives and automated test suites, it should not be relied upon for life-safety, critical infrastructure, or high-threat adversarial operations.
+> **Important Notice:** BitChat `v0.7.0` has **not** undergone an independent third-party cryptographic or security audit. While the codebase uses standard cryptographic primitives and automated test suites, it should not be relied upon for life-safety, critical infrastructure, or high-threat adversarial operations.
 
 ---
 
@@ -76,7 +76,7 @@ We ask researchers to act in good faith, avoid disrupting other users' devices o
 
 To help users and auditors evaluate BitChat accurately, the table below distinguishes what is implemented and tested today from known limitations, unverified assumptions, and planned future work:
 
-### 5.1 Implemented Protections (`v0.6.0`)
+### 5.1 Implemented Protections (`v0.7.0`)
 
 - **Authoritative Native Rust Noise XX & Cryptographic Engine:** Direct peer sessions execute `Noise_XX_25519_ChaChaPoly_SHA256` inside `rust/bitchat-core` (`NativeNoiseSession`, `NativeHandshakeStateMachine`, `NativeNoiseCipherState`) with `zeroize::ZeroizeOnDrop` on private keys, chaining keys, and session cipher states, and no raw session key copy held eagerly in Python.
 - **Authenticated Encryption, Strict Replay Protection & Nonce Exhaustion Guard:** Established Noise sessions encrypt payloads with `ChaCha20-Poly1305` using 4-byte little-endian counter prefixes, enforce a 1,024-entry sliding replay window (including nonce `0` with no replay exception), never advance the replay window on failed AEAD decryption, and fail closed before `u32::MAX` nonce overflow. Channel/legacy symmetric encryption uses `AES-256-GCM` with 96-bit OS CSPRNG nonces.

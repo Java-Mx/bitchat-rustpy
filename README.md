@@ -16,53 +16,35 @@
   />
 </picture>
 
-# BitChat RustPy
+# BitChat
 
-**Decentralized, encrypted peer-to-peer mesh messaging over Bluetooth LE and local networks — built with Python and accelerated by Rust**
+**Decentralized, end-to-end encrypted peer-to-peer mesh messaging over Bluetooth LE and local networks — 100% Native Rust with embedded Ratatui TUI**
 
-*Terminal-native · No servers · No accounts · No internet required*
+*Terminal-native · Zero Python runtime · No servers · No accounts · No internet required*
 
-<!-- Build & Quality -->
+<!-- Build, Language & Architecture -->
 [![CI](https://img.shields.io/github/actions/workflow/status/Java-Mx/bitchat-rustpy/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/actions/workflows/ci.yml)
 [![Security](https://img.shields.io/github/actions/workflow/status/Java-Mx/bitchat-rustpy/security.yml?branch=main&label=Security&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/actions/workflows/security.yml)
 [![Build](https://img.shields.io/github/actions/workflow/status/Java-Mx/bitchat-rustpy/build.yml?branch=main&label=Build&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/actions/workflows/build.yml)
-[![Ruff](https://img.shields.io/badge/Linter-Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black)](https://docs.astral.sh/ruff/)
-[![Pyright](https://img.shields.io/badge/Types-Pyright-3178C6?style=flat-square&logo=python&logoColor=white)](https://github.com/microsoft/pyright)
-[![Dependabot](https://img.shields.io/badge/Dependabot-Enabled-025E8C?style=flat-square&logo=dependabot&logoColor=white)](https://github.com/Java-Mx/bitchat-rustpy/blob/main/.github/dependabot.yml)
+[![Rust](https://img.shields.io/badge/Rust-100%25%20Native-B7410E?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
+[![Ratatui](https://img.shields.io/badge/TUI-Ratatui%20%2B%20Crossterm-0F766E?style=flat-square&logo=rust&logoColor=white)](rust/bitchat-tui/Cargo.toml)
+[![Zero Python](https://img.shields.io/badge/Runtime-Zero%20Python-059669?style=flat-square)](docs/release/V0.7.0-PYTHON-RETIREMENT-REPORT.md)
 
-<!-- Operating Systems & Platforms -->
+<!-- Platforms & Transports -->
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square&logo=windows11&logoColor=white)](docs/platform/WINDOWS.md)
-[![Linux](https://img.shields.io/badge/Linux-x86__64-FCC624?style=flat-square&logo=linux&logoColor=black)](docs/platform/LINUX.md)
-[![Ubuntu](https://img.shields.io/badge/Ubuntu-.deb%20%2F%20BlueZ-E95420?style=flat-square&logo=ubuntu&logoColor=white)](docs/platform/LINUX.md)
-[![Debian](https://img.shields.io/badge/Debian-.deb%20%2F%20BlueZ-A81D33?style=flat-square&logo=debian&logoColor=white)](docs/platform/LINUX.md)
-[![Fedora](https://img.shields.io/badge/Fedora-AppImage%20%2F%20Source-51A2DA?style=flat-square&logo=fedora&logoColor=white)](docs/platform/LINUX.md)
-[![macOS](https://img.shields.io/badge/macOS-arm64%20Wheel%20%2F%20Source-000000?style=flat-square&logo=apple&logoColor=white)](docs/platform/MACOS.md)
+[![Linux](https://img.shields.io/badge/Linux-.deb%20%7C%20AppImage%20%7C%20Flatpak-FCC624?style=flat-square&logo=linux&logoColor=black)](docs/platform/LINUX.md)
+[![macOS](https://img.shields.io/badge/macOS-arm64%20Standalone-000000?style=flat-square&logo=apple&logoColor=white)](docs/platform/MACOS.md)
+[![Bluetooth LE](https://img.shields.io/badge/BLE-WinRT%20%7C%20BlueZ%20GATT-0082FC?style=flat-square&logo=bluetooth&logoColor=white)](#bluetooth-low-energy)
+[![LAN Mesh](https://img.shields.io/badge/LAN-Tokio%20UDP%20%2B%20TCP-0F766E?style=flat-square)](#lan--wi-fi)
+[![Noise XX](https://img.shields.io/badge/E2EE-Noise%20XX%20%2B%20ChaCha20-059669?style=flat-square)](docs/security/NOISE.md)
 
-<!-- Languages & Native Architecture -->
-[![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13%20%28CI%29-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Rust](https://img.shields.io/badge/Rust-Native%20Core-B7410E?style=flat-square&logo=rust&logoColor=white)](rust/bitchat-core/Cargo.toml)
-[![PyO3](https://img.shields.io/badge/PyO3-0.29%20ABI3-CE422B?style=flat-square&logo=rust&logoColor=white)](rust/bitchat-core/Cargo.toml)
-[![Maturin](https://img.shields.io/badge/Maturin-Build%20Backend-2F6F4E?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Cargo](https://img.shields.io/badge/Cargo-Workspace-8C4A2F?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
-
-<!-- Application Capabilities -->
-[![Bluetooth LE](https://img.shields.io/badge/Bluetooth%20LE-GATT%20Mesh-0082FC?style=flat-square&logo=bluetooth&logoColor=white)](#bluetooth-low-energy)
-[![LAN Mesh](https://img.shields.io/badge/LAN%20Mesh-UDP%20%2B%20TCP-0F766E?style=flat-square)](#lan--wi-fi)
-[![Peer-to-Peer](https://img.shields.io/badge/Peer--to--Peer-No%20Central%20Server-1E293B?style=flat-square)](docs/ARCHITECTURE.md)
-[![Noise XX](https://img.shields.io/badge/E2EE-Noise%20XX%20%2B%20ChaCha20--Poly1305-059669?style=flat-square)](docs/security/NOISE.md)
-[![Offline Messaging](https://img.shields.io/badge/Messaging-Offline--First-334155?style=flat-square)](#transports)
-
-<!-- Release & Distribution -->
+<!-- Release, Benchmarks & Community -->
 [![Release](https://img.shields.io/github/v/release/Java-Mx/bitchat-rustpy?display_name=tag&label=Release&color=10B981&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases/latest)
+[![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20v0.7.0-0EA5E9?style=flat-square)](manifests/j/Java-Mx/BitChat/0.7.0/)
+[![Benchmarks](https://img.shields.io/badge/Benchmarks-3.25%20MB%20%7C%205.21M%20ops%2Fs-2563EB?style=flat-square)](https://java-mx.github.io/bitchat-rustpy/performance.html)
 [![Downloads](https://img.shields.io/github/downloads/Java-Mx/bitchat-rustpy/total?label=Downloads&color=0EA5E9&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases)
-[![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20v0.6.0-0EA5E9?style=flat-square)](https://github.com/microsoft/winget-pkgs/pull/507284)
 [![License](https://img.shields.io/github/license/Java-Mx/bitchat-rustpy?label=License&color=2563EB&style=flat-square)](LICENSE)
-
-<!-- Repository & Community -->
 [![Stars](https://img.shields.io/github/stars/Java-Mx/bitchat-rustpy?style=flat-square&logo=github&color=EAB308)](https://github.com/Java-Mx/bitchat-rustpy/stargazers)
-[![Forks](https://img.shields.io/github/forks/Java-Mx/bitchat-rustpy?style=flat-square&logo=github&color=64748B)](https://github.com/Java-Mx/bitchat-rustpy/network/members)
-[![Issues](https://img.shields.io/github/issues/Java-Mx/bitchat-rustpy?style=flat-square&logo=github&color=3B82F6)](https://github.com/Java-Mx/bitchat-rustpy/issues)
-[![Contributors](https://img.shields.io/github/contributors/Java-Mx/bitchat-rustpy?style=flat-square&logo=github&color=8B5CF6)](https://github.com/Java-Mx/bitchat-rustpy/graphs/contributors)
 [![Last Commit](https://img.shields.io/github/last-commit/Java-Mx/bitchat-rustpy/main?style=flat-square&logo=git&logoColor=white&label=Last%20Commit&color=475569)](https://github.com/Java-Mx/bitchat-rustpy/commits/main)
 
 <br /><br />
@@ -72,44 +54,66 @@
 </a>
 
 <p align="center">
-  <sub><b>Live Application Demonstration</b> &bull; Peer-to-peer encrypted terminal mesh chat &bull; <a href="https://github.com/Java-Mx/bitchat-rustpy/raw/main/docs/assets/videos/bitchat-demo.mp4"><b>Watch / Download Full HD 1440p MP4</b></a> &bull; <a href="https://java-mx.github.io/bitchat-rustpy/"><b>Official Website</b></a></sub>
+  <sub><b>Live Application Demonstration</b> &bull; Peer-to-peer encrypted terminal mesh chat &bull; <a href="https://github.com/Java-Mx/bitchat-rustpy/raw/main/docs/assets/videos/bitchat-demo.mp4"><b>Watch / Download Full HD 1440p MP4</b></a> &bull; <a href="https://java-mx.github.io/bitchat-rustpy/"><b>Official Website</b></a> &bull; <a href="https://java-mx.github.io/bitchat-rustpy/performance.html"><b>Performance Dashboard</b></a></sub>
 </p>
 
 </div>
 
-**BitChat RustPy** is an asynchronous terminal client implementing the [BitChat](https://github.com/vaibhav-mattoo/bitchat-tui) protocol, built with a Python/Textual presentation frontend and an authoritative native Rust application & transport core (`_bitchat_core`). Nodes discover each other over Bluetooth Low Energy or local Wi-Fi (Rust/Tokio LAN runtime), negotiate authenticated Noise XX sessions, and exchange end-to-end encrypted messages across a self-forming multi-hop mesh — no infrastructure required.
+**BitChat** (`v0.7.0 — Stable Release`) is a **100% native Rust** decentralized terminal messenger implementing the [BitChat](https://github.com/vaibhav-mattoo/bitchat-tui) wire protocol, combining an embedded **Ratatui + Crossterm** terminal user interface (`rust/bitchat-tui`) with an authoritative native Rust core (`rust/bitchat-core`) in a single standalone executable. Nodes discover each other over Bluetooth Low Energy or local Wi-Fi (Rust/Tokio LAN runtime), negotiate authenticated Noise XX sessions, and exchange end-to-end encrypted messages across a self-forming multi-hop mesh — with **zero Python runtime**, no servers, and no accounts.
 
-> [!TIP]
-> **What's New in `v0.6.0`:**
-> - **Standalone Pure-Rust Production Binary (`rust/bitchat-cli/`):** Eliminates CPython, PyO3, and PyInstaller from all production installers (`BitChat-0.6.0-windows-x64.exe`, `.msix`, Linux `.deb` / `.AppImage` / `.flatpak`, and macOS `arm64` `.tar.gz`), shipping a self-contained Rust executable built with `default-features = false` on `bitchat-core` while keeping legacy `_bitchat_core` dev/test bindings compatible ahead of the planned `v0.7.0` native Rust TUI.
-> - **Unified Tokio Runtime, Cross-Runtime OS File Locking & Pure-Rust BLE Fragmentation:** Consolidated BLE and LAN onto one shared Tokio runtime (`runtime.rs`), replaced `create_new` lockfiles with native OS advisory locking (`LockFileEx` / `flock`), implemented outbound BLE MTU fragmentation (`fragment_wire_packet_for_ble`), and aligned redacted rotating logging (`10 MB × 5`).
-> - **Non-Blocking `AsyncSessionRuntime`, TOFU Persistence & Core Bug Fixes:** Added `AsyncSessionRuntime` (Tokio actor over bounded `mpsc` channels), strict TOFU persistence + fail-closed MITM mismatch rejection, delivery ACKs, unicast LAN leak prevention, fixed the fresh-install `"Anonymous"` spoofing false-positive in `engine.rs`, fixed all 11 `NativeCommandEngine` action dispatch names in `session.rs`, and implemented pure-Rust host platform services (`single_instance`, `startup`, `uninstaller`, `windows_firewall`, `capabilities`).
-> - **Python-Free Cross-Platform Distribution:** Migrated Windows Inno Setup, Windows MSIX, Linux `.deb` / `.AppImage` / `.flatpak` / RPM / Arch / Snap, and macOS standalone `.tar.gz` + Homebrew formula to pure-Rust builds with automated zero-Python verification guards.
+---
+
+## What Changed in `v0.7.0`
+
+`v0.7.0` completes the multi-stage architectural transition from a Python/Textual + PyO3 hybrid application to a **100% Rust-native desktop terminal application**:
+
+| Area | Before (`v0.5.x` / `v0.6.0`) | Now in `v0.7.0` (Stable Rust-Only) |
+|---|---|---|
+| **Runtime & Distribution** | CPython 3.12+, PyO3/Maturin, PyInstaller bundles (`17.76 MB` in `v0.3.3`), Python `.whl` wheels, `pyproject.toml`, `uv.lock` | **100% Native Rust single executable** (`3.25 MB` Windows x64 `bitchat.exe`, `0` Python DLLs). Retired `src/bitchat/`, `pyproject.toml`, `uv.lock`, PyO3, PyInstaller, and `.whl` artifacts. |
+| **Terminal UI (TUI)** | `v0.5.x`: Python Textual TUI; `v0.6.0`: headless CLI-only standalone binary (no embedded TUI) | **Full embedded Ratatui + Crossterm TUI** (`rust/bitchat-tui`) with complete mouse + keyboard parity, unified button system, modal 8-category Settings, keybinding editor, System Telemetry, Midnight & Platinum Black themes + 5 accents, and theme-adaptable 25×3 pixel-art `BITCHAT` Home logo. |
+| **Windows BLE & Noise XX** | WinRT GATT Peripheral Status 3 startup race, 32-byte vs 35-byte fragment overhead bug, unauthenticated GATT reads, missing ATT stream reassembly | **Hardened Windows WinRT BLE & Noise XX:** fixed GATT startup state machine, corrected 35-byte fragment overhead, added ATT PDU reassembly, hardened empty-payload Noise AEAD validation, role/step enforcement, low-order Curve25519 rejection, established-session DoS protection, TOFU fail-closed ordering, and per-peer unicast notifications. |
+| **LAN Status Accuracy** | Boolean `is_active` could report `LAN Active` even when disabled, stopped, or errored | **Typed `LanTransportPhase` state machine** (`Disabled`, `Stopped`, `Starting`, `Listening`, `DiscoveryOnly`, `Connected`, `Error`) wired across `bitchat-core` and TUI header/status bar/telemetry so status indicators never misreport inactive states. |
+| **PATH Integration** | Manual shell configuration or installer-only PATH edits | **Admin-free platform-aware `Add BitChat to PATH` in Settings:** Windows HKCU `Environment\Path` + `WM_SETTINGCHANGE` broadcast (with read-only App Execution Alias status in MSIX), and `~/.local/bin/bitchat` symlink management on Linux/macOS. |
+| **Packaging & Installers** | Mixed PyInstaller + Python wheels across platforms | **100% Rust-native packages:** Windows Inno Setup `.exe`, WinGet (`Java-Mx.BitChat`), direct-download `.msix`, Linux `.deb` / `.AppImage` / `.flatpak` (+ RPM/Arch/Snap specs), macOS `arm64` standalone `.tar.gz` (+ Homebrew formula). |
+| **Performance & Website** | No reproducible Rust benchmark suite or live performance dashboard | **Reproducible `--release` benchmark harness** (`bench_v070`), raw JSON (`website/assets/data/benchmarks-v0.7.0.json`), and interactive [Performance Dashboard](https://java-mx.github.io/bitchat-rustpy/performance.html). |
+
+> [!NOTE]
+> **Honest Verification Scope:** Automated Rust workspace tests (unit, Noise XX `snow` oracle, `proptest`, golden vectors, fuzz-corpus regressions, deterministic BLE/Noise integration harness, LAN state accuracy, TUI UI/state, and standalone CLI E2E), Windows 11 single-host WinRT hardware probes, and all packaging/website validation tests pass locally. **Physical two-device over-the-air BLE/LAN RF interoperability tests** (e.g., Windows ↔ Windows, Windows ↔ Fedora) and **CI-only installer builds** (Inno Setup `.exe`, `.msix`, Linux `.deb`/`.AppImage`/`.flatpak`, macOS `.tar.gz`) remain explicitly tracked as open gates prior to publishing the `v0.7.0` tag. See [`docs/release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md`](docs/release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md).
 
 ---
 
 ## Contents
 
+- [What Changed in `v0.7.0`](#what-changed-in-v070)
 - [Quick Start](#quick-start)
 - [Installation](#installation)
   - [Windows](#windows)
     - [WinGet](#winget)
-    - [GitHub Release Installer](#github-release-installer)
-    - [Source & Developer Install](#source--developer-install)
+    - [GitHub Release Installer (`.exe`)](#github-release-installer-exe)
+    - [Windows MSIX Package (`.msix`)](#windows-msix-package-msix)
+    - [Build from Source (Windows)](#build-from-source-windows)
   - [Linux](#linux)
+    - [Debian / Ubuntu (`.deb`)](#debian--ubuntu-deb)
+    - [Universal Portable (`AppImage`)](#universal-portable-appimage)
+    - [Flatpak (`Flathub`)](#flatpak-flathub)
+    - [Snap (Secondary Target)](#snap-secondary-target)
+    - [Build from Source (Linux)](#build-from-source-linux)
   - [macOS](#macos)
 - [Verify Installation](#verify-installation)
 - [Troubleshooting Installation](#troubleshooting-installation)
-- [Commands](#commands)
+- [Commands & Keyboard Shortcuts](#commands--keyboard-shortcuts)
 - [Features](#features)
+- [Measured Performance (`v0.7.0`)](#measured-performance-v070)
 - [Architecture](#architecture)
 - [Transports](#transports)
 - [Cryptography](#cryptography)
 - [Platform Support](#platform-support)
 - [Troubleshooting](#troubleshooting)
 - [Project Structure](#project-structure)
+- [Uninstallation](#uninstallation)
 - [Development](#development)
-- [Security](#security)
+- [Documentation, Support & Legal](#documentation-support--legal)
+- [Architecture & Reference Lineage](#architecture--reference-lineage)
 - [License](#license)
 
 ---
@@ -118,36 +122,61 @@
 
 ### Windows (Fastest)
 
-Download and run the standalone installer from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) (or view the [Official Windows Download Guide](docs/DOWNLOAD.md)):
+Download and run the standalone Rust installer from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) (or view the [Official Windows Download Guide](docs/DOWNLOAD.md)):
+
 ```powershell
 # Install via WinGet:
 winget install bitchat-rustpy
 # Or by exact package identifier:
 winget install --id Java-Mx.BitChat --exact
 
-# Launch immediately:
+# Launch the native Rust TUI immediately:
 bitchat
 ```
 
-### Linux & macOS (Python / Source)
+### Linux
+
+Download `bitchat_0.7.0_amd64.deb`, `BitChat-0.7.0-x86_64.AppImage`, or `io.github.java_mx.bitchat.flatpak` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases):
+
+```bash
+# Debian / Ubuntu:
+sudo apt install ./bitchat_0.7.0_amd64.deb
+bitchat
+
+# Or Universal Portable AppImage:
+chmod +x BitChat-0.7.0-x86_64.AppImage
+./BitChat-0.7.0-x86_64.AppImage
+```
+
+### macOS (Apple Silicon)
+
+Download `BitChat-0.7.0-macos-arm64.tar.gz` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases):
+
+```bash
+tar -xzf BitChat-0.7.0-macos-arm64.tar.gz
+./BitChat-0.7.0-macos-arm64/bitchat
+```
+
+### From Source (All Platforms — Rust 1.85+)
 
 ```bash
 git clone https://github.com/Java-Mx/bitchat-rustpy.git
 cd bitchat-rustpy
-uv sync
-uv run bitchat
+cargo build --release -p bitchat-cli
+./target/release/bitchat   # Windows: .\target\release\bitchat.exe
 ```
 
 ---
 
 ## Installation
 
-BitChat provides dedicated distribution channels tailored for each platform:
-- **Windows:** Self-contained native installer and WinGet package (no separate Python or venv required).
-- **Linux:** Native Python / pip / virtual environment (BlueZ D-Bus integration).
-- **macOS:** Native Python / pip / virtual environment (CoreBluetooth integration).
+BitChat `v0.7.0` ships **100% standalone native Rust binaries** — no Python interpreter, virtual environment, `pip`, or `uv` is required on any platform:
 
-*(Note: WinGet is Windows-only and does not install Linux or macOS packages).*
+- **Windows (`x64`):** Standalone Inno Setup `.exe` installer, Microsoft WinGet (`Java-Mx.BitChat`), or direct-download `.msix` package.
+- **Linux (`x86_64`):** Native `.deb` (Debian/Ubuntu), portable `.AppImage`, sandboxed `.flatpak`, plus Fedora RPM / Arch PKGBUILD / Snapcraft specifications.
+- **macOS (`arm64`):** Standalone `.tar.gz` archive and Homebrew formula (`LAN` and `Offline` transports; native Rust CoreBluetooth is not yet implemented).
+
+*(Note: WinGet is Windows-only and does not install Linux or macOS packages.)*
 
 ---
 
@@ -156,42 +185,37 @@ BitChat provides dedicated distribution channels tailored for each platform:
 #### WinGet
 
 > [!NOTE]
-> **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`, `v0.1.0` merged in [#443445](https://github.com/microsoft/winget-pkgs/pull/443445); `v0.3.1` with moniker `bitchat-rustpy` merged in [#481727](https://github.com/microsoft/winget-pkgs/pull/481727); `v0.3.3` merged in [#483934](https://github.com/microsoft/winget-pkgs/pull/483934); `v0.3.4` merged in [#484273](https://github.com/microsoft/winget-pkgs/pull/484273); `v0.3.5` merged in [#492183](https://github.com/microsoft/winget-pkgs/pull/492183); `v0.4.0` merged in [#492464](https://github.com/microsoft/winget-pkgs/pull/492464); `v0.4.1` merged in [#498593](https://github.com/microsoft/winget-pkgs/pull/498593); `v0.4.2` merged in [#499291](https://github.com/microsoft/winget-pkgs/pull/499291)).
-> `v0.6.0` has been submitted upstream in [microsoft/winget-pkgs#507284](https://github.com/microsoft/winget-pkgs/pull/507284) with manifests in [`manifests/j/Java-Mx/BitChat/0.6.0/`](manifests/j/Java-Mx/BitChat/0.6.0/) verified against the published `v0.6.0` installer SHA-256 (`v0.5.1` submitted in [#506336](https://github.com/microsoft/winget-pkgs/pull/506336); `v0.5.0` is live via [#499825](https://github.com/microsoft/winget-pkgs/pull/499825)).
+> **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`; historical PRs: `v0.1.0` [#443445](https://github.com/microsoft/winget-pkgs/pull/443445) through `v0.5.0` [#499825](https://github.com/microsoft/winget-pkgs/pull/499825), `v0.5.1` [#506336](https://github.com/microsoft/winget-pkgs/pull/506336), `v0.6.0` [#507284](https://github.com/microsoft/winget-pkgs/pull/507284)).
+> `v0.7.0` WinGet manifests are prepared and `winget validate`-checked under [`manifests/j/Java-Mx/BitChat/0.7.0/`](manifests/j/Java-Mx/BitChat/0.7.0/), ready for upstream submission once the `v0.7.0` GitHub Release installer SHA-256 is published by CI.
 
-Install via Microsoft WinGet:
 ```powershell
 winget install bitchat-rustpy
 # Or by exact package identifier:
 winget install --id Java-Mx.BitChat --exact
 ```
 
-To test or install directly from this repository's local manifest (once populated with the Windows CI SHA-256):
+To install from this repository's local manifest (once populated with the Windows CI SHA-256):
 ```powershell
-winget install --manifest manifests/j/Java-Mx/BitChat/0.6.0/
+winget install --manifest manifests/j/Java-Mx/BitChat/0.7.0/
 ```
 
-**Upgrade:**
+**Upgrade & Uninstall:**
 ```powershell
 winget upgrade --id Java-Mx.BitChat --exact
-```
-
-**Uninstall:**
-```powershell
 winget uninstall --id Java-Mx.BitChat --exact
 ```
 
-#### GitHub Release Installer
+#### GitHub Release Installer (`.exe`)
 
-The self-contained Windows executable installer (`BitChat-0.6.0-windows-x64.exe`) packages the standalone pure-Rust BitChat executable (`bitchat.exe`, zero CPython, zero PyInstaller) and opt-in firewall helper into a single setup program. No Python, Git, Rust, or Administrator privileges are required (firewall configuration is strictly opt-in and never triggers automatic UAC).
+The self-contained Windows executable installer (`BitChat-0.7.0-windows-x64.exe`) packages the 100% native Rust BitChat executable (`bitchat.exe` with embedded Ratatui TUI, `3.25 MB`, zero Python) and opt-in firewall helper (`bitchat-fw-helper.exe`) into a least-privilege setup program. No Python, Git, Rust, or Administrator privileges are required (firewall configuration is strictly opt-in and never triggers automatic UAC).
 
-1. Download `BitChat-0.6.0-windows-x64.exe` and `SHA256SUMS.txt` (or `BitChat-0.6.0-windows-x64.exe.sha256`) from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) (see [`docs/DOWNLOAD.md`](docs/DOWNLOAD.md) and [`docs/platform/WINDOWS.md`](docs/platform/WINDOWS.md)).
+1. Download `BitChat-0.7.0-windows-x64.exe` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) (see [`docs/DOWNLOAD.md`](docs/DOWNLOAD.md) and [`docs/platform/WINDOWS.md`](docs/platform/WINDOWS.md)).
 2. Verify the SHA-256 checksum in PowerShell:
    ```powershell
-   Get-FileHash .\BitChat-0.6.0-windows-x64.exe -Algorithm SHA256
+   Get-FileHash .\BitChat-0.7.0-windows-x64.exe -Algorithm SHA256
    ```
-3. Run the installer. The 7-screen setup wizard presents the [Terms of Use](TERMS_OF_USE.md) and [Privacy Policy](PRIVACY_POLICY.md), defaults to user-scope installation (`%LOCALAPPDATA%\Programs\BitChat`), and lets you configure Desktop/Start Menu shortcuts, user `PATH` integration, post-install launch, and optional per-user Windows sign-in startup.
-4. Open a **new** PowerShell or Command Prompt terminal (existing terminals must be reopened to pick up `PATH` changes) and launch:
+3. Run the installer. The setup wizard presents the [Terms of Use](TERMS_OF_USE.md) and [Privacy Policy](PRIVACY_POLICY.md), defaults to user-scope installation (`%LOCALAPPDATA%\Programs\BitChat`), and lets you configure Desktop/Start Menu shortcuts, user `PATH` integration, post-install launch, and optional per-user Windows sign-in startup.
+4. Open a **new** PowerShell or Windows Terminal window (or toggle **Add BitChat to PATH** anytime in Settings `F3` → About & Diagnostics) and launch:
    ```powershell
    bitchat
    bitchat --version
@@ -199,130 +223,105 @@ The self-contained Windows executable installer (`BitChat-0.6.0-windows-x64.exe`
    bitchat --configure
    bitchat --startup status
    ```
-5. **Upgrades & Uninstallation:** Running a newer installer upgrades BitChat in place while preserving your `%USERPROFILE%\.bitchat\` cryptographic identity (`identity.json`) and configuration (`config.json`). Uninstalling removes binaries, shortcuts, startup registration, and the installer `PATH` entry while preserving `%USERPROFILE%\.bitchat\` by default (with an explicit separate option if you wish to delete local user data).
+5. **Upgrades & Uninstallation:** Running a newer installer upgrades BitChat in place while preserving your `%USERPROFILE%\.bitchat\` cryptographic identity (`identity.json`) and configuration (`config.json`). Uninstalling removes binaries, shortcuts, startup registration, and the installer `PATH` entry while preserving `%USERPROFILE%\.bitchat\` by default.
 
-#### Source & Developer Install
+#### Windows MSIX Package (`.msix`)
 
-If you prefer developing on Windows or running from source:
-
-**Requirements:** Windows 10 version 1903+ or Windows 11, Python 3.12 or 3.13.
+BitChat also publishes a standard-user Rust-only MSIX package (`BitChat-0.7.0-windows-x64.msix`) with an App Execution Alias (`bitchat.exe`), zero Python runtime, and no elevated helpers inside the package:
 
 ```powershell
-# Clone the repository
-git clone https://github.com/Java-Mx/bitchat-rustpy.git
-cd bitchat-rustpy
-
-# Using uv (recommended)
-uv sync
-uv run --no-sync bitchat
-
-# Rebuilding the native Rust extension safely on Windows (with .pyd lock diagnostics):
-uv run --no-sync python scripts/build_native.py
-
-# Or with pip in a virtual environment:
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install --upgrade pip
-pip install -e .
+Add-AppxPackage .\BitChat-0.7.0-windows-x64.msix
 bitchat
 ```
 
-### Windows Bluetooth notes
+> [!NOTE]
+> Direct-download `.msix` packages from GitHub Releases are **unsigned / not Microsoft Store approved** and require a trusted local certificate or sideloading trust. See [`packaging/windows/msix/README.md`](packaging/windows/msix/README.md).
 
-- BitChat uses Windows WinRT Bluetooth APIs — no third-party drivers required.
+#### Build from Source (Windows)
+
+**Requirements:** Windows 10 22H2 / Windows 11 (`x64`), Rust `1.85+` (`rustup` / `cargo`), and MSVC Build Tools (Visual Studio C++ workload).
+
+```powershell
+git clone https://github.com/Java-Mx/bitchat-rustpy.git
+cd bitchat-rustpy
+
+# Build optimized standalone native binary (includes Ratatui TUI)
+cargo build --release -p bitchat-cli
+
+# Run immediately
+.\target\release\bitchat.exe
+
+# Or install globally into Cargo's bin directory (~/.cargo/bin/bitchat.exe)
+cargo install --path rust/bitchat-cli
+bitchat
+```
+
+#### Windows Bluetooth notes
+
+- BitChat uses native Rust Windows WinRT Bluetooth APIs (`windows` crate) — no third-party drivers or Python `bleak` required.
 - Enable Bluetooth in **Settings → Bluetooth & devices**.
 - BLE Central scanning works on all standard BLE adapters.
-- GATT peripheral hosting (advertising a server to inbound connections) requires driver and hardware support. Some adapter/driver combinations report `IsPeripheralRoleSupported = True` but fail when BitChat calls `GattServiceProvider.RequestAccess()`. This is normal and not a bug in BitChat — see [Troubleshooting](#gatt-service-advertising-failed-with-status-3) below.
-- LAN transport requires no special configuration beyond a working Wi-Fi or Ethernet connection.
+- GATT peripheral hosting requires hardware and driver support. Some adapter/driver combinations report `IsPeripheralRoleSupported = True` yet fail when Windows `GattServiceProvider.StartAdvertising()` returns Status 3 (Aborted). BitChat handles this cleanly and offers a one-click LAN fallback — see [Troubleshooting](#gatt-service-advertising-failed-with-status-3).
+- LAN transport works over standard Wi-Fi or Ethernet (UDP `41234` + TCP `41235`).
 
 ---
 
-## Linux
+### Linux
 
-BitChat provides native, sandboxed, and portable Linux distributables that bundle all runtime dependencies (CPython runtime, authoritative Rust `bitchat._bitchat_core` native crypto/protocol/BlueZ BLE extension, Textual TUI, and Bleak). Manual Python, Rust, or pip installation is not required, and Python `cryptography` is no longer a runtime dependency.
+BitChat `v0.7.0` ships 100% standalone native Rust Linux binaries with embedded Ratatui TUI, native BlueZ D-Bus BLE (`bluer`), and Tokio LAN engines. No Python, `pip`, `uv`, or Rust toolchain is needed to run the prebuilt packages.
 
-### Recommended
+#### Debian / Ubuntu (`.deb`)
 
-#### Flatpak (Flathub)
+Primary native package for Debian 12+, Ubuntu 22.04+, Linux Mint, Pop!_OS, and derivatives. Installs the standalone Rust binary to `/usr/lib/bitchat`, registers `/usr/bin/bitchat`, and installs complete hicolor icons (`16px`–`512px` + `scalable` SVG) and desktop launcher.
 
-> [!NOTE]
-> **Status:** Flatpak packaging: configured and validated in [`packaging/linux/flatpak/`](packaging/linux/flatpak/).
-> Flathub submission is tracked under the reverse-DNS identifier `io.github.java_mx.bitchat`.
-> Built packages can be installed locally via `flatpak-builder`.
-
-Flatpak delivers a secure, containerized sandbox adhering strictly to the principle of least privilege:
-- BlueZ system D-Bus access (`--system-talk-name=org.bluez`) for BLE mesh communication.
-- Network access (`--share=network`) for LAN discovery (UDP port `41234`) and TCP messaging (port `41235`).
-- No unconfined host filesystem access (`--filesystem=host` is not requested).
-
-To build and run the Flatpak locally:
-```bash
-flatpak install flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
-flatpak-builder --user --install --force-clean --share=network build-dir packaging/linux/flatpak/io.github.java_mx.bitchat.yaml
-flatpak run io.github.java_mx.bitchat
-```
-
-To uninstall:
-```bash
-flatpak uninstall io.github.java_mx.bitchat
-```
-
----
-
-### Debian / Ubuntu (.deb)
-
-The primary native package for Debian, Ubuntu, Linux Mint, Pop!_OS, and derivatives. Installs the self-contained executable to `/usr/lib/bitchat`, integrates the `/usr/bin/bitchat` launcher, and installs full hicolor desktop icons (`16px`–`512px` + `scalable` SVG) and desktop entry.
-
-1. Download `bitchat_0.6.0_amd64.deb` and `bitchat_0.6.0_amd64.deb.sha256` (or `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
+1. Download `bitchat_0.7.0_amd64.deb` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
 2. Verify checksum and install via `apt`:
    ```bash
-   sha256sum -c bitchat_0.6.0_amd64.deb.sha256
-   sudo apt install ./bitchat_0.6.0_amd64.deb
+   sha256sum -c bitchat_0.7.0_amd64.deb.sha256
+   sudo apt install ./bitchat_0.7.0_amd64.deb
    ```
-3. Launch BitChat directly as a standard user (never run `sudo bitchat`):
+3. Launch as a standard user (never run `sudo bitchat`):
    ```bash
    bitchat --version
    bitchat --configure
    bitchat
    ```
-4. Verify system hardware and transport capabilities:
-   ```bash
-   bitchat --configure
-   ```
-5. To uninstall cleanly:
+4. Uninstall cleanly:
    ```bash
    sudo apt remove bitchat
    ```
 
----
+#### Universal Portable (`AppImage`)
 
-### Universal Portable (AppImage)
+Self-contained Rust-only portable executable for modern x86_64 Linux distributions (Ubuntu 24.04 / glibc 2.39+):
 
-A standalone universal executable that runs on any modern 64-bit Linux distribution without installation or root privileges.
+```bash
+sha256sum -c BitChat-0.7.0-x86_64.AppImage.sha256
+chmod +x BitChat-0.7.0-x86_64.AppImage
+./BitChat-0.7.0-x86_64.AppImage
+```
 
-1. Download `BitChat-0.6.0-x86_64.AppImage` and `BitChat-0.6.0-x86_64.AppImage.sha256` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
-2. Verify checksum and grant execution permissions:
-   ```bash
-   sha256sum -c BitChat-0.6.0-x86_64.AppImage.sha256
-   chmod +x BitChat-0.6.0-x86_64.AppImage
-   ```
-3. Run BitChat:
-   ```bash
-   ./BitChat-0.6.0-x86_64.AppImage
-   ```
-4. Check version or run hardware diagnostics:
-   ```bash
-   ./BitChat-0.6.0-x86_64.AppImage --version
-   ./BitChat-0.6.0-x86_64.AppImage --configure
-   ```
-
----
-
-### Snap (Evaluated / Secondary Target)
+#### Flatpak (`Flathub`)
 
 > [!NOTE]
-> **Status:** Snapcraft configuration is maintained in [`packaging/linux/snap/`](packaging/linux/snap/).
-> Because the Canonical Snap Store classifies the `bluez` D-Bus interface as sensitive, strictly confined snaps require manual interface authorization (`sudo snap connect bitchat:bluez`) unless granted an official store declaration. Snap is maintained as a secondary packaging target.
+> **Status:** Flatpak manifest and AppStream metainfo are configured and validated in [`packaging/linux/flatpak/`](packaging/linux/flatpak/) under `io.github.java_mx.bitchat`.
+
+Flatpak runs BitChat in a least-privilege sandbox (`--share=network` and `--system-talk-name=org.bluez`; no `--filesystem=host` or `--filesystem=home`):
+
+```bash
+# Install prebuilt bundle from GitHub Releases:
+flatpak install --user ./io.github.java_mx.bitchat.flatpak
+flatpak run io.github.java_mx.bitchat
+
+# Or build locally:
+flatpak install flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+flatpak-builder --user --install --force-clean --share=network build-dir packaging/linux/flatpak/io.github.java_mx.bitchat.yaml
+flatpak run io.github.java_mx.bitchat
+```
+
+#### Snap (Secondary Target)
+
+Snapcraft configuration is maintained in [`packaging/linux/snap/`](packaging/linux/snap/). Because the Canonical Snap Store marks `bluez` as a sensitive interface, strictly confined local snaps require manual interface connection:
 
 ```bash
 cd packaging/linux/snap
@@ -332,186 +331,94 @@ sudo snap connect bitchat:bluez
 bitchat
 ```
 
----
+#### Build from Source (Linux)
 
-### From Source (Developers)
-
-**Requirements:** Python 3.12 or 3.13, BlueZ 5.43+, D-Bus development headers.
-
-#### 1. System dependencies
-
-**Ubuntu / Debian:**
-```bash
-sudo apt update
-sudo apt install -y python3.12 python3.12-venv python3-pip git bluez dbus libdbus-1-dev
-```
-
-**Fedora:**
-```bash
-sudo dnf install -y python3.12 git bluez dbus-devel
-```
-
-**Arch Linux:**
-```bash
-sudo pacman -S python git bluez bluez-utils
-```
-
-#### 2. Clone and install with `uv` (recommended)
+**Requirements:** Rust `1.85+`, `pkg-config`, BlueZ 5.43+, and D-Bus development headers (`libdbus-1-dev` / `dbus-devel`).
 
 ```bash
+# 1. System dependencies
+# Ubuntu / Debian:
+sudo apt update && sudo apt install -y build-essential pkg-config git bluez dbus libdbus-1-dev
+# Fedora:
+sudo dnf install -y gcc pkg-config git bluez dbus-devel
+# Arch Linux:
+sudo pacman -S base-devel pkgconf git bluez bluez-utils dbus
+
+# 2. Clone & build native Rust binary
 git clone https://github.com/Java-Mx/bitchat-rustpy.git
 cd bitchat-rustpy
+cargo build --release -p bitchat-cli
 
-# Install dependencies and run
-uv sync
-uv run bitchat
+# 3. Launch (or install into ~/.cargo/bin/bitchat)
+./target/release/bitchat
+# Optional: cargo install --path rust/bitchat-cli
 ```
 
-Or with standard virtual environment:
+#### Linux Bluetooth (BlueZ) & Firewall Notes
+
 ```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -e .
-bitchat
-```
+# Enable BlueZ daemon and add user to bluetooth group
+sudo systemctl enable --now bluetooth
+sudo usermod -aG bluetooth "$USER"    # Log out and back in to apply
+rfkill list bluetooth && bluetoothctl power on
 
----
-
-### Linux Bluetooth (BlueZ) Requirements & Permissions
-
-BitChat communicates with Bluetooth adapters via BlueZ over D-Bus:
-
-1. **Enable the Bluetooth daemon:**
-   ```bash
-   sudo systemctl enable --now bluetooth
-   ```
-
-2. **User permissions:**
-   Ensure your user has access to D-Bus Bluetooth interfaces:
-   ```bash
-   sudo usermod -aG bluetooth $USER
-   # Log out and log back in for group membership to apply
-   ```
-
-3. **Verify adapter state:**
-   ```bash
-   rfkill list bluetooth          # verify not blocked by hardware or software
-   bluetoothctl power on          # power on the radio
-   bluetoothctl show              # inspect adapter capabilities
-   ```
-
-### Linux LAN Requirements & Firewall
-
-LAN mesh transport requires local subnet communication on the two runtime ports only (no separate inbound diagnostic probe ports are needed):
-- **UDP Discovery (Runtime Default):** Port `41234` (peer discovery announcements; configurable via `lan_discovery_port`)
-- **TCP Transport (Runtime Default):** Port `41235` (Noise XX direct messaging; configurable via `lan_tcp_port`)
-
-If using `ufw` (replace `192.168.1.0/24` with your actual local LAN subnet CIDR):
-```bash
+# Allow LAN mesh ports on local subnet (replace 192.168.1.0/24 with your subnet)
+# ufw:
 sudo ufw allow from 192.168.1.0/24 to any port 41234 proto udp comment 'BitChat LAN discovery'
 sudo ufw allow from 192.168.1.0/24 to any port 41235 proto tcp comment 'BitChat LAN transport'
-```
 
-If using `firewalld` (replace `192.168.1.0/24` with your actual local LAN subnet CIDR):
-```bash
+# firewalld:
 sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port protocol="udp" port="41234" accept'
 sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port protocol="tcp" port="41235" accept'
 sudo firewall-cmd --reload
 ```
 
-### System Diagnostics with `/configure`
-
-At any time inside BitChat or from the command line, run the automated diagnostics workflow to inspect Bluetooth, BlueZ, network interfaces, and permissions:
-
-```bash
-# From command line
-bitchat --configure
-
-# Or within interactive chat
-/configure
-```
-
 ---
 
-## Installation — macOS
+### macOS
 
-**Requirements:** macOS 12 Monterey or later, Python 3.12 or 3.13.
+BitChat `v0.7.0` provides a standalone Rust-only Apple Silicon (`arm64`) archive (`BitChat-0.7.0-macos-arm64.tar.gz`) and Homebrew formula (`packaging/macos/bitchat.rb`), supporting **LAN / Wi-Fi** and **Offline** transports with the full native Ratatui TUI.
 
-### 1. Install Python
+> [!IMPORTANT]
+> **macOS BLE Status in `v0.7.0`:** Native Rust CoreBluetooth Central and Peripheral bindings are **not yet implemented** in `v0.7.0`. LAN (UDP `41234` + TCP `41235`) and Offline modes work natively on macOS. See [`docs/platform/MACOS.md`](docs/platform/MACOS.md).
 
-**Option A — python.org installer (recommended for most users):**
-
-Download from [python.org/downloads](https://www.python.org/downloads/). Run the `.pkg` installer.
-
-**Option B — Homebrew:**
+#### Prebuilt Archive (`arm64`)
 
 ```bash
-brew install python@3.12
+tar -xzf BitChat-0.7.0-macos-arm64.tar.gz
+./BitChat-0.7.0-macos-arm64/bitchat --version
+./BitChat-0.7.0-macos-arm64/bitchat
 ```
 
-Verify:
+#### Build from Source (macOS — Apple Silicon & Intel)
 
-```bash
-python3 --version
-# or: python3.12 --version
-```
-
-### 2. Clone the repository
+**Requirements:** macOS 12 Monterey+, Xcode Command Line Tools (`xcode-select --install`), Rust `1.85+`.
 
 ```bash
 git clone https://github.com/Java-Mx/bitchat-rustpy.git
 cd bitchat-rustpy
+cargo build --release -p bitchat-cli
+./target/release/bitchat
 ```
-
-### 3a. Install with `uv` (recommended)
-
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-source $HOME/.local/bin/env
-
-uv sync
-uv run bitchat
-```
-
-### 3b. Install with standard venv + pip
-
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -e .
-bitchat
-```
-
-### 4. Development install
-
-```bash
-uv sync --all-groups
-```
-
-### macOS Bluetooth notes
-
-- Ensure Bluetooth is enabled: **System Settings → Bluetooth**.
-- On first launch, macOS prompts your terminal emulator (Terminal, iTerm2, etc.) for Bluetooth access. Click **Allow**.
-- If the prompt was previously dismissed: **System Settings → Privacy & Security → Bluetooth** → enable your terminal application.
-- BLE Central scanning and GATT peripheral advertising are both supported on Apple Silicon and Intel Macs with built-in Bluetooth hardware.
-- LAN transport requires no special configuration.
 
 ---
 
 ## Verify Installation
 
-Verify that BitChat is discoverable on your PATH and outputs the version:
+Verify that BitChat is discoverable on your `PATH`, runs natively without Python, and inspects your hardware capabilities:
 
 ```bash
 bitchat --version
-# Expected: bitchat 0.6.0
+# Expected: bitchat 0.7.0
 
 bitchat --help
-# Displays command-line options (--cli, --tui, --configure, --startup, --uninstall)
+# Displays CLI options (--tui, --cli, --configure, --startup, --repair-firewall, --uninstall)
+
+bitchat --configure
+# Runs native Rust hardware, BLE, LAN interface, and firewall diagnostics
 ```
 
-To test running in headless/scripted CLI mode:
+To launch headless/scripted CLI mode instead of the interactive Ratatui TUI:
 ```bash
 bitchat --cli
 ```
@@ -521,58 +428,33 @@ bitchat --cli
 ## Troubleshooting Installation
 
 ### 1. `winget` command not found
-- **What it means:** The Windows Package Manager client is not installed or not in PATH.
-- **Solution:** Windows Package Manager comes standard with Windows 11 and modern Windows 10 (build 17763+). If missing, install **App Installer** from the Microsoft Store, or download the latest `.msixbundle` installer directly from [microsoft/winget-cli Releases](https://github.com/microsoft/winget-cli/releases).
+- **Cause:** The Windows Package Manager client is not installed or not on `PATH`.
+- **Fix:** Install **App Installer** from the Microsoft Store or from [microsoft/winget-cli Releases](https://github.com/microsoft/winget-cli/releases).
 
 ### 2. Package not found (`Java-Mx.BitChat`)
-- **What it means:** Your local WinGet index may be stale, or the `v0.6.0` manifest PR ([#507284](https://github.com/microsoft/winget-pkgs/pull/507284)) may still be pending review (`v0.5.1` submitted in [#506336](https://github.com/microsoft/winget-pkgs/pull/506336); `v0.5.0` live via [#499825](https://github.com/microsoft/winget-pkgs/pull/499825); `v0.4.2` via [#499291](https://github.com/microsoft/winget-pkgs/pull/499291); `v0.4.1` via [#498593](https://github.com/microsoft/winget-pkgs/pull/498593); `v0.4.0` via [#492464](https://github.com/microsoft/winget-pkgs/pull/492464)).
-- **Solution:**
-  - Refresh WinGet sources: `winget source update`
-  - Fallback 1: Download `BitChat-0.6.0-windows-x64.exe` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.6.0) and run setup.
-  - Fallback 2: Install directly from the verified repository manifest:
-    ```powershell
-    winget install --manifest manifests/j/Java-Mx/BitChat/0.6.0/
-    ```
+- **Cause:** Your local WinGet index may be stale, or the `v0.7.0` WinGet PR is pending merge upstream.
+- **Fix:** Run `winget source update`, or download `BitChat-0.7.0-windows-x64.exe` directly from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
 
-### 3. Installation failed
-- **What it means:** The installer was interrupted, lacked write permissions, or had insufficient disk space.
-- **Solution:**
-  - Ensure you have write permissions to `%LOCALAPPDATA%\Programs\BitChat`.
-  - If installing machine-wide with `/ALLUSERS`, open PowerShell as Administrator.
-  - Run the installer with logging to diagnose setup failures:
-    ```powershell
-    .\BitChat-<version>-windows-x64.exe /LOG="install.log"
-    ```
-
-### 4. Executable not found after installation (`bitchat` not recognized)
-- **What it means:** The installer added BitChat to your user `PATH`, but existing terminal windows keep their snapshot of environment variables.
-- **Solution:**
-  - Close and reopen your PowerShell or CMD terminal window.
-  - Or refresh environment variables in your current PowerShell session immediately without restarting:
+### 3. `bitchat` not recognized after installation
+- **Cause:** Existing terminal windows keep their old `PATH` snapshot, or BitChat was run directly from a portable folder without registering `PATH`.
+- **Fix:**
+  - Close and reopen your terminal window, **or** open BitChat → press `F3` (Settings) → **About & Diagnostics** → toggle **Add BitChat to PATH** and click **Save** (works without Administrator privileges on Windows, Linux, and macOS).
+  - Or refresh `PATH` in your current PowerShell session:
     ```powershell
     $env:Path = [System.Environment]::GetEnvironmentVariable("Path","User") + ";" + [System.Environment]::GetEnvironmentVariable("Path","Machine")
     ```
 
-### 5. Windows SmartScreen / Code-Signing Situation
-- **What it means:** BitChat is an open-source project and installers are currently compiled without an expensive commercial EV Authenticode certificate. Windows SmartScreen displays a warning ("Windows protected your PC / Unknown Publisher").
-- **Solution:**
-  - Click **More info**, then click **Run anyway**.
-  - Do not disable Windows Defender or SmartScreen system-wide.
-  - You can independently verify the cryptographic integrity of the installer by checking the SHA-256 hash:
-    ```powershell
-    Get-FileHash .\BitChat-<version>-windows-x64.exe -Algorithm SHA256
-    ```
-    Verify that the hash matches `BitChat-<version>-windows-x64.exe.sha256` published in the release assets.
+### 4. Windows SmartScreen Warning
+- **Cause:** BitChat is an open-source project without a commercial EV Authenticode certificate, so Windows SmartScreen may show "Windows protected your PC / Unknown Publisher".
+- **Fix:** Verify the installer's SHA-256 hash against `SHA256SUMS.txt` using `Get-FileHash .\BitChat-0.7.0-windows-x64.exe -Algorithm SHA256`, then click **More info → Run anyway**.
 
-### 6. Firewall & Bluetooth Low Energy (BLE) Permissions
-- **What it means:** Windows blocked incoming network sockets or Bluetooth is disabled.
-- **Solution:**
-  - Turn Bluetooth **On** in Windows Settings → **Bluetooth & devices**.
-  - If Windows Defender Firewall shows an alert when launching BitChat, click **Allow access** for Private networks to permit LAN transport peer discovery (UDP 41234, TCP 41235).
+### 5. Firewall & Bluetooth Permissions
+- **Cause:** Windows Defender Firewall blocked inbound UDP `41234` / TCP `41235` or Bluetooth is off.
+- **Fix:** Turn Bluetooth **On** in Windows Settings → **Bluetooth & devices**, and run `bitchat --repair-firewall` (uses the opt-in elevated helper) or allow Private networks in Windows Defender Firewall.
 
 ---
 
-## Commands
+## Commands & Keyboard Shortcuts
 
 | Command | Usage | Description |
 |---|---|---|
@@ -587,23 +469,31 @@ bitchat --cli
 | `/public` | `/public` | Return to `#public` broadcast channel |
 | `/info` | `/info <peer>` | Show peer key fingerprint and session state |
 | `/status` | `/status` | Transport, mesh, and security diagnostics |
-| `/settings` | `/settings` | Open settings modal (`F3`) |
-| `/edit` | `/edit` | Open theme editor (`F2`) |
-| `/clear` | `/clear` | Clear chat log |
-| `/help` | `/help` | Show help screen (`F1`) |
-| `/exit` | `/exit` | Quit BitChat |
+| `/configure` | `/configure` | Run hardware, BLE, LAN, and firewall diagnostics |
+| `/settings` | `/settings` | Open modal Settings (`F3`) |
+| `/edit` | `/edit` | Open Theme / Appearance editor (`F2`) |
+| `/peers` | `/peers` | Open Peer Management screen (`F4`) |
+| `/telemetry` | `/telemetry` | Open System Telemetry screen (`F5`) |
+| `/clear` | `/clear` | Clear chat log (`Ctrl+L`) |
+| `/help` | `/help` | Show Help screen (`F1`) |
+| `/exit` | `/exit` | Quit BitChat (`Ctrl+Q`) |
 
-**Keyboard shortcuts** (all remappable in Settings `F3`):
+**Default Keyboard Shortcuts** (all mouse-clickable and remappable in Settings `F3` → Performance):
 
 | Key | Action |
 |---|---|
 | `F1` | Help screen |
-| `F2` | Theme / appearance editor |
-| `F3` | Settings and keybinding editor |
+| `F2` | Theme & accent editor |
+| `F3` | Modal Settings (8 categories, PATH toggle, keybinding editor) |
+| `F4` | Peer Management screen |
+| `F5` | System Telemetry screen |
+| `F6` | Commands reference screen |
+| `F7` | Connect / Switch Transport modal |
+| `F8` | Home / Dashboard screen |
+| `F9` | Open Chat screen |
 | `Ctrl+L` | Clear chat |
 | `Ctrl+Q` | Quit |
-| `PageUp / PageDown` | Scroll chat history |
-| `Ctrl+Shift+P` | Textual command palette |
+| `PageUp / PageDown` | Scroll chat history / lists |
 
 ---
 
@@ -611,33 +501,48 @@ bitchat --cli
 
 | Feature | Status |
 |---|---|
-| BLE Central scanning | ✓ |
-| BLE Peripheral / GATT advertising | ✓ (hardware-dependent on Windows) |
-| BLE MTU fragmentation & reassembly | ✓ |
-| LAN UDP discovery | ✓ |
-| LAN framed TCP transport | ✓ |
-| Runtime transport switching | ✓ |
-| Ed25519 identity & signatures | ✓ |
-| X25519 key agreement | ✓ |
-| Noise XX handshake | ✓ |
-| ChaCha20-Poly1305 sessions | ✓ |
-| AES-256-GCM legacy path | ✓ |
-| HKDF-SHA256 key derivation | ✓ |
-| PBKDF2 channel keys | ✓ |
-| Replay window (1024 entries) | ✓ |
-| Multi-hop mesh routing (TTL 7) | ✓ |
-| Packet deduplication | ✓ |
-| Store-and-forward queue | ✓ |
-| Persistent identity storage (`~/.bitchat/identity.json`) | ✓ |
-| Persistent device identity across transport switches | ✓ |
-| Rust native hot-path extension (`bitchat._bitchat_core`) | ✓ |
-| Built-in cross-platform uninstaller (`bitchat --uninstall`) | ✓ |
-| Terminal UI (Textual) | ✓ |
-| Dynamic keybindings | ✓ |
-| Theme / density / accent customization | ✓ |
-| Command autocomplete palette | ✓ |
-| BLE → LAN fallback modal | ✓ |
-| Ephemeral in-memory chat log (no SQLite / no disk chat DB) | ✓ |
+| 100% Native Rust standalone executable (zero Python runtime) | ✓ |
+| Embedded Ratatui + Crossterm TUI with full mouse & keyboard support | ✓ |
+| Theme-adaptable 25×3 pixel-art `BITCHAT` Home wordmark | ✓ |
+| Midnight & Platinum Black themes + 5 accent palettes + compact density | ✓ |
+| Modal 8-category Settings with keybinding editor & platform-aware PATH toggle | ✓ |
+| BLE Central scanning (Windows WinRT & Linux BlueZ) | ✓ |
+| BLE Peripheral / GATT advertising (WinRT & BlueZ) | ✓ (hardware/driver-dependent on Windows; not implemented on macOS) |
+| BLE MTU fragmentation (35-byte overhead) & ATT PDU stream reassembly | ✓ |
+| LAN UDP discovery (`41234`) & length-framed TCP transport (`41235`) | ✓ |
+| Truthful `LanTransportPhase` state machine across core & TUI | ✓ |
+| Runtime transport switching preserving persistent device identity | ✓ |
+| Ed25519 identity & signatures (`ed25519-dalek`) | ✓ |
+| X25519 key agreement (`x25519-dalek`) with low-order point rejection | ✓ |
+| Noise XX handshake (`Noise_XX_25519_ChaChaPoly_SHA256`) + TOFU fail-closed | ✓ |
+| ChaCha20-Poly1305 session AEAD (1024-entry replay window) + AES-256-GCM legacy path | ✓ |
+| HKDF-SHA256 & PBKDF2-HMAC-SHA256 key derivation | ✓ |
+| Multi-hop mesh routing (TTL 7), SHA-256 LRU deduplication, store-and-forward queue | ✓ |
+| Hardened identity persistence (`~/.bitchat/identity.json`: POSIX `0600` / Windows owner DACL) | ✓ |
+| Built-in cross-platform uninstaller (`bitchat --uninstall`) & opt-in firewall helper | ✓ |
+| Ephemeral in-memory chat log (no SQLite / no disk message database) | ✓ |
+
+---
+
+## Measured Performance (`v0.7.0`)
+
+All `v0.7.0` numbers below were measured directly in Cargo `--release` mode (`rustc 1.99.1`, Windows 11 AMD64, Intel Core i7-1250U) using the reproducible harness `cargo run --release -p bitchat-core --example bench_v070`. Full dataset: [`website/assets/data/benchmarks-v0.7.0.json`](website/assets/data/benchmarks-v0.7.0.json) · Methodology: [`docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md`](docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md) · Interactive view: [Performance Dashboard](https://java-mx.github.io/bitchat-rustpy/performance.html).
+
+| Metric | `v0.7.0` Native Rust (Measured) | Historical Baseline (`v0.3.3` Python) |
+|---|---:|---:|
+| **Windows Executable / Bundle Size** | **`3.25 MB`** (`bitchat.exe`, `0` Python DLLs) | `17.76 MB` (`BitChat-0.3.3-windows-x64.exe` PyInstaller bundle) |
+| **Cold CLI Startup (`--version`, 15 runs median)** | **`58.42 ms`** (`55.61 ms` min) | ~`600–1,200 ms` (CPython + PyInstaller unpack; not directly re-measured on this host) |
+| **Peak Working Set RAM (`--configure`)** | **`13.12 MB`** (`13,754,368` B) | Higher (CPython interpreter + Textual; not directly re-measured on this host) |
+| **Packet Decode (256 B wire packet)** | **`0.19 µs`** (`5,211,998 ops/s`) | — |
+| **Packet Encode (256 B wire packet)** | **`0.43 µs`** (`2,313,904 ops/s`) | — |
+| **Noise XX 3-Message Handshake** | **`602.38 µs`** (`1,660 handshakes/s`) | — |
+| **Noise AEAD Roundtrip (220 B ChaCha20-Poly1305)** | **`9.12 µs`** (`109,706 ops/s`, `23.02 MB/s`) | — |
+| **Full Inbound Encrypted DM Pipeline (220 B)** | **`10.14 µs`** (`98,657 msgs/s`) | — |
+| **BLE Fragment + Reassemble (2 KB, MTU 247)** | **`10.84 µs`** (`92,289 ops/s`) | — |
+| **SHA-256 LRU Deduplication** | **`0.81 µs`** (`1,233,395 ops/s`) | — |
+| **LAN TCP `StreamFramer` (20 × 256 B batch)** | **`1.97 µs`** (`10,151,125 frames/s`) | — |
+| **LAN Loopback Unicast (1,000 × 256 B TCP)** | **`32,394 frames/s`** (`7.91 MB/s`, `1000/1000` verified) | — |
+| **LAN Loopback Broadcast (2 peers × 256 B TCP)** | **`43,701 deliveries/s`** (`10.67 MB/s`, `991/991` verified) | — |
 
 ---
 
@@ -645,25 +550,25 @@ bitchat --cli
 
 ```mermaid
 graph TD
-    A[TUI — Textual App] --> B[Session Coordinator]
-    B --> C[Mesh Router]
-    C --> D[Protocol — Packet / Framing / Fragmentation]
-    D --> E{Transport}
-    E --> F[BLE — Bleak / WinRT]
-    E --> G[LAN — UDP + TCP]
-    B --> H[Crypto — Noise XX / Ed25519 / X25519]
+    A[bitchat-cli Entry Point] --> B[bitchat-tui — Ratatui + Crossterm TUI]
+    A --> C[Headless CLI Mode — --cli / --configure / --uninstall]
+    B --> D[bitchat-core — AsyncSessionRuntime]
+    C --> D
+    D --> E[Mesh Router · Deduplicator · Store & Forward]
+    E --> F[Wire Protocol · Framing · Fragmentation / ATT Reassembly]
+    F --> G{Native Rust Transport}
+    G --> H[BLE — Windows WinRT / Linux BlueZ D-Bus]
+    G --> I[LAN — Tokio UDP Discovery + Framed TCP]
+    G --> J[Offline Mode]
+    D --> K[Cryptography — Noise XX · Ed25519 · X25519 · ChaCha20-Poly1305]
 ```
 
-| Layer | Modules |
-|---|---|
-| Terminal UI | `tui/` — Textual app, widgets, modals, autocomplete |
-| Orchestration | `app/` — `SessionCoordinator`, `Application`, config |
-| Native Rust Core | `rust/bitchat-core/` (`bitchat._bitchat_core`) — PyO3/Maturin packet codec, padding, fragmentation, reassembly, TCP stream framing, deduplication, and rate limiting |
-| Mesh routing | `mesh/` — `MeshRouter`, deduplication, store-and-forward |
-| Cryptography | `crypto/` — Noise XX, Ed25519, X25519, AES-GCM, HKDF, PBKDF2 |
-| Protocol | `protocol/` — packet encoding/decoding, fragmentation, reassembly |
-| Transport | `transport/` + `ble/` + `network/` — BLE, LAN, and Offline backends |
-| Platform & Lifecycle | `platform/` — OS detection, hardware diagnostics (`--configure`), Windows startup (`--startup`), and cross-platform uninstaller (`--uninstall`) |
+| Workspace Crate | Path | Responsibilities |
+|---|---|---|
+| **`bitchat-cli`** | [`rust/bitchat-cli/`](rust/bitchat-cli/) | Primary standalone `bitchat` binary: CLI flags (`--tui`, `--cli`, `--version`, `--help`, `--configure`, `--startup`, `--repair-firewall`, `--uninstall`), launches embedded Ratatui TUI by default |
+| **`bitchat-tui`** | [`rust/bitchat-tui/`](rust/bitchat-tui/) | Native Rust terminal UI (Ratatui + Crossterm): Home (pixel wordmark), Chat, Peer Sidebar, Peers, modal 8-category Settings, Commands, Help, Telemetry, Theme Editor, Connection & BLE Error dialogs, unified buttons, mouse + keyboard hit-testing |
+| **`bitchat-core`** | [`rust/bitchat-core/`](rust/bitchat-core/) | Authoritative native engine: wire protocol codec, fragmentation/reassembly, Noise XX (`ChaCha20-Poly1305`), Ed25519/X25519/HKDF/PBKDF2/AES-GCM, mesh routing, deduplication, rate limiting, `AsyncSessionRuntime`, WinRT/BlueZ BLE, Tokio LAN (`LanTransportPhase`), hardened identity/config storage, PATH integration, startup & uninstaller |
+| **`bitchat-fw-helper`** | [`rust/bitchat-fw-helper/`](rust/bitchat-fw-helper/) | Windows-only opt-in UAC firewall helper binary (`requireAdministrator` manifest), strictly separated from unelevated `bitchat.exe` and excluded from MSIX packages |
 
 ---
 
@@ -673,455 +578,151 @@ graph TD
 
 - **Central** — scans for peers advertising the BitChat GATT service UUID (`F47B5E2D-4A9E-4C5A-9B3F-8E1D2C3A4B5C`)
 - **Peripheral / GATT server** — advertises and accepts inbound connections on Characteristic UUID (`A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D`)
-- Automatic MTU fragmentation: packets > 500 B split into ≤ 150 B fragments, paced at 20 ms intervals
-- Platform note: GATT peripheral advertising requires hardware and driver support. On some Windows configurations the radio supports Central scanning but GATT peripheral hosting is not available to third-party applications. BitChat detects this and offers a LAN fallback — Central scanning continues regardless.
+- **Fragmentation & ATT Reassembly** — accounts for the full 35-byte `FragmentHeader` overhead and reassembles split ATT notification/write PDUs before wire decoding
+- **Per-Peer Unicast Routing & Security** — routes outbound notifications only to the intended subscribed peer and rejects unauthenticated GATT reads
+- **Platform note:** GATT peripheral advertising requires driver and adapter support. On Windows hosts where WinRT rejects third-party GATT hosting (Status 3), BitChat surfaces a clean fallback dialog while keeping BLE Central scanning operational.
 
 ### LAN / Wi-Fi
 
-- **UDP discovery** (default port `41234`) — zero-config JSON broadcast beacons (`DiscoveryPacket`), 10 pkts/s rate limit, 30 s peer TTL
+- **UDP discovery** (default port `41234`) — zero-config JSON broadcast beacons (`DiscoveryPacket`), rate-limited, 30 s peer TTL
 - **Framed TCP** (default port `41235`) — 8-byte length-prefix framing (`BC\x01\x00` magic + 4-byte big-endian length), 64 KB frame limit
+- **Typed Lifecycle (`LanTransportPhase`)** — accurately distinguishes `Disabled`, `Stopped`, `Starting`, `Listening`, `DiscoveryOnly`, `Connected`, and `Error` across core telemetry and UI indicators
 - Supports up to 32 concurrent peer connections
 
-### Runtime switching
+### Runtime Switching
 
-Switch transport at any time: `/transport lan`, `/transport bluetooth`, or `/transport offline` (also via the Connection Modal or Settings `F3`).
-Switching tears down active transport connections and ephemeral `NoiseSession` handshakes while **preserving your persistent device identity** (`peer_id` and 64-character SHA-256 fingerprint in `~/.bitchat/identity.json`).
+Switch transport at any time via `/transport lan`, `/transport bluetooth`, or `/transport offline` (or press `F7` for the Connection modal). Switching tears down active connections and ephemeral `NoiseSession` handshakes while **preserving your persistent device identity** (`peer_id` and 64-character SHA-256 fingerprint in `~/.bitchat/identity.json`).
 
 ---
 
 ## Cryptography
 
 ```
-Ed25519 keypair  ──── identity / signatures
+Ed25519 keypair  ──── persistent identity & packet signatures
      │
      ▼
 Noise XX  (Noise_XX_25519_ChaChaPoly_SHA256)
-  ├── X25519        key agreement
-  ├── SHA-256       Noise hash / chaining
-  ├── HKDF-SHA256   key derivation within handshake
-  └── ChaCha20-Poly1305  session AEAD (1024-entry replay window)
+  ├── X25519             ephemeral + static key agreement (low-order points rejected)
+  ├── SHA-256            Noise transcript hash & chaining key
+  ├── HKDF-SHA256        per-step key derivation
+  ├── ChaCha20-Poly1305  session AEAD (1024-entry replay window, empty-payload AEAD verified)
+  └── TOFU Pinning       fail-closed peer static-key verification before session promotion
 
 Legacy / channel encryption
-  ├── AES-256-GCM   direct-message legacy path
-  └── PBKDF2-HMAC-SHA256  channel key derivation
+  ├── AES-256-GCM        direct-message legacy compatibility path
+  └── PBKDF2-HMAC-SHA256 channel key derivation
 ```
 
-All key material is generated locally. No key escrow. No third-party servers.
-Identity persists to `~/.bitchat/identity.json` (mode `0600` on POSIX; restricted ACL on Windows). This is access control, not encryption of the key file.
+All key material is generated locally in Rust and zeroized on drop (`zeroize`). No key escrow and no third-party servers.
+Identity persists to `~/.bitchat/identity.json` (mode `0600` on POSIX; owner-only Win32 DACL on Windows). This provides OS-level access control, not passphrase encryption of the key file.
 
-> See [`docs/security/CRYPTOGRAPHY.md`](docs/security/CRYPTOGRAPHY.md) and [`docs/security/NOISE.md`](docs/security/NOISE.md) for detailed protocol documentation.
+> See [`docs/security/CRYPTOGRAPHY.md`](docs/security/CRYPTOGRAPHY.md) and [`docs/security/NOISE.md`](docs/security/NOISE.md) for complete protocol details.
 
 ---
 
 ## Platform Support
 
-| Platform | Install | BLE Central | BLE Peripheral | LAN | Notes |
+| Platform | Distribution | BLE Central | BLE Peripheral | LAN | Notes |
 |---|:---:|:---:|:---:|:---:|---|
-| Windows 10 / 11 (`x64`) | ✓ (`.exe` / WinGet / `.whl`) | ✓ | Hardware/driver dependent | ✓ | WinRT Bluetooth stack; GATT peripheral mode depends on driver/adapter |
-| Linux (`x86_64`, BlueZ) | ✓ (`.deb` / `AppImage` / `.whl`) | ✓ | ✓ | ✓ | Requires BlueZ and D-Bus daemon running; standard user permissions |
-| macOS 12+ (`arm64` / Intel) | ✓ (`arm64` `.whl` / source) | Experimental (`CoreBluetooth`) | ❌ Not implemented | ✓ | LAN & Offline supported; no `.dmg`/`.pkg` installer or BLE Peripheral yet |
+| **Windows 10 / 11 (`x64`)** | `.exe` / WinGet / `.msix` / Cargo | ✓ (WinRT) | Hardware/driver dependent | ✓ (Tokio) | Native Rust WinRT stack; single-host hardware probe verified |
+| **Linux (`x86_64`, BlueZ)** | `.deb` / `AppImage` / `.flatpak` / Cargo | ✓ (BlueZ D-Bus) | ✓ (BlueZ D-Bus) | ✓ (Tokio) | Requires `bluez` + `dbus` daemon; standard user in `bluetooth` group |
+| **macOS 12+ (`arm64` / Intel)** | `arm64` `.tar.gz` / Homebrew / Cargo | ❌ Not implemented | ❌ Not implemented | ✓ (Tokio) | LAN & Offline supported; native Rust CoreBluetooth planned for a future release |
 
-**Verification status** — GitHub Actions CI passes on `ubuntu-latest` and `windows-latest` across Python `3.12` and `3.13`, plus `macos-latest` (`arm64`) wheel build/tests. Automated integration tests (including two-node Noise XX over simulated BLE and framed TCP) pass; real over-the-air validation across two separate physical machines is **untested**.
+**Verification status:** All local Rust workspace tests (`bitchat-core`, `bitchat-tui`, `bitchat-cli`, `bitchat-fw-helper`), single-host Windows 11 WinRT probes, and packaging/website validation suites pass. Cross-platform GitHub Actions CI builds verify Linux/macOS/Windows packaging, while **physical two-device over-the-air BLE/LAN interoperability remains untested** and explicitly documented in [`docs/release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md`](docs/release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md).
 
 ---
 
 ## Troubleshooting
 
-### Python / Environment
+### Build & Environment (Rust / PATH)
+
+#### `cargo` not found when building from source
+- Install Rust `1.85+` from [rustup.rs](https://rustup.rs/), restart your terminal, and verify `rustc --version` and `cargo --version`.
+- On Linux, ensure `libdbus-1-dev` (Debian/Ubuntu) or `dbus-devel` (Fedora) and `pkg-config` are installed for BlueZ D-Bus bindings.
+- On Windows, ensure the Visual Studio C++ Build Tools workload is installed for the MSVC linker.
+
+#### `bitchat` command not found on `PATH`
+- Launch `bitchat` directly once (e.g., `.\target\release\bitchat.exe` or from your install folder), press **`F3`** (Settings) → **About & Diagnostics**, enable **Add BitChat to PATH**, and click **Save**, then open a new terminal.
+- On Windows MSIX installs, Windows automatically manages the `bitchat.exe` App Execution Alias (Settings displays this status as read-only).
 
 ---
 
-#### `python` command not found
-
-**What it means**
-
-Python is not on your PATH, or the command differs by platform.
-
-**Try**
-
-1. **Windows:** Use `py` instead of `python`. The Windows Python Launcher (`py`) is installed with official Python installers.
-   ```powershell
-   py --version
-   py -3.12 --version
-   ```
-2. **Linux / macOS:** Use `python3` or `python3.12`.
-   ```bash
-   python3 --version
-   ```
-3. Confirm Python is installed at all: check **Windows Settings → Apps**, or run `where python` (Windows) / `which python3` (Linux/macOS).
-4. Reinstall Python from [python.org](https://www.python.org/) and ensure "Add to PATH" is checked during setup.
-
----
-
-#### Python version mismatch
-
-**What it means**
-
-BitChat requires Python 3.12 or 3.13. Older versions will fail during install or at import time.
-
-**Try**
-
-1. Check your version: `python --version` or `py --version`.
-2. Install Python 3.12+ from [python.org](https://www.python.org/downloads/).
-3. If multiple versions are installed, create the venv explicitly with the correct one:
-   ```bash
-   py -3.12 -m venv .venv          # Windows
-   python3.12 -m venv .venv         # Linux / macOS
-   ```
-4. With `uv`, it selects the correct Python automatically based on `pyproject.toml`.
-
----
-
-#### PowerShell execution policy blocks `.venv\Scripts\Activate.ps1`
-
-**What it means**
-
-Windows PowerShell may block running unsigned scripts by default.
-
-**Error example:**
-```
-.venv\Scripts\Activate.ps1 cannot be loaded because running scripts is disabled on this system.
-```
-
-**Try**
-
-1. Allow scripts for the current user only (safe, does not affect system policy):
-   ```powershell
-   Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
-   ```
-2. Then activate again:
-   ```powershell
-   .\.venv\Scripts\Activate.ps1
-   ```
-3. Alternatively, use `uv run bitchat` which bypasses this entirely.
-
----
-
-#### `pip install -e .` fails with dependency errors
-
-**Try**
-
-1. Ensure your venv is activated before running pip.
-2. Upgrade pip first:
-   ```bash
-   python -m pip install --upgrade pip
-   ```
-3. If a specific dependency fails on Linux, check that build tools are present:
-   ```bash
-   sudo apt install -y build-essential python3.12-dev   # Ubuntu/Debian
-   ```
-4. If `bleak` fails to install on Windows, ensure you are on Python 3.12 and Windows 10+.
-
----
-
-### Windows — Bluetooth
-
----
+### Windows — Bluetooth & Firewall
 
 #### Bluetooth adapter unavailable
-
-**What it means**
-
-BitChat could not find a Bluetooth adapter on this machine, or the adapter is disabled.
-
-**Try**
-
-1. Open **Settings → Bluetooth & devices** and verify Bluetooth is toggled ON.
-2. Check Device Manager for the Bluetooth adapter. If it shows a yellow warning icon, reinstall or update the driver.
-3. Verify the adapter is not blocked by Airplane Mode (**Settings → Network & internet → Airplane mode**).
-4. If using a USB Bluetooth dongle, try unplugging and re-inserting it.
-
----
+1. Open **Settings → Bluetooth & devices** and turn Bluetooth **On**.
+2. Check Device Manager for adapter warnings and confirm Airplane Mode is off.
+3. Verify the **Bluetooth Support Service** is running in `services.msc`.
 
 #### GATT service advertising failed with status 3
+Windows reports `IsPeripheralRoleSupported = True` on some adapters (such as Intel Wi-Fi 6E AX211, USB VID `8087` / PID `0033`), yet the Windows Bluetooth stack aborts `GattServiceProvider.StartAdvertising()` with Status 3 (`Aborted`).
 
-**What it means**
-
-This is the most commonly encountered Windows BLE limitation. The exact error raised internally is:
-
-```
-GATT service advertising failed with status 3 (Aborted)
-```
-
-Windows reports `IsPeripheralRoleSupported = True` at the radio level (this is a hardware capability flag), but `GattServiceProvider.RequestAccess()` returns `Allowed` and `StartAdvertising()` nonetheless aborts with status 3. This is a driver/stack restriction — the adapter can receive BLE, but the Windows Bluetooth Host stack does not grant third-party applications GATT host access on certain hardware/driver combinations.
-
-**This has been confirmed on:**
-- Intel Wi-Fi 6E AX211 (USB VID 8087 / PID 0033), driver 23.40.0.2 and 24.70.0.4
-
-**What BitChat does**
-
-BitChat detects this condition automatically. The BLE warning dialog appears with three options:
-
+BitChat detects this automatically and displays the BLE fallback modal:
 - **Retry Adapter** — re-checks capabilities and retries BLE startup
-- **Continue with LAN** — switches to LAN / Wi-Fi transport (peers on the same network are discovered via UDP)
-- **Continue Offline** — stays offline
+- **Continue with LAN** — switches cleanly to LAN / Wi-Fi transport
+- **Continue Offline** — stays in Offline mode
 
-BLE Central scanning (discovering nearby BitChat nodes) **remains active** regardless of GATT failure.
-
-**Try**
-
-1. Click **Continue with LAN** to use Wi-Fi transport without Bluetooth.
-2. Update your Bluetooth driver via **Device Manager → Bluetooth → Update driver** or from your laptop manufacturer's support page.
-3. Check Windows Update for optional driver updates (**Settings → Windows Update → Advanced options → Optional updates**).
-4. If Peripheral mode is not required, BLE Central scanning continues normally — no action needed.
-
-**If it still fails**
-
-This is a known limitation of certain Intel adapters on Windows. It is not a bug in BitChat. Use LAN transport as the primary transport on affected hardware.
-
----
-
-#### BLE Central scanning finds no peers
-
-**What it means**
-
-BitChat is scanning but no other nodes appear.
-
-**Try**
-
-1. Ensure at least one other BitChat instance is running on another device nearby with BLE enabled.
-2. Verify the remote device is within BLE range (typically 5–30 m without obstructions).
-3. Ensure neither device is in Airplane Mode.
-4. Try `/scan` to trigger an explicit discovery cycle.
-5. On Windows, check that the Bluetooth service is running: open **Services** (`services.msc`) and verify **Bluetooth Support Service** is started.
-
----
+BLE Central scanning remains operational regardless of GATT peripheral failure.
 
 #### Windows Firewall blocking LAN
-
-**What it means**
-
-Windows Firewall may block UDP (port 41234) or TCP (port 41235) traffic between nodes.
-
-**Try**
-
-1. When BitChat first runs, Windows may show a Firewall prompt — click **Allow**.
-2. If the prompt was dismissed, add rules manually:
-   ```powershell
-   # Allow BitChat UDP discovery (inbound)
-   netsh advfirewall firewall add rule name="BitChat UDP" protocol=UDP dir=in localport=41234 action=allow
-
-   # Allow BitChat TCP connections (inbound)
-   netsh advfirewall firewall add rule name="BitChat TCP" protocol=TCP dir=in localport=41235 action=allow
-   ```
-3. Verify rules were added: **Windows Defender Firewall → Advanced Settings → Inbound Rules**.
-
----
-
-### Linux — Bluetooth
-
----
-
-#### BlueZ not found / `bluetoothd` not running
-
-**What it means**
-
-The Bluetooth daemon is not installed or not started.
-
-**Try**
-
-1. Install and start BlueZ:
-   ```bash
-   sudo apt install -y bluez dbus        # Ubuntu/Debian
-   sudo dnf install -y bluez             # Fedora
-   sudo pacman -S bluez bluez-utils      # Arch
-   sudo systemctl enable --now bluetooth
-   ```
-2. Verify the daemon is running:
-   ```bash
-   systemctl status bluetooth
-   ```
-
----
-
-#### Permission denied accessing Bluetooth adapter
-
-**What it means**
-
-Your user account does not have permission to interact with the Bluetooth subsystem.
-
-**Try**
-
-1. Add your user to the `bluetooth` group:
-   ```bash
-   sudo usermod -aG bluetooth $USER
-   ```
-2. Log out and back in (or reboot) for the group change to take effect.
-3. Verify group membership: `groups $USER`.
-4. If the problem persists, check `/etc/dbus-1/system.d/bluetooth.conf` for policy restrictions.
-
----
-
-#### Bluetooth adapter software-blocked
-
-**What it means**
-
-`rfkill` has blocked the adapter (common after suspend/hibernate or on laptops with hardware Bluetooth switches).
-
-**Try**
-
-```bash
-rfkill list bluetooth
-rfkill unblock bluetooth
-bluetoothctl power on
+Run the opt-in firewall helper (`bitchat --repair-firewall`) or allow inbound UDP `41234` and TCP `41235` on your Private network profile:
+```powershell
+netsh advfirewall firewall add rule name="BitChat UDP" protocol=UDP dir=in localport=41234 action=allow profile=private
+netsh advfirewall firewall add rule name="BitChat TCP" protocol=TCP dir=in localport=41235 action=allow profile=private
 ```
 
 ---
 
-#### Linux Firewall blocking LAN
+### Linux — Bluetooth & Firewall
 
-**What it means**
-
-`ufw`, `firewalld`, or `iptables` may drop UDP or TCP traffic on ports 41234 / 41235.
-
-**Try**
-
-**ufw:**
-```bash
-sudo ufw allow 41234/udp comment "BitChat discovery"
-sudo ufw allow 41235/tcp comment "BitChat LAN"
-```
-
-**firewalld:**
-```bash
-sudo firewall-cmd --add-port=41234/udp --permanent
-sudo firewall-cmd --add-port=41235/tcp --permanent
-sudo firewall-cmd --reload
-```
+- **BlueZ not running:** `sudo systemctl enable --now bluetooth && systemctl status bluetooth`
+- **Permission denied:** `sudo usermod -aG bluetooth "$USER"` (log out and back in)
+- **Soft-blocked adapter:** `rfkill unblock bluetooth && bluetoothctl power on`
+- **Firewall blocking LAN:** Allow UDP `41234` and TCP `41235` from your local subnet in `ufw` or `firewalld`.
 
 ---
 
-### macOS — Bluetooth
+### LAN — Peer Discovery & Connectivity
 
----
-
-#### Bluetooth permission denied
-
-**What it means**
-
-macOS has not granted your terminal application access to Bluetooth.
-
-**Try**
-
-1. On first launch a system prompt appears — click **Allow**.
-2. If previously denied: **System Settings → Privacy & Security → Bluetooth** → find your terminal (Terminal.app, iTerm2, Ghostty, etc.) and enable it.
-3. If the app does not appear in the list, try launching BitChat once more to trigger the permission request.
-
----
-
-### LAN — Peer discovery and connectivity
-
----
-
-#### Peer not discovered via LAN
-
-**What it means**
-
-UDP broadcast beacons (port 41234) are not reaching the other node.
-
-**Try**
-
-1. Verify both nodes are on the **same subnet** (e.g. both connected to the same router, not one on Wi-Fi and one on a separate VLAN).
-2. Check whether your router or access point has **client/AP isolation** enabled — this blocks direct broadcast traffic between wireless clients. Disable it in your router's settings if possible.
-3. Check your local firewall on both machines (see Windows/Linux firewall sections above).
-4. VPNs can create virtual network interfaces that intercept or misroute broadcast traffic. Disconnect your VPN and test again.
-5. Run `/scan` to force an active discovery cycle.
-
----
-
-#### TCP connection refused (LAN)
-
-**What it means**
-
-The peer's TCP listener on port 41235 is not accepting connections.
-
-**Error pattern:** `Connection failed: refused`
-
-**Try**
-
-1. Confirm the remote peer has BitChat running and LAN transport is active (`/status`).
-2. Check that port 41235 is not blocked on the remote machine's firewall (see firewall sections above).
-3. Ensure the peer's LAN transport started successfully — if they are using BLE only, they will not be listening on TCP.
-
----
-
-#### Peer discovered but session does not establish
-
-**What it means**
-
-UDP discovery succeeded (you see the peer in the sidebar) but the Noise XX handshake does not complete.
-
-**Try**
-
-1. Confirm both peers are running the same protocol version (check `/status` for version mismatch warnings).
-2. Check for TCP connection issues — try `/connect <ip>:41235` directly.
-3. Ensure neither side is behind a strict NAT or firewall that blocks TCP inbound on port 41235.
-4. Restart BitChat on both ends to clear any stale session state.
-
----
-
-#### LAN peers stop appearing after some time
-
-**What it means**
-
-Peers are pruned from the discovery table after 30 seconds of no beacons. The remote node may have lost network connectivity, changed IP, or exited.
-
-**Try**
-
-1. Verify the remote peer is still running: ask them to type `/status`.
-2. If their IP changed (e.g. DHCP lease renewed), they will re-announce automatically within 30 s.
-3. Run `/scan` to force a discovery refresh.
+- **Peer not discovered:** Ensure both nodes are on the same subnet, router **AP/client isolation** is disabled, VPN virtual adapters aren't intercepting broadcast traffic, and ports UDP `41234` / TCP `41235` are open. Run `/scan` to trigger discovery.
+- **TCP connection refused:** Confirm the remote peer has LAN transport active (`/status`) and inbound TCP `41235` is permitted, or connect explicitly with `/connect <ip>:41235`.
+- **Peers expire after 30 s:** Peers without UDP beacons for 30 s are pruned automatically; run `/scan` or wait for the next beacon.
 
 ---
 
 ## Project Structure
 
 ```
-rust/bitchat-core/
-└── src/            Rust PyO3 extension (_bitchat_core): protocol, fragmentation, framing, mesh
+Cargo.toml                     Rust workspace root (authoritative version: 0.7.0)
+Cargo.lock                     Pinned Rust workspace dependency lockfile
 
-src/bitchat/
-├── _native.py      Rust extension loader and tagged exception mapper
-├── app/            session coordinator, application bootstrap, config
-├── ble/            Bluetooth transport — adapter, scanner, GATT server, connection
-├── network/        LAN transport — UDP discovery, TCP framing, server, adapter
-├── transport/      abstract BaseTransport, BluetoothTransport, OfflineTransport
-├── protocol/       packet encoding/decoding, fragmentation, reassembly, constants
-├── crypto/         Ed25519, X25519, Noise XX, AES-GCM, HKDF, PBKDF2, sessions
-├── mesh/           MeshRouter, PacketDeduplicator, StoreAndForwardQueue
-├── platform/       OS detection, hardware capabilities, Windows startup, uninstaller
-├── commands/       command registry and parser
-├── logging/        rotating file logger and SensitiveDataFilter redaction
-├── storage/        AppConfig, FileConfigStorage, identity persistence & locking
-└── tui/            Textual app, screens (modals), widgets, styles
+rust/
+├── bitchat-core/              Authoritative Rust engine: protocol, crypto, Noise XX,
+│   ├── src/                   BLE (WinRT/BlueZ), LAN (Tokio), mesh, storage, PATH, diagnostics
+│   ├── examples/bench_v070.rs Reproducible --release performance benchmark harness
+│   └── tests/                 Noise oracle, BLE/Noise integration, LAN state accuracy, E2E
+├── bitchat-tui/               Native Rust Ratatui + Crossterm TUI (screens, widgets, themes, mouse/keys)
+├── bitchat-cli/               Standalone `bitchat` binary entry point (--tui, --cli, --configure, --uninstall)
+└── bitchat-fw-helper/         Windows opt-in UAC LAN firewall helper
 
-tests/
-├── ble/            BLE mock backends, adapter, scanner, server, transport tests
-├── crypto/         Ed25519, X25519, Noise XX, AES-GCM, HKDF, PBKDF2, sessions
-├── network/        LAN framing, discovery, connection, adapter tests
-├── protocol/       packet, encoder, decoder, fragmentation, reassembly, security
-├── mesh/           mesh router, deduplication, and rate-limiter tests
-├── unit/           TUI, session coordinator, native core parity, uninstaller, docs
-├── integration/    end-to-end BLE and LAN two-node tests
-├── interoperability/  protocol vector and equivalence tests
-├── e2e/            tiered end-to-end and boundary verification suites
-└── stress/         adversarial high-concurrency stress tests
+packaging/
+├── windows/                   Inno Setup (.iss), MSIX (build_msix.py), assets, WinGet singleton
+├── linux/                     .deb, AppImage, Flatpak, RPM spec, Arch PKGBUILD, Snap, hicolor icons
+└── macos/                     Standalone arm64 archive builder & Homebrew formula (bitchat.rb)
 
-docs/
-├── INDEX.md        central documentation index
-├── ROADMAP.md      7-stage Python-to-Rust architectural migration roadmap
-├── UNINSTALLATION.md  complete Windows, Linux, and Python uninstallation guide
-├── RELEASE_PROCESS.md release engineering and CI/CD packaging guide
-├── protocol/       packet format, message types, routing, fragmentation, compatibility
-├── security/       cryptography, Noise protocol, threat model, data handling
-└── platform/       Windows, Linux, macOS setup guides
+manifests/                     Official Microsoft WinGet multi-file manifests (Java-Mx.BitChat 0.7.0)
+website-src/                   React/Vite + Liquid Glass + Instrument Dials build source
+website/                       Published GitHub Pages static site (incl. performance.html & benchmarks JSON)
+scripts/                       Version-consistency validator (check_versions.py) & diagnostics scripts
+tests/unit/                    Packaging, website, MSIX, and version-consistency validation suites
+docs/                          Architecture, protocol, security, platform guides & v0.7.0 release reports
 ```
 
 ---
 
 ## Uninstallation
 
-BitChat includes a built-in uninstaller that cleans up standalone installs, console-script launchers (`Python3XX\Scripts\bitchat.exe`), shortcuts, and BitChat-owned `PATH` entries:
+BitChat includes a built-in native Rust uninstaller that cleans up binaries, shortcuts, startup registration, and BitChat-managed `PATH` entries:
 
 ```bash
 # Preview what will be removed without modifying the system
@@ -1134,32 +735,29 @@ bitchat --uninstall
 bitchat --uninstall --remove-user-data --yes
 ```
 
-See [`docs/UNINSTALLATION.md`](docs/UNINSTALLATION.md) for full Windows, Linux (`.deb`, `AppImage`, `Flatpak`), and Python (`pip`, `uv`, `pipx`) removal instructions.
+See [`docs/UNINSTALLATION.md`](docs/UNINSTALLATION.md) for full Windows (`.exe`, WinGet, `.msix`), Linux (`.deb`, `AppImage`, `Flatpak`), and macOS removal steps.
 
 ---
 
 ## Development
 
 ```bash
-# Install all Python dependencies and build the editable package
-uv sync --all-groups
+# Build and run the native Rust TUI in debug or release mode
+cargo run -p bitchat-cli
+cargo build --release -p bitchat-cli
 
-# Build the optimized Rust native extension (bitchat._bitchat_core)
-uv run --no-sync maturin develop --release
-
-# Run Rust formatting, clippy, and unit tests
+# Formatting, strict Clippy lints, and full Rust workspace test suite
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --no-default-features -- -D warnings
-cargo test --workspace --no-default-features
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
 
-# Run Python lint, format, type check, and test suite
-uv run --no-sync ruff check .
-uv run --no-sync ruff format --check .
-uv run --no-sync pyright
-uv run --no-sync pytest -q
+# Run reproducible release-mode performance benchmarks
+cargo run --release -p bitchat-core --example bench_v070
+
+# Optional: run repository version-consistency & packaging/website validation suites
+python scripts/check_versions.py --check-runtime
+python -m pytest -q tests/unit/
 ```
-
-**1,425+ Python tests (including golden vectors, upgrade compatibility, `v0.5.0` / `v0.5.1` / `v0.6.0` transition regressions, MSIX packaging checks, and full encrypted DM E2E) plus 99 Rust workspace tests (unit, `snow` Noise XX oracle, `proptest` property, golden-vector, fuzz-corpus regression, Stage 6 & `v0.6.0` live `AsyncSessionRuntime` E2E, standalone `bitchat-cli` binary E2E, and Windows firewall helper)** covering protocol, crypto, BLE mocks, LAN, mesh routing, TUI lifecycle, uninstallation, and documentation consistency.
 
 ---
 
@@ -1168,11 +766,14 @@ uv run --no-sync pytest -q
 - **Documentation Index:** [`docs/INDEX.md`](docs/INDEX.md)
 - **Support & Troubleshooting:** [`SUPPORT.md`](SUPPORT.md)
 - **Rust Migration Roadmap:** [`docs/ROADMAP.md`](docs/ROADMAP.md)
-- **`v0.6.0` Rust-Native Transition, Audit & Acceptance Reports:** [`docs/release/V0.6.0-RELEASE-NOTES.md`](docs/release/V0.6.0-RELEASE-NOTES.md), [`docs/release/PRE-0.7.0-COMPREHENSIVE-ARCHITECTURE-AND-RELIABILITY-AUDIT.md`](docs/release/PRE-0.7.0-COMPREHENSIVE-ARCHITECTURE-AND-RELIABILITY-AUDIT.md), [`docs/release/V0.6.0-IMPLEMENTATION-REPORT.md`](docs/release/V0.6.0-IMPLEMENTATION-REPORT.md), and [`docs/release/V0.6.0-RELEASE-ACCEPTANCE-REPORT.md`](docs/release/V0.6.0-RELEASE-ACCEPTANCE-REPORT.md)
-- **`v0.5.1` Stabilization, Performance & Cross-Platform Verification Reports:** [`docs/release/V0.5.1-RELEASE-NOTES.md`](docs/release/V0.5.1-RELEASE-NOTES.md), [`docs/release/V0.5.1-BASELINE-AUDIT.md`](docs/release/V0.5.1-BASELINE-AUDIT.md), [`docs/release/V0.5.1-IMPLEMENTATION-REPORT.md`](docs/release/V0.5.1-IMPLEMENTATION-REPORT.md), [`docs/release/V0.5.1-CROSS-PLATFORM-VERIFICATION.md`](docs/release/V0.5.1-CROSS-PLATFORM-VERIFICATION.md), and [`docs/release/V0.5.1-PERFORMANCE-REPORT.md`](docs/release/V0.5.1-PERFORMANCE-REPORT.md)
-- **`v0.5.0` Release, Audit, Cleanup & Cross-Platform Reports:** [`docs/release/V0.5.0-RELEASE-NOTES.md`](docs/release/V0.5.0-RELEASE-NOTES.md), [`docs/release/V0.5.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](docs/release/V0.5.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md), [`docs/release/V0.5.0-ENGINEERING-CLEANUP-REPORT.md`](docs/release/V0.5.0-ENGINEERING-CLEANUP-REPORT.md), [`docs/release/V0.5.0-SECURITY-AND-SEVERITY-AUDIT.md`](docs/release/V0.5.0-SECURITY-AND-SEVERITY-AUDIT.md), and [`docs/release/V0.5.0-CROSS-PLATFORM-VERIFICATION.md`](docs/release/V0.5.0-CROSS-PLATFORM-VERIFICATION.md)
-- **`v0.4.2` Historical Reports & Legal Audit:** [`docs/release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](docs/release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md), [`docs/release/V0.4.2-RUST-APPLICATION-LOGIC-MIGRATION.md`](docs/release/V0.4.2-RUST-APPLICATION-LOGIC-MIGRATION.md), [`docs/release/V0.4.2-UI-AND-THEME-REDESIGN-REPORT.md`](docs/release/V0.4.2-UI-AND-THEME-REDESIGN-REPORT.md), and [`docs/legal/V0.4.2-TERMS-PRIVACY-THIRD-PARTY-AUDIT.md`](docs/legal/V0.4.2-TERMS-PRIVACY-THIRD-PARTY-AUDIT.md)
-- **LAN Diagnostics & Historical Release Reports:** [`scripts/diagnostics/windows-lan.ps1`](scripts/diagnostics/windows-lan.ps1) and [`docs/diagnostics/LAN-PACKET-CAPTURE-GUIDE.md`](docs/diagnostics/LAN-PACKET-CAPTURE-GUIDE.md) (previous releases: [`V0.4.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](docs/release/V0.4.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md), [`V0.4.0-RELEASE-NOTES.md`](docs/release/V0.4.0-RELEASE-NOTES.md), [`V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](docs/release/V0.4.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md), [`V0.3.5-RELEASE-NOTES.md`](docs/release/V0.3.5-RELEASE-NOTES.md), [`V0.3.4-RELEASE-NOTES.md`](docs/release/V0.3.4-RELEASE-NOTES.md))
+- **`v0.7.0` Stable Release, Python Retirement, Performance & Acceptance Reports:**
+  - [`docs/release/V0.7.0-RELEASE-NOTES.md`](docs/release/V0.7.0-RELEASE-NOTES.md)
+  - [`docs/release/V0.7.0-PYTHON-RETIREMENT-REPORT.md`](docs/release/V0.7.0-PYTHON-RETIREMENT-REPORT.md)
+  - [`docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md`](docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md)
+  - [`docs/release/V0.7.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](docs/release/V0.7.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md)
+  - [`docs/release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md`](docs/release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md)
+- **Historical Release Reports:** [`v0.6.0`](docs/release/V0.6.0-RELEASE-NOTES.md) · [`v0.5.1`](docs/release/V0.5.1-RELEASE-NOTES.md) · [`v0.5.0`](docs/release/V0.5.0-RELEASE-NOTES.md) · [`v0.4.2`](docs/release/V0.4.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md) · [`v0.4.1`](docs/release/V0.4.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md) · [`v0.4.0`](docs/release/V0.4.0-RELEASE-NOTES.md) · [`CHANGELOG.md`](CHANGELOG.md)
+- **LAN Diagnostics:** [`scripts/diagnostics/windows-lan.ps1`](scripts/diagnostics/windows-lan.ps1) and [`docs/diagnostics/LAN-PACKET-CAPTURE-GUIDE.md`](docs/diagnostics/LAN-PACKET-CAPTURE-GUIDE.md)
 - **Security Policy & Vulnerability Reporting:** [`SECURITY.md`](SECURITY.md) and [`docs/security/THREAT_MODEL.md`](docs/security/THREAT_MODEL.md)
 - **Privacy Policy & Data Handling:** [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md) *(Draft)* and [`docs/security/DATA_HANDLING.md`](docs/security/DATA_HANDLING.md)
 - **Terms of Use:** [`TERMS_OF_USE.md`](TERMS_OF_USE.md) *(Draft)*
@@ -1184,7 +785,7 @@ uv run --no-sync pytest -q
 
 ## Architecture & Reference Lineage
 
-BitChat `v0.5.1` stabilizes and hardens the hybrid **Python/Textual frontend + authoritative Rust backend (`rust/bitchat-core` / `bitchat._bitchat_core`)** architecture built with PyO3, Maturin, and Tokio. Rust is the **sole** production implementation of cryptography, Noise XX sessions, wire protocol encoding/decoding, fragmentation/reassembly, TCP framing, mesh routing, deduplication, rate limiting, peer state, store-and-forward queuing, ACK tracking, native BLE transport (`NativeBleTransportManager` on Windows WinRT and Linux BlueZ), native LAN transport (`NativeLanTransportManager` across Windows, Linux, and macOS), hardened local identity persistence, and core application logic (Connect, Settings, Peers, Commands, System Telemetry, and Shutdown). An experimental native Rust TUI prototype is preserved separately under `prototypes/rust-frontend/` outside production builds; future Stage 7 will introduce an official `Ratatui + Crossterm` native Rust frontend. See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/protocol/COMPATIBILITY.md`](docs/protocol/COMPATIBILITY.md).
+BitChat `v0.7.0` completes the transition from its original Python/Textual and PyO3 hybrid heritage (`bitchat-rustpy`) to a **100% native Rust application** (`rust/bitchat-core`, `rust/bitchat-tui`, `rust/bitchat-cli`, and `rust/bitchat-fw-helper`) with zero Python production runtime dependencies. The repository retains its established GitHub slug (`Java-Mx/bitchat-rustpy`) and wire-protocol compatibility with the BitChat mesh protocol while delivering the entire TUI, cryptography, Noise XX session engine, BLE (WinRT/BlueZ), LAN (Tokio), mesh router, storage, and platform lifecycle natively in Rust. See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/protocol/COMPATIBILITY.md`](docs/protocol/COMPATIBILITY.md).
 
 ---
 

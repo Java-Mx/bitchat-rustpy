@@ -2,9 +2,9 @@
 """BitChat Windows Distributable, Code Signing & WinGet Packaging Builder.
 
 Automates the complete Windows packaging workflow:
-1. Version verification (pyproject.toml vs src/bitchat/__init__.py)
+1. Version verification (root Cargo.toml workspace.package.version)
 2. Official BitChat branding asset & Windows version resource preparation
-3. PyInstaller freeze of BitChat into a self-contained runtime directory
+3. Standalone Rust release build (bitchat.exe + bitchat-fw-helper.exe)
 4. Executable verification (--version, --help, --configure, --startup status)
 5. Optional Authenticode signing of application binary (bitchat.exe)
 6. Inno Setup 6 installer compilation (BitChat-<version>-windows-x64.exe)

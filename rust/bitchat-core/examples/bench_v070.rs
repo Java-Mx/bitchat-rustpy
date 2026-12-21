@@ -83,12 +83,20 @@ fn main() {
     let alice_priv = [0x11u8; 32];
     let bob_priv = [0x22u8; 32];
     let (handshake_us, handshake_ops) = bench_micros(50, 1_000, || {
-        let mut init =
-            NativeNoiseHandshakeState::new_internal(HandshakeRole::Initiator, &alice_priv, None, None)
-                .unwrap();
-        let mut resp =
-            NativeNoiseHandshakeState::new_internal(HandshakeRole::Responder, &bob_priv, None, None)
-                .unwrap();
+        let mut init = NativeNoiseHandshakeState::new_internal(
+            HandshakeRole::Initiator,
+            &alice_priv,
+            None,
+            None,
+        )
+        .unwrap();
+        let mut resp = NativeNoiseHandshakeState::new_internal(
+            HandshakeRole::Responder,
+            &bob_priv,
+            None,
+            None,
+        )
+        .unwrap();
         let m1 = init.write_message_internal(b"").unwrap();
         resp.read_message_internal(&m1).unwrap();
         let m2 = resp.write_message_internal(b"").unwrap();
@@ -114,7 +122,9 @@ fn main() {
     let (mut i_send, _i_recv) = init.get_transport_ciphers_internal().unwrap();
     let (_r_send, mut r_recv) = resp.get_transport_ciphers_internal().unwrap();
     let (aead_us, aead_ops) = bench_micros(500, 20_000, || {
-        let ct = i_send.encrypt_internal(black_box(&payload_220), b"").unwrap();
+        let ct = i_send
+            .encrypt_internal(black_box(&payload_220), b"")
+            .unwrap();
         let pt = r_recv.decrypt_internal(black_box(&ct), b"").unwrap();
         black_box(pt);
     });
@@ -159,8 +169,8 @@ fn main() {
     });
 
     // 7. Mesh Routing Evaluation (single-pass NativeMeshRouter)
-    let mut router = NativeMeshRouter::new(&recipient_id, 7, 10_000, 1000, 300.0, 20_000, 300.0)
-        .unwrap();
+    let mut router =
+        NativeMeshRouter::new(&recipient_id, 7, 10_000, 1000, 300.0, 20_000, 300.0).unwrap();
     let mut rseq = 0u64;
     let (route_us, route_ops) = bench_micros(500, 20_000, || {
         rseq += 1;
@@ -222,8 +232,14 @@ fn main() {
             q_ab.extend(res.outbound_packets);
         }
     }
-    assert_eq!(alice_eng.get_session_state(&bob_pid).as_deref(), Some("established"));
-    assert_eq!(bob_eng.get_session_state(&alice_pid).as_deref(), Some("established"));
+    assert_eq!(
+        alice_eng.get_session_state(&bob_pid).as_deref(),
+        Some("established")
+    );
+    assert_eq!(
+        bob_eng.get_session_state(&alice_pid).as_deref(),
+        Some("established")
+    );
 
     // Pre-generate 2,000 encrypted DM wire frames so we measure pure inbound processing
     let dm_text = "x".repeat(220);

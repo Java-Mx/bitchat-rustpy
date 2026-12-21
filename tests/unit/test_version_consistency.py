@@ -20,10 +20,16 @@ def _load_check_versions_module():
 
 
 def _authoritative_version() -> str:
-    pyproject = tomllib.loads(
-        (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    )
-    return str(pyproject["project"]["version"]).strip()
+    cargo = tomllib.loads((REPO_ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+    return str(cargo["workspace"]["package"]["version"]).strip()
+
+
+def test_python_production_manifests_are_retired() -> None:
+    """v0.7.0 is Rust-only: pyproject.toml, uv.lock, and src/bitchat/*.py must not exist."""
+    assert not (REPO_ROOT / "pyproject.toml").exists()
+    assert not (REPO_ROOT / "uv.lock").exists()
+    src_bitchat = REPO_ROOT / "src" / "bitchat"
+    assert not (src_bitchat.exists() and any(src_bitchat.rglob("*.py")))
 
 
 def test_check_versions_script_passes_full_metadata_and_runtime_gate() -> None:

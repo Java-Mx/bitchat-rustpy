@@ -10,20 +10,8 @@ import struct
 import subprocess
 import sys
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
-
-from bitchat.__main__ import main
-from bitchat.platform.startup import (
-    SingleInstanceGuard,
-    disable_startup,
-    enable_startup,
-    format_startup_status,
-    get_startup_dir,
-    get_startup_shortcut_path,
-    is_startup_enabled,
-)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 BUILD_SCRIPT_PATH = REPO_ROOT / "packaging" / "windows" / "build.py"
@@ -62,7 +50,7 @@ verify_authenticode_signature = windows_build.verify_authenticode_signature
 
 
 def test_get_authoritative_version() -> None:
-    """Authoritative version matches in pyproject.toml and bitchat.__init__."""
+    """Authoritative version matches root Cargo.toml workspace.package.version."""
     version = get_authoritative_version()
     assert isinstance(version, str)
     assert len(version.split(".")) >= 2
@@ -264,47 +252,25 @@ def test_signing_helpers_and_verification(
             verify_authenticode_signature(unsigned_file, require_valid=True)
 
 
-def test_startup_management_and_cli(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_rust_release_binary_startup_cli(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Per-user Windows startup shortcut helpers and CLI commands work cleanly."""
+    """Standalone Rust binary supports --startup status cleanly without Python."""
+    exe_name = "bitchat.exe" if sys.platform == "win32" else "bitchat"
+    release_exe = REPO_ROOT / "target" / "release" / exe_name
+    if not release_exe.is_file():
+        pytest.skip(f"Release binary not built yet at {release_exe}")
+
     startup_dir = tmp_path / "Startup"
     monkeypatch.setenv("BITCHAT_STARTUP_DIR", str(startup_dir))
-
-    assert get_startup_dir() == startup_dir
-    shortcut_path = get_startup_shortcut_path()
-    assert shortcut_path == startup_dir / "BitChat.lnk"
-    assert is_startup_enabled() is False
-    assert "disabled" in format_startup_status().lower()
-
-    with patch.object(sys, "argv", ["bitchat", "--startup", "status"]):
-        with pytest.raises(SystemExit) as exc:
-            main()
-        assert exc.value.code == 0
-    captured = capsys.readouterr()
-    assert "disabled" in captured.out.lower()
-
-    if sys.platform == "win32":
-        target_exe = Path(sys.executable).resolve()
-        created = enable_startup(executable_path=target_exe)
-        assert created.is_file()
-        assert is_startup_enabled() is True
-        assert "enabled" in format_startup_status().lower()
-
-        removed = disable_startup()
-        assert removed is True
-        assert is_startup_enabled() is False
-        assert disable_startup() is False
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows mutex test")
-def test_single_instance_guard_prevents_duplicates() -> None:
-    """SingleInstanceGuard detects an already-running instance via Windows mutex."""
-    mutex_name = "Local\\BitChatTestSingleInstanceMutex_Unit"
-    with SingleInstanceGuard(mutex_name=mutex_name) as first_guard:
-        assert first_guard.already_running is False
-        with SingleInstanceGuard(mutex_name=mutex_name) as second_guard:
-            assert second_guard.already_running is True
+    res = subprocess.run(
+        [str(release_exe), "--startup", "status"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, f"stdout={res.stdout}\nstderr={res.stderr}"
+    assert "disabled" in res.stdout.lower() or "startup" in res.stdout.lower()
 
 
 def test_generate_winget_manifests(

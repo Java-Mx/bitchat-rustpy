@@ -26,17 +26,17 @@ def _load_msix_module():
 
 def test_msix_four_part_version_conversion() -> None:
     mod = _load_msix_module()
-    assert mod.to_msix_four_part_version("0.6.0") == "0.6.0.0"
-    assert mod.to_msix_four_part_version("0.6.0", revision=2) == "0.6.0.2"
+    assert mod.to_msix_four_part_version("0.7.0") == "0.7.0.0"
+    assert mod.to_msix_four_part_version("0.7.0", revision=2) == "0.7.0.2"
     with pytest.raises(ValueError):
-        mod.to_msix_four_part_version("0.6.0-beta")
+        mod.to_msix_four_part_version("0.7.0-beta")
 
 
 def test_msix_store_release_rejects_staging_identity_values() -> None:
     mod = _load_msix_module()
     with pytest.raises(ValueError, match="Partner Center"):
         mod.render_appx_manifest(
-            version="0.6.0",
+            version="0.7.0",
             identity_name=mod.DEFAULT_STAGING_IDENTITY,
             publisher=mod.DEFAULT_STAGING_PUBLISHER,
             publisher_display_name=mod.DEFAULT_STAGING_PUBLISHER_DISPLAY,
@@ -45,7 +45,7 @@ def test_msix_store_release_rejects_staging_identity_values() -> None:
 
     # Real Partner Center format succeeds
     xml_text = mod.render_appx_manifest(
-        version="0.6.0",
+        version="0.7.0",
         identity_name="12345JavaMx.BitChatRustPy",
         publisher="CN=11111111-2222-3333-4444-555555555555",
         publisher_display_name="Java-Mx",

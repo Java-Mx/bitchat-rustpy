@@ -1,13 +1,13 @@
-# BitChat — System Requirements & Feature Status (`v0.6.0`)
+# BitChat — System Requirements & Feature Status (`v0.7.0`)
 
 ## 1. System Overview & Architectural Philosophy
 
-**BitChat** (`bitchat-rustpy` `v0.6.0`) is a peer-to-peer encrypted terminal messenger operating over **Bluetooth Low Energy (BLE)** and **Local Area Network (LAN)** transports. Production installers ship the standalone pure-Rust executable (`rust/bitchat-cli` + `rust/bitchat-core`, zero Python runtime), while legacy Python/Textual tooling remains available for development compatibility ahead of the planned `v0.7.0` native Rust TUI.
+**BitChat** (`bitchat-rustpy` `v0.7.0`) is a peer-to-peer encrypted terminal messenger operating over **Bluetooth Low Energy (BLE)** and **Local Area Network (LAN)** transports. Production installers ship the standalone pure-Rust executable (`rust/bitchat-cli` + `rust/bitchat-core`, zero Python runtime), while legacy Python/Textual tooling remains available for development compatibility ahead of the planned `v0.7.0` native Rust TUI.
 
 ### Core Architectural Principles
 
 1. **Decentralized, Zero-Server Operation:** No central servers, cloud relays, accounts, or telemetry.
-2. **Standalone Rust-Native Architecture (`v0.6.0`):** Protocol-critical binary packet framing, MTU fragmentation, bounded fragment reassembly, SHA-256 packet deduplication, single-pass mesh routing, peer state & collision-safe identity binding, store-and-forward queuing, delivery ACK tracking, cryptography, authoritative Noise XX sessions, native WinRT/BlueZ BLE engines, native Rust/Tokio LAN transport on a single shared Tokio runtime, all six core application-logic domains (`NativeApplicationBackend`), non-blocking `AsyncSessionRuntime`, OS advisory-locked JSON storage, and host platform services execute **solely** in compiled Rust (`rust/bitchat-core` + `rust/bitchat-cli`) with zero CPython in production installers (see [`docs/ROADMAP.md`](ROADMAP.md)).
+2. **Standalone Rust-Native Architecture (`v0.7.0`):** Protocol-critical binary packet framing, MTU fragmentation, bounded fragment reassembly, SHA-256 packet deduplication, single-pass mesh routing, peer state & collision-safe identity binding, store-and-forward queuing, delivery ACK tracking, cryptography, authoritative Noise XX sessions, native WinRT/BlueZ BLE engines, native Rust/Tokio LAN transport on a single shared Tokio runtime, all six core application-logic domains (`NativeApplicationBackend`), non-blocking `AsyncSessionRuntime`, OS advisory-locked JSON storage, and host platform services execute **solely** in compiled Rust (`rust/bitchat-core` + `rust/bitchat-cli`) with zero CPython in production installers (see [`docs/ROADMAP.md`](ROADMAP.md)).
 3. **Strict Layer Isolation:** UI rendering (`bitchat.tui`), session coordination (`bitchat.app`), transport engines (`bitchat.ble`, `bitchat.network`, `bitchat.transport`), mesh routing (`bitchat.mesh`), cryptography (`bitchat.crypto`), and local storage (`bitchat.storage`) communicate through explicit typed interfaces.
 4. **Defensive Resource Bounds:** Every network buffer, fragment reassembly state, deduplication table, store-and-forward queue, and TCP listener enforces strict size, count, and TTL bounds.
 
@@ -17,7 +17,7 @@
 
 ### 2.1 `rust/bitchat-core` (`bitchat._bitchat_core`) & `bitchat.protocol`
 * **Responsibility:** Wire-level binary serialization, deserialization, header validation, MTU-aware packet fragmentation, and bounded fragment reassembly.
-* **Implementation (`v0.6.0`):** Single authoritative Rust core (`rust/bitchat-core/src/`) linked directly by `rust/bitchat-cli` and exposed via fail-closed `src/bitchat/_native.py` for legacy dev bindings. Test-only pure-Python reference implementations live under `tests/support/py_reference/`.
+* **Implementation (`v0.7.0`):** Single authoritative Rust core (`rust/bitchat-core/src/`) linked directly by `rust/bitchat-cli` and exposed via fail-closed `src/bitchat/_native.py` for legacy dev bindings. Test-only pure-Python reference implementations live under `tests/support/py_reference/`.
 
 ### 2.2 `bitchat.mesh`
 * **Responsibility:** Multi-hop flood routing (`MeshRouter`), SHA-256 `[:16]` packet deduplication (`NativePacketDeduplicator` / `PacketDeduplicator`), per-peer rate limiting (`NativePeerRateLimiter`), and bounded Store-and-Forward buffering (`StoreAndForwardQueue`).
@@ -41,7 +41,7 @@
 
 ## 3. Functional Requirements (`FR`)
 
-| ID | Category | Requirement Description | Target Module(s) | Status (`v0.6.0`) |
+| ID | Category | Requirement Description | Target Module(s) | Status (`v0.7.0`) |
 | :--- | :--- | :--- | :--- | :--- |
 | **FR-01** | Protocol | Encode and decode the big-endian `BitchatPacket` header (`FIXED_HEADER_SIZE = 14`, `MINIMUM_PACKET_SIZE = 22`: `version`, `message_type`, `ttl`, `timestamp`, `flags`, `payload_len`, `sender_id`, optional `recipient_id`, `payload`, optional `signature`) and PKCS#7-style block padding. | `rust/bitchat-core`, `bitchat.protocol` | ✅ Implemented |
 | **FR-02** | Protocol | Support all 22 `MessageType` codes (`0x01` Announce through `0x25` HandshakeRequest). | `rust/bitchat-core`, `bitchat.protocol` | ✅ Implemented |
@@ -67,7 +67,7 @@
 
 ## 4. Non-Functional Requirements (`NFR`)
 
-| ID | Category | Requirement Description | Verification Method | Status (`v0.6.0`) |
+| ID | Category | Requirement Description | Verification Method | Status (`v0.7.0`) |
 | :--- | :--- | :--- | :--- | :--- |
 | **NFR-01** | Security | Production cryptographic operations must rely exclusively on audited Rust primitives (`x25519-dalek`, `ed25519-dalek`, `chacha20poly1305`, `aes-gcm`, `hkdf`, `pbkdf2`, `sha2`, `zeroize`) verified against independent test oracles (`snow`, `proptest`, golden vectors); Python `cryptography` is dev/test-only. | Code review, `pip-audit`, `cargo-audit`, `snow` oracle | ✅ Verified |
 | **NFR-02** | Security | Private keys (`LocalIdentity`) must never appear in `__repr__`, `__str__`, exception messages, or `bitchat.log` (`SensitiveDataFilter`). | `tests/unit/test_m5_lifecycle_logging.py`, `tests/crypto/test_identity.py` | ✅ Verified |

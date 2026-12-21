@@ -2,8 +2,8 @@
 """BitChat Linux Packaging Builder.
 
 Automates the complete Linux packaging workflow:
-1. Version verification (pyproject.toml vs src/bitchat/__init__.py)
-2. PyInstaller freeze of BitChat into a self-contained runtime directory (bitchat.spec)
+1. Version verification (root Cargo.toml workspace.package.version)
+2. Standalone Rust release build (cargo build --release -p bitchat-cli)
 3. Executable verification (--version, --help, --configure)
 4. Debian package compilation (.deb)
 5. AppImage compilation (.AppImage)

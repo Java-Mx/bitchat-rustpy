@@ -2,9 +2,9 @@
 """Authoritative version consistency gate across all active BitChat release surfaces.
 
 Validates that every active release manifest, package definition, installer
-script, website metadata file, and (optionally) compiled runtime reports the
-exact same version as ``pyproject.toml`` without false positives on historical
-release records (such as ``v0.4.0`` archives or changelogs).
+script, website metadata file, and (optionally) compiled Rust binary reports
+the exact same version as ``Cargo.toml`` without false positives on historical
+release records (such as ``v0.6.0`` or ``v0.5.x`` archives and changelogs).
 """
 
 from __future__ import annotations
@@ -54,25 +54,17 @@ def _expect_all_regex(rel_path: str, pattern: str, expected: str, label: str) ->
 
 def check_all_versions(*, check_runtime: bool = False) -> str:
     """Validate all active release surfaces and return the authoritative version."""
-    pyproject = tomllib.loads(_read_text("pyproject.toml"))
-    version = str(pyproject["project"]["version"]).strip()
-    if not re.match(r"^\d+\.\d+\.\d+(?:[a-zA-Z0-9._-]*)?$", version):
-        raise AssertionError(f"Invalid version format in pyproject.toml: {version!r}")
-
     cargo = tomllib.loads(_read_text("Cargo.toml"))
-    cargo_version = str(cargo["workspace"]["package"]["version"]).strip()
-    if cargo_version != version:
-        raise AssertionError(
-            f"Cargo.toml workspace version {cargo_version!r} != pyproject.toml {version!r}"
-        )
+    version = str(cargo["workspace"]["package"]["version"]).strip()
+    if not re.match(r"^\d+\.\d+\.\d+(?:[a-zA-Z0-9._-]*)?$", version):
+        raise AssertionError(f"Invalid version format in Cargo.toml: {version!r}")
 
-    # Core Python package version
-    _expect_regex(
-        "src/bitchat/__init__.py",
-        r'^__version__\s*=\s*[\'"]([^\'"]+)[\'"]',
-        version,
-        "__version__",
-    )
+    # Verify zero retired Python production manifests remain at repo root
+    for retired in ("pyproject.toml", "uv.lock"):
+        if (REPO_ROOT / retired).exists():
+            raise AssertionError(
+                f"Retired Python manifest must not exist in Rust-only release: {retired}"
+            )
 
     # Windows Inno Setup script & version resource
     _expect_regex(
@@ -297,6 +289,7 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
     )
     for page in (
         "website/about.html",
+        "website/performance.html",
         "website/privacy.html",
         "website/security.html",
         "website/terms.html",
@@ -307,6 +300,12 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
             r'<span class="brand-badge">v([^<]+)</span>',
             version,
             f"{page} brand-badge",
+        )
+    bench_json_path = f"website/assets/data/benchmarks-v{version}.json"
+    bench_data = json.loads(_read_text(bench_json_path))
+    if bench_data.get("version") != version:
+        raise AssertionError(
+            f"{bench_json_path} version={bench_data.get('version')!r} != {version!r}"
         )
     _expect_regex(
         "docs/RELEASE_PROCESS.md",
@@ -321,9 +320,9 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         )
     _expect_regex(
         "README.md",
-        r"\*\*What's New in `v(\d+\.\d+\.\d+)`:\*\*",
+        r"^## What Changed in `v(\d+\.\d+\.\d+)`",
         version,
-        "README.md What's New release version",
+        "README.md What Changed release heading version",
     )
     _expect_regex(
         "README.md",
@@ -437,9 +436,9 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
     )
     _expect_all_regex(
         "docs/platform/MACOS.md",
-        r"bitchat-([^\s-]+)-cp312-abi3-macosx_11_0_arm64\.whl",
+        r"BitChat-([^\s-]+)-macos-arm64\.tar\.gz",
         version,
-        "docs/platform/MACOS.md arm64 wheel filenames",
+        "docs/platform/MACOS.md arm64 tarball filenames",
     )
     _expect_regex(
         "PRIVACY_POLICY.md",
@@ -659,9 +658,9 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
     )
     _expect_regex(
         "website/assets/js/main.js",
-        r"bitchat (\d+\.\d+\.\d+) matches _bitchat_core",
+        r"bitchat (\d+\.\d+\.\d+) linked directly to bitchat-core",
         version,
-        "website/assets/js/main.js FFI version parity label",
+        "website/assets/js/main.js native core linkage version label",
     )
     web_pkg = json.loads(_read_text("website-src/package.json"))
     if web_pkg.get("version") != version:
@@ -675,9 +674,9 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         "website-src/src/releases.ts FALLBACK_CATALOG version",
     )
 
-    # Lockfile synchronization (Cargo.lock & uv.lock)
+    # Lockfile synchronization (Cargo.lock — all 4 workspace crates)
     cargo_lock = _read_text("Cargo.lock")
-    for crate_name in ("bitchat-core", "bitchat-cli", "bitchat-fw-helper"):
+    for crate_name in ("bitchat-core", "bitchat-tui", "bitchat-cli", "bitchat-fw-helper"):
         crate_match = re.search(
             rf'name = "{re.escape(crate_name)}"\s*\nversion = "([^"]+)"',
             cargo_lock,
@@ -687,52 +686,25 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
             raise AssertionError(
                 f"Cargo.lock {crate_name} version={found!r} != {version!r}"
             )
-    uv_lock = _read_text("uv.lock")
-    uv_match = re.search(r'name = "bitchat"\s*\nversion = "([^"]+)"', uv_lock)
-    if uv_match is None or uv_match.group(1) != version:
-        found = uv_match.group(1) if uv_match else None
-        raise AssertionError(f"uv.lock bitchat version={found!r} != {version!r}")
 
     if check_runtime:
-        import bitchat
-        from bitchat._native import HAS_NATIVE_CORE, _core
-
-        if bitchat.__version__ != version:
+        rust_bin_name = "bitchat.exe" if sys.platform == "win32" else "bitchat"
+        rust_bin = REPO_ROOT / "target" / "release" / rust_bin_name
+        if not rust_bin.is_file():
             raise AssertionError(
-                f"bitchat.__version__={bitchat.__version__!r} != {version!r}"
+                f"Release Rust binary not found at {rust_bin}; build with `cargo build --release -p bitchat-cli`"
             )
-        if not HAS_NATIVE_CORE or _core is None:
-            raise AssertionError("Native Rust core (bitchat._bitchat_core) not loaded")
-        native_ver = str(_core.native_core_version())
-        if native_ver != version:
-            raise AssertionError(
-                f"_bitchat_core.native_core_version()={native_ver!r} != {version!r}"
-            )
-        cli = subprocess.run(
-            [sys.executable, "-m", "bitchat", "--version"],
+        rcli = subprocess.run(
+            [str(rust_bin), "--version"],
             capture_output=True,
             text=True,
             check=False,
         )
-        cli_out = (cli.stdout or cli.stderr).strip()
-        if cli.returncode != 0 or version not in cli_out:
+        rcli_out = (rcli.stdout or rcli.stderr).strip()
+        if rcli.returncode != 0 or version not in rcli_out:
             raise AssertionError(
-                f"CLI --version failed or mismatched: rc={cli.returncode}, out={cli_out!r}"
+                f"Standalone Rust CLI --version failed or mismatched: rc={rcli.returncode}, out={rcli_out!r}"
             )
-        rust_bin_name = "bitchat.exe" if sys.platform == "win32" else "bitchat"
-        rust_bin = REPO_ROOT / "target" / "release" / rust_bin_name
-        if rust_bin.is_file():
-            rcli = subprocess.run(
-                [str(rust_bin), "--version"],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            rcli_out = (rcli.stdout or rcli.stderr).strip()
-            if rcli.returncode != 0 or version not in rcli_out:
-                raise AssertionError(
-                    f"Standalone Rust CLI --version failed or mismatched: rc={rcli.returncode}, out={rcli_out!r}"
-                )
 
     return version
 

@@ -12,7 +12,6 @@ import tarfile
 import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
@@ -43,15 +42,15 @@ build_master_spec.loader.exec_module(linux_build)
 
 
 def test_version_consistency() -> None:
-    """Version matches across pyproject.toml, package __init__, and Linux builder."""
+    """Version matches across root Cargo.toml, Snapcraft, Flatpak, and Linux builder."""
     version = linux_build.get_authoritative_version()
     assert isinstance(version, str)
     assert len(version.split(".")) >= 2
 
-    # Check pyproject.toml
-    with open(REPO_ROOT / "pyproject.toml", "rb") as f:
-        pyproject_ver = tomllib.load(f)["project"]["version"]
-    assert pyproject_ver == version
+    # Check Cargo.toml
+    with open(REPO_ROOT / "Cargo.toml", "rb") as f:
+        cargo_ver = tomllib.load(f)["workspace"]["package"]["version"]
+    assert cargo_ver == version
 
     # Check snapcraft.yaml
     snap_yaml = (LINUX_PKG_DIR / "snap" / "snapcraft.yaml").read_text(encoding="utf-8")
@@ -224,41 +223,49 @@ def test_deb_package_metadata_fields(tmp_path: Path) -> None:
     assert "Section: net" in control_text
 
 
-def test_executable_entry_point_version_and_help(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Application CLI entry point supports --version, --help, and --configure."""
-    from bitchat import __version__
-    from bitchat.__main__ import main
+def test_executable_entry_point_version_and_help() -> None:
+    """Standalone Rust CLI binary supports --version, --help, and --configure."""
+    exe_name = "bitchat.exe" if sys.platform == "win32" else "bitchat"
+    release_exe = REPO_ROOT / "target" / "release" / exe_name
+    if not release_exe.is_file():
+        pytest.skip(f"Release binary not built yet at {release_exe}")
+
+    version = linux_build.get_authoritative_version()
 
     # 1. --version
-    with patch.object(sys, "argv", ["bitchat", "--version"]):
-        with pytest.raises(SystemExit) as exc:
-            main()
-        assert exc.value.code == 0
-        captured = capsys.readouterr()
-        assert __version__ in captured.out or __version__ in captured.err
+    res_ver = subprocess.run(
+        [str(release_exe), "--version"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_ver.returncode == 0
+    assert version in res_ver.stdout or version in res_ver.stderr
 
     # 2. --help
-    with patch.object(sys, "argv", ["bitchat", "--help"]):
-        with pytest.raises(SystemExit) as exc:
-            main()
-        assert exc.value.code == 0
-        captured = capsys.readouterr()
-        assert "BitChat" in captured.out
-        assert "--configure" in captured.out
+    res_help = subprocess.run(
+        [str(release_exe), "--help"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_help.returncode == 0
+    assert "BitChat" in res_help.stdout
+    assert "--configure" in res_help.stdout
 
     # 3. --configure
-    with patch.object(sys, "argv", ["bitchat", "--configure"]):
-        with pytest.raises(SystemExit) as exc:
-            main()
-        assert exc.value.code == 0
-        captured = capsys.readouterr()
-        assert "BitChat Configuration" in captured.out
-        assert "System" in captured.out
-        assert "Bluetooth" in captured.out
-        assert "Network" in captured.out
-        assert "LAN" in captured.out
+    res_cfg = subprocess.run(
+        [str(release_exe), "--configure"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_cfg.returncode == 0
+    assert "System Configuration" in res_cfg.stdout
+    assert "Runtime Engine: Native Rust" in res_cfg.stdout
+    assert "Bluetooth" in res_cfg.stdout
+    assert "Network" in res_cfg.stdout
+    assert "LAN" in res_cfg.stdout
 
 
 HICOLOR_PNG_SIZES: tuple[int, ...] = (16, 22, 24, 32, 48, 64, 128, 256, 512)

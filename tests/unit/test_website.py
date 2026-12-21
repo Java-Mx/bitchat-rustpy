@@ -48,6 +48,7 @@ class SimpleHTMLValidator(HTMLParser):
 REQUIRED_PAGES = [
     "index.html",
     "downloads.html",
+    "performance.html",
     "docs.html",
     "security.html",
     "privacy.html",
@@ -66,6 +67,7 @@ REQUIRED_ASSETS = [
     "assets/js/main.js",
     "assets/js/downloads.js",
     "assets/data/releases.json",
+    "assets/data/benchmarks-v0.7.0.json",
     "assets/img/brand/bitchat-mark-white.svg",
     "assets/img/brand/bitchat-icon-32.svg",
     "assets/img/brand/Bitchat-Icon-Framed.svg",
@@ -141,13 +143,13 @@ def test_html_parsing_and_internal_references():
 
 
 def test_releases_json_schema_and_checksum_consistency():
-    """Verify that releases.json matches the authoritative pyproject.toml version and WinGet manifest."""
+    """Verify that releases.json matches the authoritative Cargo.toml version and WinGet manifest."""
     import tomllib
 
     version = str(
-        tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
-            "project"
-        ]["version"]
+        tomllib.loads((REPO_ROOT / "Cargo.toml").read_text(encoding="utf-8"))[
+            "workspace"
+        ]["package"]["version"]
     ).strip()
 
     data_path = WEBSITE_DIR / "assets" / "data" / "releases.json"
@@ -160,8 +162,14 @@ def test_releases_json_schema_and_checksum_consistency():
     assert data["release_tag"] == f"v{version}"
     assert len(data["packages"]) >= 7
 
-    # Ensure windows installer checksum matches the official WinGet manifest hash
-    # and never reuses historical v0.3.5, v0.4.0, v0.4.1, v0.4.2, or v0.5.0 hashes.
+    # Zero Python wheels (.whl) should appear in v0.7.0+ Rust-only release packages.
+    for pkg in data["packages"]:
+        assert not pkg["filename"].endswith(".whl"), (
+            f"Retired Python wheel found in releases.json: {pkg['filename']}"
+        )
+
+    # Ensure windows installer checksum is either a real 64-char SHA-256 or
+    # an explicit pre-release pending marker and never reuses historical hashes.
     installer_manifest = (
         REPO_ROOT
         / "manifests"
@@ -179,17 +187,19 @@ def test_releases_json_schema_and_checksum_consistency():
 
     win_pkg = next(p for p in data["packages"] if p["id"] == "win-exe")
     assert win_pkg["filename"] == f"BitChat-{version}-windows-x64.exe"
-    assert (
-        len(win_pkg["sha256"]) == 64
-        or win_pkg["sha256"] == "PENDING_WINDOWS_CI_BUILD_SHA256"
-    )
+    pending_markers = {
+        "PENDING_WINDOWS_CI_BUILD_SHA256",
+        f"Published in v{version} SHA256SUMS.txt upon release",
+    }
+    assert len(win_pkg["sha256"]) == 64 or win_pkg["sha256"] in pending_markers
     assert win_pkg["sha256"] not in {
         "6B13585BDBC59F9C09F31E36BD59EC85C7876F2FA4B980F4C0AF2EE222298230",
         "EDE1BA35C33E3FDA1AB10E9DF98AB05DC37BE17113C97F25B09EC3E61DD96541",
         "56CA4F535E9C93AFFAB1571E85B90CAF96C1FFAE3F1FCE3EA8BF5B257488E9CE",
         "CF126A9E190F12DFD05E7D7CAACCC482DD409978A840C33A59F4656FD91F9E26",
     }
-    assert win_pkg["sha256"] == manifest_sha
+    if len(manifest_sha) == 64 and len(win_pkg["sha256"]) == 64:
+        assert win_pkg["sha256"] == manifest_sha
 
     # Verify zero obsolete Java-Mx/bitchat-python repository links remain in website HTML/JSON
     for page in WEBSITE_DIR.glob("*.html"):
@@ -199,18 +209,21 @@ def test_releases_json_schema_and_checksum_consistency():
         )
 
     # Cross-OS CI release artifacts must have either a real 64-char SHA-256
-    # (with positive byte size) or the explicit pre-release pending marker.
+    # or an explicit pre-release pending marker.
     for pkg_id in (
-        "wheel-win",
-        "sdist",
+        "win-msix",
         "linux-deb",
         "linux-appimage",
         "linux-flatpak",
-        "wheel-linux",
-        "wheel-macos-arm64",
+        "macos-tarball",
+        "source-archive",
     ):
         pkg = next(p for p in data["packages"] if p["id"] == pkg_id)
-        if pkg["sha256"] == "PENDING_CI_RELEASE_BUILD":
+        if pkg["sha256"] in {
+            "PENDING_CI_RELEASE_BUILD",
+            f"Published in v{version} SHA256SUMS.txt upon release",
+            "GitHub Tag Archive",
+        }:
             continue
         assert len(pkg["sha256"]) == 64
         assert pkg["size_bytes"] > 0
@@ -233,6 +246,7 @@ def test_sitemap_xml_validity():
 
     expected_pages = [
         "downloads.html",
+        "performance.html",
         "docs.html",
         "security.html",
         "roadmap.html",

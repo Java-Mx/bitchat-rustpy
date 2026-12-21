@@ -27,17 +27,17 @@ LINUX_ICONS_HICOLOR_DIR = REPO_ROOT / "packaging" / "linux" / "icons" / "hicolor
 
 
 def get_authoritative_version() -> str:
-    """Retrieve and verify version from pyproject.toml."""
-    pyproject_file = REPO_ROOT / "pyproject.toml"
-    if not pyproject_file.exists():
-        raise FileNotFoundError(f"pyproject.toml not found at {pyproject_file}")
+    """Retrieve authoritative release version from root Cargo.toml."""
+    cargo_file = REPO_ROOT / "Cargo.toml"
+    if not cargo_file.exists():
+        raise FileNotFoundError(f"Cargo.toml not found at {cargo_file}")
 
-    with open(pyproject_file, "rb") as f:
+    with open(cargo_file, "rb") as f:
         data = tomllib.load(f)
 
-    version = data.get("project", {}).get("version")
+    version = data.get("workspace", {}).get("package", {}).get("version")
     if not version:
-        raise ValueError("Could not find project.version in pyproject.toml")
+        raise ValueError("Could not find workspace.package.version in Cargo.toml")
     return str(version)
 
 

@@ -1,4 +1,4 @@
-# BitChat Development Guide (`v0.6.0`)
+# BitChat Development Guide (`v0.7.0`)
 
 ## 1. Prerequisites & Environment Setup
 
