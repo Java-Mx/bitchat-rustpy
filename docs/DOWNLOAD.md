@@ -15,7 +15,7 @@
 | **Installer Filename** | `BitChat-0.7.1-windows-x64.exe` |
 | **Installer File Size** | 3.26 MB (3,416,479 bytes) |
 | **Release Date** | `2026-12-21` |
-| **SHA-256 Checksum** | `5D746EF9FC6D4578634FEB84C699F724991AF6739FEE17FD339407CC6A318274` |
+| **SHA-256 Checksum** | `32EFDA7AE7308CC795871CD08C90DAD3D9A0021DD8A9D6D8EAF430429B487454` |
 | **Digital Signature Status** | NotSigned — No commercial code-signing certificate configured yet. Do not treat as a Microsoft-verified publisher until a real certificate signature is verified. Always verify the SHA-256 checksum below. |
 | **Official Download URL** | [https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-windows-x64.exe](https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-windows-x64.exe) |
 | **All Releases** | [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) |
@@ -50,7 +50,7 @@ All official release artifacts are available on the [Official GitHub Release (`v
 
 | Platform / Format | Asset Filename | SHA-256 Checksum |
 |---|---|---|
-| **Windows x64 Installer** | `BitChat-0.7.1-windows-x64.exe` | `5D746EF9FC6D4578634FEB84C699F724991AF6739FEE17FD339407CC6A318274` |
+| **Windows x64 Installer** | `BitChat-0.7.1-windows-x64.exe` | `32EFDA7AE7308CC795871CD08C90DAD3D9A0021DD8A9D6D8EAF430429B487454` |
 | **Windows x64 MSIX** | `BitChat-0.7.1-windows-x64.msix` | `839C774C7A8C55232F116D5EA7421AFCB794E0ABD2A161D66F2DAC423E299FE9` |
 | **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.7.1_amd64.deb` | `42BEA5BBD00C4A91A899CB9F26B22DA0DDE13D6F8630F5EF052B1C6D0D216833` |
 | **Linux AppImage (`x86_64`)** | `BitChat-0.7.1-x86_64.AppImage` | `3739D001E0B7C82206D7238C61E5A14FC321C751E91E1E661272761ECA1A1123` |
@@ -66,7 +66,7 @@ After downloading `BitChat-0.7.1-windows-x64.exe`, verify its integrity in Power
 ```powershell
 # 1. Verify SHA-256 Checksum
 Get-FileHash .\BitChat-0.7.1-windows-x64.exe -Algorithm SHA256
-# Expected: 5D746EF9FC6D4578634FEB84C699F724991AF6739FEE17FD339407CC6A318274
+# Expected: 32EFDA7AE7308CC795871CD08C90DAD3D9A0021DD8A9D6D8EAF430429B487454
 
 # 2. Inspect Authenticode Signature
 Get-AuthenticodeSignature .\BitChat-0.7.1-windows-x64.exe | Format-List *

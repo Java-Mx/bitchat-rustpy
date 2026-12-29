@@ -35,7 +35,7 @@ Installers:
     InstallerType: inno
     Scope: user
     InstallerUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-windows-x64.exe
-    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+    InstallerSha256: 32EFDA7AE7308CC795871CD08C90DAD3D9A0021DD8A9D6D8EAF430429B487454
     UpgradeBehavior: install
     InstallerSwitches:
       Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
