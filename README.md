@@ -183,7 +183,7 @@ BitChat `v0.7.1` ships **100% standalone native Rust binaries** — no Python in
 
 > [!NOTE]
 > **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`; historical PRs: `v0.1.0` [#443445](https://github.com/microsoft/winget-pkgs/pull/443445) through `v0.5.0` [#499825](https://github.com/microsoft/winget-pkgs/pull/499825), `v0.5.1` [#506336](https://github.com/microsoft/winget-pkgs/pull/506336), `v0.6.0` [#507284](https://github.com/microsoft/winget-pkgs/pull/507284)).
-> `v0.7.1` WinGet manifests are staged under [`manifests/j/Java-Mx/BitChat/0.7.1/`](manifests/j/Java-Mx/BitChat/0.7.1/) (previous `v0.7.0` merged in [#513048](https://github.com/microsoft/winget-pkgs/pull/513048)) (historical: `v0.6.0` merged in [#507284](https://github.com/microsoft/winget-pkgs/pull/507284), `v0.5.1` in [#506336](https://github.com/microsoft/winget-pkgs/pull/506336), `v0.5.0` in [#499825](https://github.com/microsoft/winget-pkgs/pull/499825)).
+> `v0.7.1` WinGet manifests are validated under [`manifests/j/Java-Mx/BitChat/0.7.1/`](manifests/j/Java-Mx/BitChat/0.7.1/) and submitted upstream in [#520565](https://github.com/microsoft/winget-pkgs/pull/520565) (previous `v0.7.0` merged in [#513048](https://github.com/microsoft/winget-pkgs/pull/513048)) (historical: `v0.6.0` merged in [#507284](https://github.com/microsoft/winget-pkgs/pull/507284), `v0.5.1` in [#506336](https://github.com/microsoft/winget-pkgs/pull/506336), `v0.5.0` in [#499825](https://github.com/microsoft/winget-pkgs/pull/499825)).
 
 ```powershell
 winget install bitchat-rustpy
@@ -406,7 +406,7 @@ Verify that BitChat is discoverable on your `PATH`, runs natively without Python
 
 ```bash
 bitchat --version
-# Expected: bitchat 0.7.0
+# Expected: bitchat 0.7.1
 
 bitchat --help
 # Displays CLI options (--tui, --cli, --configure, --startup, --repair-firewall, --uninstall)
@@ -429,7 +429,7 @@ bitchat --cli
 - **Fix:** Install **App Installer** from the Microsoft Store or from [microsoft/winget-cli Releases](https://github.com/microsoft/winget-cli/releases).
 
 ### 2. Package not found (`Java-Mx.BitChat`)
-- **Cause:** Your local WinGet index may be stale, or the `v0.7.0` WinGet PR is pending merge upstream.
+- **Cause:** Your local WinGet index may be stale, or the `v0.7.1` WinGet PR ([#520565](https://github.com/microsoft/winget-pkgs/pull/520565)) is pending merge upstream.
 - **Fix:** Run `winget source update`, or download `BitChat-0.7.1-windows-x64.exe` directly from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
 
 ### 3. `bitchat` not recognized after installation
@@ -625,7 +625,7 @@ Identity persists to `~/.bitchat/identity.json` (mode `0600` on POSIX; owner-onl
 | **Linux (`x86_64`, BlueZ)** | `.deb` / `AppImage` / `.flatpak` / Cargo | ✓ (BlueZ D-Bus) | ✓ (BlueZ D-Bus) | ✓ (Tokio) | Requires `bluez` + `dbus` daemon; standard user in `bluetooth` group |
 | **macOS 12+ (`arm64` / Intel)** | `arm64` `.tar.gz` / Homebrew / Cargo | ❌ Not implemented | ❌ Not implemented | ✓ (Tokio) | LAN & Offline supported; native Rust CoreBluetooth planned for a future release |
 
-**Verification status:** All local Rust workspace tests (`bitchat-core`, `bitchat-tui`, `bitchat-cli`, `bitchat-fw-helper`), single-host Windows 11 WinRT probes, and packaging/website validation suites pass. Cross-platform GitHub Actions CI builds verify Linux/macOS/Windows packaging, while **physical two-device over-the-air BLE/LAN interoperability remains untested** and explicitly documented in [`docs/release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md`](docs/release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md).
+**Verification status:** All local Rust workspace tests (`bitchat-core`, `bitchat-tui`, `bitchat-cli`, `bitchat-fw-helper`), single-host Windows 11 WinRT probes, `cargo audit`, and packaging/website validation suites pass. Cross-platform GitHub Actions CI builds verify Linux/macOS/Windows packaging, while **physical two-device over-the-air BLE/LAN interoperability remains untested** and explicitly documented in [`docs/release/V0.7.1-RELEASE-ACCEPTANCE-REPORT.md`](docs/release/V0.7.1-RELEASE-ACCEPTANCE-REPORT.md).
 
 ---
 
@@ -690,7 +690,7 @@ netsh advfirewall firewall add rule name="BitChat TCP" protocol=TCP dir=in local
 ## Project Structure
 
 ```
-Cargo.toml                     Rust workspace root (authoritative version: 0.7.0)
+Cargo.toml                     Rust workspace root (authoritative version: 0.7.1)
 Cargo.lock                     Pinned Rust workspace dependency lockfile
 
 rust/
@@ -707,12 +707,12 @@ packaging/
 ├── linux/                     .deb, AppImage, Flatpak, RPM spec, Arch PKGBUILD, Snap, hicolor icons
 └── macos/                     Standalone arm64 archive builder & Homebrew formula (bitchat.rb)
 
-manifests/                     Official Microsoft WinGet multi-file manifests (Java-Mx.BitChat 0.7.0)
+manifests/                     Official Microsoft WinGet multi-file manifests (Java-Mx.BitChat 0.7.1)
 website-src/                   React/Vite + Liquid Glass + Instrument Dials build source
 website/                       Published GitHub Pages static site (incl. performance.html & benchmarks JSON)
 scripts/                       Version-consistency validator (check_versions.py) & diagnostics scripts
 tests/unit/                    Packaging, website, MSIX, and version-consistency validation suites
-docs/                          Architecture, protocol, security, platform guides & v0.7.0 release reports
+docs/                          Architecture, protocol, security, platform guides & v0.7.1 release reports
 ```
 
 ---
@@ -763,7 +763,12 @@ python -m pytest -q tests/unit/
 - **Documentation Index:** [`docs/INDEX.md`](docs/INDEX.md)
 - **Support & Troubleshooting:** [`SUPPORT.md`](SUPPORT.md)
 - **Rust Migration Roadmap:** [`docs/ROADMAP.md`](docs/ROADMAP.md)
-- **`v0.7.0` Stable Release, Python Retirement, Performance & Acceptance Reports:**
+- **`v0.7.1` Update Center, CLI Overhaul, Security Audit & Acceptance Reports:**
+  - [`docs/release/V0.7.1-RELEASE-NOTES.md`](docs/release/V0.7.1-RELEASE-NOTES.md)
+  - [`docs/release/V0.7.1-BASELINE-AUDIT.md`](docs/release/V0.7.1-BASELINE-AUDIT.md)
+  - [`docs/audits/V0.7.1-SECURITY-AND-RELIABILITY-AUDIT.md`](docs/audits/V0.7.1-SECURITY-AND-RELIABILITY-AUDIT.md)
+  - [`docs/release/V0.7.1-RELEASE-ACCEPTANCE-REPORT.md`](docs/release/V0.7.1-RELEASE-ACCEPTANCE-REPORT.md)
+- **`v0.7.0` Stable Release, Python Retirement, Performance & Acceptance Reports (Historical):**
   - [`docs/release/V0.7.0-RELEASE-NOTES.md`](docs/release/V0.7.0-RELEASE-NOTES.md)
   - [`docs/release/V0.7.0-PYTHON-RETIREMENT-REPORT.md`](docs/release/V0.7.0-PYTHON-RETIREMENT-REPORT.md)
   - [`docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md`](docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md)
