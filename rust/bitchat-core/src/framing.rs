@@ -66,6 +66,16 @@ impl NativeStreamFramer {
     }
 
     pub fn feed_vec(&mut self, chunk: &[u8]) -> Result<Vec<Vec<u8>>, CoreError> {
+        let max_buffered = self
+            .max_frame_size
+            .saturating_add(HEADER_SIZE)
+            .saturating_mul(2);
+        if self.buffered_bytes().saturating_add(chunk.len()) > max_buffered {
+            self.clear();
+            return Err(CoreError::framing(format!(
+                "Stream buffer limit exceeded ({max_buffered} bytes); connection state reset"
+            )));
+        }
         if !chunk.is_empty() {
             self.buffer.extend_from_slice(chunk);
         }
@@ -76,7 +86,7 @@ impl NativeStreamFramer {
             let magic = &hdr[0..4];
             if magic != FRAME_MAGIC {
                 let magic_hex = hex_encode_lower(magic);
-                self.compact_if_needed();
+                self.clear();
                 return Err(CoreError::framing(format!(
                     "Invalid frame magic: {magic_hex} (expected 42430100)"
                 )));
@@ -85,7 +95,7 @@ impl NativeStreamFramer {
             let payload_length = u32::from_be_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]) as usize;
             if payload_length > self.max_frame_size {
                 let max_sz = self.max_frame_size;
-                self.compact_if_needed();
+                self.clear();
                 return Err(CoreError::framing(format!(
                     "Frame length {payload_length} exceeds limit of {max_sz}"
                 )));
@@ -117,5 +127,23 @@ mod tests {
         assert_eq!(&f[0..4], b"BC\x01\x00");
         assert_eq!(&f[4..8], &[0, 0, 0, 5]);
         assert_eq!(&f[8..], b"hello");
+    }
+
+    #[test]
+    fn test_buffer_cap_and_error_reset_prevent_memory_amplification() {
+        let mut framer = NativeStreamFramer::new(64);
+        // Oversized chunk (> (64+8)*2 = 144 bytes) must fail closed and reset buffer
+        let flood = vec![0x41u8; 200];
+        assert!(framer.feed_vec(&flood).is_err());
+        assert_eq!(framer.buffered_bytes(), 0);
+
+        // Invalid magic clears internal buffer so recovery is clean
+        assert!(framer.feed_vec(b"XXXX\x00\x00\x00\x01a").is_err());
+        assert_eq!(framer.buffered_bytes(), 0);
+
+        // Valid frame still parses cleanly after reset
+        let valid = encode_frame_vec(b"ok", 64).unwrap();
+        let out = framer.feed_vec(&valid).unwrap();
+        assert_eq!(out, vec![b"ok".to_vec()]);
     }
 }

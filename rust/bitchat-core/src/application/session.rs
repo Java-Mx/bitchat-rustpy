@@ -2481,7 +2481,7 @@ enum SessionActorRequest {
         tokio::sync::oneshot::Sender<CommandExecutionOutcome>,
     ),
     SaveSettings(
-        SettingsSchema,
+        Box<SettingsSchema>,
         tokio::sync::oneshot::Sender<Result<SettingsSchema, CoreError>>,
     ),
     ResetSettingsDefaults(tokio::sync::oneshot::Sender<SettingsSchema>),
@@ -2570,7 +2570,7 @@ impl AsyncSessionRuntime {
                             let _ = reply.send(runtime.execute_command(&input));
                         }
                         SessionActorRequest::SaveSettings(next, reply) => {
-                            let _ = reply.send(runtime.apply_and_save_settings(next));
+                            let _ = reply.send(runtime.apply_and_save_settings(*next));
                         }
                         SessionActorRequest::ResetSettingsDefaults(reply) => {
                             runtime.backend.settings.reset_draft_to_defaults_inner();
@@ -2774,7 +2774,7 @@ impl AsyncSessionRuntime {
     pub async fn save_settings(&self, next: SettingsSchema) -> Result<SettingsSchema, CoreError> {
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.tx
-            .send(SessionActorRequest::SaveSettings(next, tx))
+            .send(SessionActorRequest::SaveSettings(Box::new(next), tx))
             .await
             .map_err(|_| CoreError::lifecycle("Session actor unavailable"))?;
         rx.await

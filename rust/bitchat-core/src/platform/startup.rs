@@ -9,6 +9,47 @@ use serde::{Deserialize, Serialize};
 use crate::errors::CoreError;
 use crate::storage::home_dir;
 
+/// Escape XML special characters for safe macOS LaunchAgent `.plist` generation.
+pub fn escape_xml_text(raw: &str) -> Result<String, CoreError> {
+    if raw.bytes().any(|b| b == 0 || b == b'\r' || b == b'\n') {
+        return Err(CoreError::validation(
+            "Startup executable path contains forbidden control or newline characters",
+        ));
+    }
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            _ => out.push(ch),
+        }
+    }
+    Ok(out)
+}
+
+/// Escape an executable path for safe quoting inside a Linux XDG `.desktop` `Exec=` field.
+pub fn escape_desktop_exec_path(raw: &str) -> Result<String, CoreError> {
+    if raw.bytes().any(|b| b == 0 || b == b'\r' || b == b'\n') {
+        return Err(CoreError::validation(
+            "Startup executable path contains forbidden control or newline characters",
+        ));
+    }
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        match ch {
+            '\\' | '"' | '`' | '$' => {
+                out.push('\\');
+                out.push(ch);
+            }
+            _ => out.push(ch),
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(target_os = "windows")]
 pub const APP_REG_KEY: &str = "Software\\Java-Mx\\BitChat";
 
@@ -169,6 +210,7 @@ pub fn enable_startup(
 
     #[cfg(target_os = "macos")]
     {
+        let safe_exe = escape_xml_text(&exe_str)?;
         let content = format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
              <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
@@ -176,7 +218,7 @@ pub fn enable_startup(
              <dict>\n\
                <key>Label</key><string>io.bitchat.agent</string>\n\
                <key>ProgramArguments</key>\n\
-               <array><string>{exe_str}</string><string>--startup-launch</string></array>\n\
+               <array><string>{safe_exe}</string><string>--startup-launch</string></array>\n\
                <key>RunAtLoad</key><true/>\n\
              </dict>\n\
              </plist>\n"
@@ -191,12 +233,13 @@ pub fn enable_startup(
 
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
+        let safe_exe = escape_desktop_exec_path(&exe_str)?;
         let content = format!(
             "[Desktop Entry]\n\
              Type=Application\n\
              Name=BitChat\n\
              Comment=Decentralized Encrypted Peer-to-Peer Mesh Chat\n\
-             Exec=\"{exe_str}\" --startup-launch\n\
+             Exec=\"{safe_exe}\" --startup-launch\n\
              Terminal=true\n\
              X-GNOME-Autostart-enabled=true\n"
         );
@@ -294,5 +337,21 @@ fn sync_windows_registry_startup_flag(enabled: bool) {
             let _ = RegSetValueExW(hkey, PCWSTR(val_name.as_ptr()), 0, REG_DWORD, Some(&bytes));
             let _ = RegCloseKey(hkey);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_startup_path_escaping_prevents_xml_and_desktop_injection() {
+        let xml = escape_xml_text("/Applications/Bit&Chat <v0.7>/bitchat").unwrap();
+        assert_eq!(xml, "/Applications/Bit&amp;Chat &lt;v0.7&gt;/bitchat");
+        assert!(escape_xml_text("/bad\npath").is_err());
+
+        let desk = escape_desktop_exec_path("/opt/bit\"$chat`/bitchat").unwrap();
+        assert_eq!(desk, "/opt/bit\\\"\\$chat\\`/bitchat");
+        assert!(escape_desktop_exec_path("/bad\r\nExec=evil").is_err());
     }
 }
