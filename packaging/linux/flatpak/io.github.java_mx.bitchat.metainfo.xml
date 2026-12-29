@@ -28,6 +28,11 @@
     <binary>bitchat</binary>
   </provides>
   <releases>
+    <release version="0.7.1" date="2026-12-29">
+      <description>
+        <p>Update Center, CLI Overhaul &amp; Security Hardening (v0.7.1): Adds a native Rust Application Update Center inside Settings and the CLI (with HTTPS-only official GitHub Releases discovery, strict SemVer stable/prerelease filtering, offline ETag caching, SHA-256 + Ed25519 signature verification support, and installation-method-aware upgrade guidance); upgrades the existing CLI with TUI design parity, Essential &amp; Additional settings commands, update/status/peers/diagnostics subcommands, --json/--no-color/NO_COLOR support, terminal escape sanitization, and bounded stdin; hardens TCP stream framing and startup path escaping; and resolves cargo audit advisories (zbus 5.19.1, serde 1.0.230, chrono removal).</p>
+      </description>
+    </release>
     <release version="0.7.0" date="2026-12-21">
       <description>
         <p>Rust-only Stable Release (v0.7.0): Fully native Rust BitChat application with embedded Ratatui/Crossterm TUI and complete retirement of Python production runtime, PyO3 bindings, and PyInstaller bundles. Resolves Windows WinRT GATT Peripheral startup race and Noise XX reliability defects, adds platform-aware PATH and MSIX App Execution Alias integration in Settings, fixes LAN transport active-state reporting so disabled/stopped/error/zero-peer states never report as active, and introduces the theme-adaptable pixel Home screen wordmark.</p>

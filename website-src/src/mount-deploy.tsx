@@ -1283,7 +1283,7 @@ function upgradePerformanceDials() {
   if (!host || host.dataset.glassMounted === 'true') return
   host.dataset.glassMounted = 'true'
   host.setAttribute('data-glass-skip', '')
-  const dataUrl = host.dataset.benchmarksUrl || 'assets/data/benchmarks-v0.7.0.json'
+  const dataUrl = host.dataset.benchmarksUrl || 'assets/data/benchmarks-v0.7.1.json'
   createRoot(host).render(
     <StrictMode>
       <PerformanceDials dataUrl={dataUrl} />

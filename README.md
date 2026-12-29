@@ -40,7 +40,7 @@
 
 <!-- Release, Benchmarks & Community -->
 [![Release](https://img.shields.io/github/v/release/Java-Mx/bitchat-rustpy?display_name=tag&label=Release&color=10B981&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases/latest)
-[![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20v0.7.0-0EA5E9?style=flat-square)](manifests/j/Java-Mx/BitChat/0.7.0/)
+[![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20v0.7.1-0EA5E9?style=flat-square)](manifests/j/Java-Mx/BitChat/0.7.1/)
 [![Benchmarks](https://img.shields.io/badge/Benchmarks-3.25%20MB%20%7C%205.21M%20ops%2Fs-2563EB?style=flat-square)](https://java-mx.github.io/bitchat-rustpy/performance.html)
 [![Downloads](https://img.shields.io/github/downloads/Java-Mx/bitchat-rustpy/total?label=Downloads&color=0EA5E9&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases)
 [![License](https://img.shields.io/github/license/Java-Mx/bitchat-rustpy?label=License&color=2563EB&style=flat-square)](LICENSE)
@@ -59,32 +59,29 @@
 
 </div>
 
-**BitChat** (`v0.7.0 — Stable Release`) is a **100% native Rust** decentralized terminal messenger implementing the [BitChat](https://github.com/vaibhav-mattoo/bitchat-tui) wire protocol, combining an embedded **Ratatui + Crossterm** terminal user interface (`rust/bitchat-tui`) with an authoritative native Rust core (`rust/bitchat-core`) in a single standalone executable. Nodes discover each other over Bluetooth Low Energy or local Wi-Fi (Rust/Tokio LAN runtime), negotiate authenticated Noise XX sessions, and exchange end-to-end encrypted messages across a self-forming multi-hop mesh — with **zero Python runtime**, no servers, and no accounts.
+**BitChat** (`v0.7.1 — Stable Release`) is a **100% native Rust** decentralized terminal messenger implementing the [BitChat](https://github.com/vaibhav-mattoo/bitchat-tui) wire protocol, combining an embedded **Ratatui + Crossterm** terminal user interface (`rust/bitchat-tui`), a **unified native CLI** (`rust/bitchat-cli`), a built-in **Update Center**, and an authoritative native Rust core (`rust/bitchat-core`) in a single standalone executable. Nodes discover each other over Bluetooth Low Energy or local Wi-Fi (Rust/Tokio LAN runtime), negotiate authenticated Noise XX sessions, and exchange end-to-end encrypted messages across a self-forming multi-hop mesh — with **zero Python runtime**, no servers, and no accounts.
 
 ---
 
-## What Changed in `v0.7.0`
+## What Changed in `v0.7.1`
 
-`v0.7.0` completes the multi-stage architectural transition from a Python/Textual + PyO3 hybrid application to a **100% Rust-native desktop terminal application**:
+`v0.7.1` builds on the 100% Rust-native architecture introduced in `v0.7.0` with a built-in Application Update Center, a redesigned CLI with full TUI design parity and settings management, and repository-wide security hardening:
 
-| Area | Before (`v0.5.x` / `v0.6.0`) | Now in `v0.7.0` (Stable Rust-Only) |
+| Area | Before (`v0.7.0`) | Now in `v0.7.1` (Stable Rust-Only) |
 |---|---|---|
-| **Runtime & Distribution** | CPython 3.12+, PyO3/Maturin, PyInstaller bundles (`17.76 MB` in `v0.3.3`), Python `.whl` wheels, `pyproject.toml`, `uv.lock` | **100% Native Rust single executable** (`3.25 MB` Windows x64 `bitchat.exe`, `0` Python DLLs). Retired `src/bitchat/`, `pyproject.toml`, `uv.lock`, PyO3, PyInstaller, and `.whl` artifacts. |
-| **Terminal UI (TUI)** | `v0.5.x`: Python Textual TUI; `v0.6.0`: headless CLI-only standalone binary (no embedded TUI) | **Full embedded Ratatui + Crossterm TUI** (`rust/bitchat-tui`) with complete mouse + keyboard parity, unified button system, modal 8-category Settings, keybinding editor, System Telemetry, Midnight & Platinum Black themes + 5 accents, and theme-adaptable 25×3 pixel-art `BITCHAT` Home logo. |
-| **Windows BLE & Noise XX** | WinRT GATT Peripheral Status 3 startup race, 32-byte vs 35-byte fragment overhead bug, unauthenticated GATT reads, missing ATT stream reassembly | **Hardened Windows WinRT BLE & Noise XX:** fixed GATT startup state machine, corrected 35-byte fragment overhead, added ATT PDU reassembly, hardened empty-payload Noise AEAD validation, role/step enforcement, low-order Curve25519 rejection, established-session DoS protection, TOFU fail-closed ordering, and per-peer unicast notifications. |
-| **LAN Status Accuracy** | Boolean `is_active` could report `LAN Active` even when disabled, stopped, or errored | **Typed `LanTransportPhase` state machine** (`Disabled`, `Stopped`, `Starting`, `Listening`, `DiscoveryOnly`, `Connected`, `Error`) wired across `bitchat-core` and TUI header/status bar/telemetry so status indicators never misreport inactive states. |
-| **PATH Integration** | Manual shell configuration or installer-only PATH edits | **Admin-free platform-aware `Add BitChat to PATH` in Settings:** Windows HKCU `Environment\Path` + `WM_SETTINGCHANGE` broadcast (with read-only App Execution Alias status in MSIX), and `~/.local/bin/bitchat` symlink management on Linux/macOS. |
-| **Packaging & Installers** | Mixed PyInstaller + Python wheels across platforms | **100% Rust-native packages:** Windows Inno Setup `.exe`, WinGet (`Java-Mx.BitChat`), direct-download `.msix`, Linux `.deb` / `.AppImage` / `.flatpak` (+ RPM/Arch/Snap specs), macOS `arm64` standalone `.tar.gz` (+ Homebrew formula). |
-| **Performance & Website** | No reproducible Rust benchmark suite or live performance dashboard | **Reproducible `--release` benchmark harness** (`bench_v070`), raw JSON (`website/assets/data/benchmarks-v0.7.0.json`), and interactive [Performance Dashboard](https://java-mx.github.io/bitchat-rustpy/performance.html). |
+| **Application Update Center** | Manual release checking via GitHub web browser only | **Native Rust Update Center** inside **Settings → Updates** and `bitchat update [check\|status\|download\|notes]`: HTTPS-only official GitHub Releases discovery, strict SemVer stable/prerelease filtering, offline ETag cache, streaming SHA-256 verification against `SHA256SUMS.txt` (+ Ed25519 signature verifier support), symlink/zip-slip guards, sanitized release notes, and install-method-aware guidance (WinGet, Inno Setup, MSIX, `.deb`, AppImage, Flatpak, macOS). |
+| **CLI Experience & Settings** | Minimal flag-only CLI with plain unstyled output and no CLI settings management | **Upgraded CLI sharing the exact TUI design palette** (`Midnight`/`Platinum Black` + 5 accents + 8 deterministic peer colors), strict `NO_COLOR`/`--no-color`/non-TTY handling, strictly valid `--json` output, and full `bitchat settings [list\|get\|set\|reset\|validate]` covering 25 Essential & Additional settings, plus `status`, `peers`, and `diagnostics` subcommands. |
+| **Security & Reliability** | `zbus 5.19.0` (`RUSTSEC-2026-0724`), yanked `serde 1.0.229`, unmaintained `chrono` in TUI, unsanitized CLI REPL output, unbounded stdin read, uncapped TCP stream framer buffer | **Zero known vulnerabilities (`cargo audit` clean):** `zbus 5.19.1`, `serde 1.0.230`, zero-dependency OS local time in TUI, CLI escape-sequence sanitization (`CWE-150`), 16 KiB bounded stdin (`CWE-400`), 2× frame TCP buffer cap + error reset, XML/Desktop startup path escaping, and full security audit ([`V0.7.1-SECURITY-AND-RELIABILITY-AUDIT.md`](docs/audits/V0.7.1-SECURITY-AND-RELIABILITY-AUDIT.md)). |
+| **Documentation & Roadmap** | `docs/ROADMAP.md` still showed `v0.6.0` active and legacy Python references in several active guides | **Modernized Rust-only documentation & roadmap:** updated `docs/ROADMAP.md`, `PRIVACY_POLICY.md`, platform guides, and website to accurately reflect the `v0.7.1` native Rust architecture. |
 
 > [!NOTE]
-> **Honest Verification Scope:** Automated Rust workspace tests (unit, Noise XX `snow` oracle, `proptest`, golden vectors, fuzz-corpus regressions, deterministic BLE/Noise integration harness, LAN state accuracy, TUI UI/state, and standalone CLI E2E), Windows 11 single-host WinRT hardware probes, and all packaging/website validation tests pass locally. **Physical two-device over-the-air BLE/LAN RF interoperability tests** (e.g., Windows ↔ Windows, Windows ↔ Fedora) and **CI-only installer builds** (Inno Setup `.exe`, `.msix`, Linux `.deb`/`.AppImage`/`.flatpak`, macOS `.tar.gz`) remain explicitly tracked as open gates prior to publishing the `v0.7.0` tag. See [`docs/release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md`](docs/release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md).
+> **Honest Verification Scope:** Full Rust workspace verification (`cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo audit`), version-consistency checks, and website production builds pass. Detached Ed25519 release signing (`SHA256SUMS.txt.sig`) is implemented in `bitchat-core::updates` and awaits CI signing-key provisioning (the Update Center honestly displays `SHA-256 Verified (HTTPS Release Checksum)`). Physical two-device over-the-air BLE RF testing remains manual hardware QA. See [`docs/release/V0.7.1-RELEASE-ACCEPTANCE-REPORT.md`](docs/release/V0.7.1-RELEASE-ACCEPTANCE-REPORT.md).
 
 ---
 
 ## Contents
 
-- [What Changed in `v0.7.0`](#what-changed-in-v070)
+- [What Changed in `v0.7.1`](#what-changed-in-v071)
 - [Quick Start](#quick-start)
 - [Installation](#installation)
   - [Windows](#windows)
@@ -136,25 +133,25 @@ bitchat
 
 ### Linux
 
-Download `bitchat_0.7.0_amd64.deb`, `BitChat-0.7.0-x86_64.AppImage`, or `io.github.java_mx.bitchat.flatpak` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases):
+Download `bitchat_0.7.1_amd64.deb`, `BitChat-0.7.1-x86_64.AppImage`, or `io.github.java_mx.bitchat.flatpak` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases):
 
 ```bash
 # Debian / Ubuntu:
-sudo apt install ./bitchat_0.7.0_amd64.deb
+sudo apt install ./bitchat_0.7.1_amd64.deb
 bitchat
 
 # Or Universal Portable AppImage:
-chmod +x BitChat-0.7.0-x86_64.AppImage
-./BitChat-0.7.0-x86_64.AppImage
+chmod +x BitChat-0.7.1-x86_64.AppImage
+./BitChat-0.7.1-x86_64.AppImage
 ```
 
 ### macOS (Apple Silicon)
 
-Download `BitChat-0.7.0-macos-arm64.tar.gz` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases):
+Download `BitChat-0.7.1-macos-arm64.tar.gz` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases):
 
 ```bash
-tar -xzf BitChat-0.7.0-macos-arm64.tar.gz
-./BitChat-0.7.0-macos-arm64/bitchat
+tar -xzf BitChat-0.7.1-macos-arm64.tar.gz
+./BitChat-0.7.1-macos-arm64/bitchat
 ```
 
 ### From Source (All Platforms — Rust 1.85+)
@@ -170,7 +167,7 @@ cargo build --release -p bitchat-cli
 
 ## Installation
 
-BitChat `v0.7.0` ships **100% standalone native Rust binaries** — no Python interpreter, virtual environment, `pip`, or `uv` is required on any platform:
+BitChat `v0.7.1` ships **100% standalone native Rust binaries** — no Python interpreter, virtual environment, `pip`, or `uv` is required on any platform:
 
 - **Windows (`x64`):** Standalone Inno Setup `.exe` installer, Microsoft WinGet (`Java-Mx.BitChat`), or direct-download `.msix` package.
 - **Linux (`x86_64`):** Native `.deb` (Debian/Ubuntu), portable `.AppImage`, sandboxed `.flatpak`, plus Fedora RPM / Arch PKGBUILD / Snapcraft specifications.
@@ -186,7 +183,7 @@ BitChat `v0.7.0` ships **100% standalone native Rust binaries** — no Python in
 
 > [!NOTE]
 > **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`; historical PRs: `v0.1.0` [#443445](https://github.com/microsoft/winget-pkgs/pull/443445) through `v0.5.0` [#499825](https://github.com/microsoft/winget-pkgs/pull/499825), `v0.5.1` [#506336](https://github.com/microsoft/winget-pkgs/pull/506336), `v0.6.0` [#507284](https://github.com/microsoft/winget-pkgs/pull/507284)).
-> `v0.7.0` WinGet manifests are validated under [`manifests/j/Java-Mx/BitChat/0.7.0/`](manifests/j/Java-Mx/BitChat/0.7.0/) and submitted upstream in [#513048](https://github.com/microsoft/winget-pkgs/pull/513048) (historical: `v0.6.0` merged in [#507284](https://github.com/microsoft/winget-pkgs/pull/507284), `v0.5.1` in [#506336](https://github.com/microsoft/winget-pkgs/pull/506336), `v0.5.0` in [#499825](https://github.com/microsoft/winget-pkgs/pull/499825)).
+> `v0.7.1` WinGet manifests are staged under [`manifests/j/Java-Mx/BitChat/0.7.1/`](manifests/j/Java-Mx/BitChat/0.7.1/) (previous `v0.7.0` merged in [#513048](https://github.com/microsoft/winget-pkgs/pull/513048)) (historical: `v0.6.0` merged in [#507284](https://github.com/microsoft/winget-pkgs/pull/507284), `v0.5.1` in [#506336](https://github.com/microsoft/winget-pkgs/pull/506336), `v0.5.0` in [#499825](https://github.com/microsoft/winget-pkgs/pull/499825)).
 
 ```powershell
 winget install bitchat-rustpy
@@ -196,7 +193,7 @@ winget install --id Java-Mx.BitChat --exact
 
 To install directly from this repository's verified local manifest:
 ```powershell
-winget install --manifest manifests/j/Java-Mx/BitChat/0.7.0/
+winget install --manifest manifests/j/Java-Mx/BitChat/0.7.1/
 ```
 
 **Upgrade & Uninstall:**
@@ -207,12 +204,12 @@ winget uninstall --id Java-Mx.BitChat --exact
 
 #### GitHub Release Installer (`.exe`)
 
-The self-contained Windows executable installer (`BitChat-0.7.0-windows-x64.exe`) packages the 100% native Rust BitChat executable (`bitchat.exe` with embedded Ratatui TUI, `3.25 MB`, zero Python) and opt-in firewall helper (`bitchat-fw-helper.exe`) into a least-privilege setup program. No Python, Git, Rust, or Administrator privileges are required (firewall configuration is strictly opt-in and never triggers automatic UAC).
+The self-contained Windows executable installer (`BitChat-0.7.1-windows-x64.exe`) packages the 100% native Rust BitChat executable (`bitchat.exe` with embedded Ratatui TUI, `3.25 MB`, zero Python) and opt-in firewall helper (`bitchat-fw-helper.exe`) into a least-privilege setup program. No Python, Git, Rust, or Administrator privileges are required (firewall configuration is strictly opt-in and never triggers automatic UAC).
 
-1. Download `BitChat-0.7.0-windows-x64.exe` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) (see [`docs/DOWNLOAD.md`](docs/DOWNLOAD.md) and [`docs/platform/WINDOWS.md`](docs/platform/WINDOWS.md)).
+1. Download `BitChat-0.7.1-windows-x64.exe` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) (see [`docs/DOWNLOAD.md`](docs/DOWNLOAD.md) and [`docs/platform/WINDOWS.md`](docs/platform/WINDOWS.md)).
 2. Verify the SHA-256 checksum in PowerShell:
    ```powershell
-   Get-FileHash .\BitChat-0.7.0-windows-x64.exe -Algorithm SHA256
+   Get-FileHash .\BitChat-0.7.1-windows-x64.exe -Algorithm SHA256
    ```
 3. Run the installer. The setup wizard presents the [Terms of Use](TERMS_OF_USE.md) and [Privacy Policy](PRIVACY_POLICY.md), defaults to user-scope installation (`%LOCALAPPDATA%\Programs\BitChat`), and lets you configure Desktop/Start Menu shortcuts, user `PATH` integration, post-install launch, and optional per-user Windows sign-in startup.
 4. Open a **new** PowerShell or Windows Terminal window (or toggle **Add BitChat to PATH** anytime in Settings `F3` → About & Diagnostics) and launch:
@@ -227,10 +224,10 @@ The self-contained Windows executable installer (`BitChat-0.7.0-windows-x64.exe`
 
 #### Windows MSIX Package (`.msix`)
 
-BitChat also publishes a standard-user Rust-only MSIX package (`BitChat-0.7.0-windows-x64.msix`) with an App Execution Alias (`bitchat.exe`), zero Python runtime, and no elevated helpers inside the package:
+BitChat also publishes a standard-user Rust-only MSIX package (`BitChat-0.7.1-windows-x64.msix`) with an App Execution Alias (`bitchat.exe`), zero Python runtime, and no elevated helpers inside the package:
 
 ```powershell
-Add-AppxPackage .\BitChat-0.7.0-windows-x64.msix
+Add-AppxPackage .\BitChat-0.7.1-windows-x64.msix
 bitchat
 ```
 
@@ -268,17 +265,17 @@ bitchat
 
 ### Linux
 
-BitChat `v0.7.0` ships 100% standalone native Rust Linux binaries with embedded Ratatui TUI, native BlueZ D-Bus BLE (`bluer`), and Tokio LAN engines. No Python, `pip`, `uv`, or Rust toolchain is needed to run the prebuilt packages.
+BitChat `v0.7.1` ships 100% standalone native Rust Linux binaries with embedded Ratatui TUI, native BlueZ D-Bus BLE (`bluer`), and Tokio LAN engines. No Python, `pip`, `uv`, or Rust toolchain is needed to run the prebuilt packages.
 
 #### Debian / Ubuntu (`.deb`)
 
 Primary native package for Debian 12+, Ubuntu 22.04+, Linux Mint, Pop!_OS, and derivatives. Installs the standalone Rust binary to `/usr/lib/bitchat`, registers `/usr/bin/bitchat`, and installs complete hicolor icons (`16px`–`512px` + `scalable` SVG) and desktop launcher.
 
-1. Download `bitchat_0.7.0_amd64.deb` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
+1. Download `bitchat_0.7.1_amd64.deb` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
 2. Verify checksum and install via `apt`:
    ```bash
-   sha256sum -c bitchat_0.7.0_amd64.deb.sha256
-   sudo apt install ./bitchat_0.7.0_amd64.deb
+   sha256sum -c bitchat_0.7.1_amd64.deb.sha256
+   sudo apt install ./bitchat_0.7.1_amd64.deb
    ```
 3. Launch as a standard user (never run `sudo bitchat`):
    ```bash
@@ -296,9 +293,9 @@ Primary native package for Debian 12+, Ubuntu 22.04+, Linux Mint, Pop!_OS, and d
 Self-contained Rust-only portable executable for modern x86_64 Linux distributions (Ubuntu 24.04 / glibc 2.39+):
 
 ```bash
-sha256sum -c BitChat-0.7.0-x86_64.AppImage.sha256
-chmod +x BitChat-0.7.0-x86_64.AppImage
-./BitChat-0.7.0-x86_64.AppImage
+sha256sum -c BitChat-0.7.1-x86_64.AppImage.sha256
+chmod +x BitChat-0.7.1-x86_64.AppImage
+./BitChat-0.7.1-x86_64.AppImage
 ```
 
 #### Flatpak (`Flathub`)
@@ -377,17 +374,17 @@ sudo firewall-cmd --reload
 
 ### macOS
 
-BitChat `v0.7.0` provides a standalone Rust-only Apple Silicon (`arm64`) archive (`BitChat-0.7.0-macos-arm64.tar.gz`) and Homebrew formula (`packaging/macos/bitchat.rb`), supporting **LAN / Wi-Fi** and **Offline** transports with the full native Ratatui TUI.
+BitChat `v0.7.1` provides a standalone Rust-only Apple Silicon (`arm64`) archive (`BitChat-0.7.1-macos-arm64.tar.gz`) and Homebrew formula (`packaging/macos/bitchat.rb`), supporting **LAN / Wi-Fi** and **Offline** transports with the full native Ratatui TUI.
 
 > [!IMPORTANT]
-> **macOS BLE Status in `v0.7.0`:** Native Rust CoreBluetooth Central and Peripheral bindings are **not yet implemented** in `v0.7.0`. LAN (UDP `41234` + TCP `41235`) and Offline modes work natively on macOS. See [`docs/platform/MACOS.md`](docs/platform/MACOS.md).
+> **macOS BLE Status in `v0.7.1`:** Native Rust CoreBluetooth Central and Peripheral bindings are **not yet implemented** in `v0.7.1`. LAN (UDP `41234` + TCP `41235`) and Offline modes work natively on macOS. See [`docs/platform/MACOS.md`](docs/platform/MACOS.md).
 
 #### Prebuilt Archive (`arm64`)
 
 ```bash
-tar -xzf BitChat-0.7.0-macos-arm64.tar.gz
-./BitChat-0.7.0-macos-arm64/bitchat --version
-./BitChat-0.7.0-macos-arm64/bitchat
+tar -xzf BitChat-0.7.1-macos-arm64.tar.gz
+./BitChat-0.7.1-macos-arm64/bitchat --version
+./BitChat-0.7.1-macos-arm64/bitchat
 ```
 
 #### Build from Source (macOS — Apple Silicon & Intel)
@@ -433,7 +430,7 @@ bitchat --cli
 
 ### 2. Package not found (`Java-Mx.BitChat`)
 - **Cause:** Your local WinGet index may be stale, or the `v0.7.0` WinGet PR is pending merge upstream.
-- **Fix:** Run `winget source update`, or download `BitChat-0.7.0-windows-x64.exe` directly from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
+- **Fix:** Run `winget source update`, or download `BitChat-0.7.1-windows-x64.exe` directly from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases).
 
 ### 3. `bitchat` not recognized after installation
 - **Cause:** Existing terminal windows keep their old `PATH` snapshot, or BitChat was run directly from a portable folder without registering `PATH`.
@@ -446,7 +443,7 @@ bitchat --cli
 
 ### 4. Windows SmartScreen Warning
 - **Cause:** BitChat is an open-source project without a commercial EV Authenticode certificate, so Windows SmartScreen may show "Windows protected your PC / Unknown Publisher".
-- **Fix:** Verify the installer's SHA-256 hash against `SHA256SUMS.txt` using `Get-FileHash .\BitChat-0.7.0-windows-x64.exe -Algorithm SHA256`, then click **More info → Run anyway**.
+- **Fix:** Verify the installer's SHA-256 hash against `SHA256SUMS.txt` using `Get-FileHash .\BitChat-0.7.1-windows-x64.exe -Algorithm SHA256`, then click **More info → Run anyway**.
 
 ### 5. Firewall & Bluetooth Permissions
 - **Cause:** Windows Defender Firewall blocked inbound UDP `41234` / TCP `41235` or Bluetooth is off.

@@ -1,6 +1,6 @@
 # BitChat Documentation Index
 
-Welcome to the central documentation index for **BitChat** (`v0.7.0`), a 100% native Rust peer-to-peer encrypted terminal messenger (`rust/bitchat-cli` + `rust/bitchat-tui` + `rust/bitchat-core`, zero Python runtime) over Bluetooth Low Energy (BLE) and Local Area Network (LAN) transports.
+Welcome to the central documentation index for **BitChat** (`v0.7.1`), a 100% native Rust peer-to-peer encrypted terminal messenger (`rust/bitchat-cli` + `rust/bitchat-tui` + `rust/bitchat-core`, zero Python runtime) over Bluetooth Low Energy (BLE) and Local Area Network (LAN) transports.
 
 ---
 
@@ -9,11 +9,11 @@ Welcome to the central documentation index for **BitChat** (`v0.7.0`), a 100% na
 | Document | Description |
 | :--- | :--- |
 | [`README.md`](../README.md) | Project overview, feature highlights, quick-start installation, TUI/CLI usage, and architecture summary. |
-| [`docs/DOWNLOAD.md`](DOWNLOAD.md) | Official download links, SHA-256 verification instructions, and package formats for `v0.7.0`. |
+| [`docs/DOWNLOAD.md`](DOWNLOAD.md) | Official download links, SHA-256 verification instructions, and package formats for `v0.7.1`. |
 | [`docs/UNINSTALLATION.md`](UNINSTALLATION.md) | Complete guide to uninstalling BitChat across Windows, Linux, and Python environments (`pip`, `uv`, `pipx`), including `PATH` cleanup and optional user-data removal. |
 | [`SUPPORT.md`](../SUPPORT.md) | Diagnostic commands (`bitchat --configure`), log file locations, troubleshooting steps, and how to get help. |
-| [`Screenshot.md`](../Screenshot.md) | Visual gallery of the BitChat Textual Terminal UI (Home Screen, Chat Screen, Settings, Connection Modal, Help). |
-| [`CHANGELOG.md`](../CHANGELOG.md) | Chronological release history and detailed changelog through `v0.7.0`. |
+| [`Screenshot.md`](../Screenshot.md) | Visual gallery of the BitChat Terminal UI (Home Screen, Chat Screen, Settings, Connection Modal, Help). |
+| [`CHANGELOG.md`](../CHANGELOG.md) | Chronological release history and detailed changelog through `v0.7.1`. |
 
 ---
 
@@ -32,14 +32,14 @@ Welcome to the central documentation index for **BitChat** (`v0.7.0`), a 100% na
 | Document | Description |
 | :--- | :--- |
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) | 100% native Rust (`bitchat-cli`, `bitchat-tui`, `bitchat-core`, `bitchat-fw-helper`) system architecture, layer boundaries, Tokio runtime model, and component design. |
-| [`docs/ROADMAP.md`](ROADMAP.md) | Reconciled roadmap through `v0.7.0` (Rust-only Stable Release with native Ratatui + Crossterm TUI and complete Python production retirement). |
-| [`docs/release/V0.7.0-RELEASE-NOTES.md`](release/V0.7.0-RELEASE-NOTES.md) | Release notes for `v0.7.0` — Rust-Only Stable Release. |
-| [`docs/release/V0.7.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/V0.7.0-IMPLEMENTATION-AND-VERIFICATION-REPORT.md) | Complete `v0.7.0` implementation, BLE/LAN/PATH fixes, and verification report. |
-| [`docs/release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md`](release/V0.7.0-RELEASE-ACCEPTANCE-REPORT.md) | Gate-by-gate release acceptance report for `v0.7.0` distinguishing automated tests, single-host probes, unverified two-device RF tests, CI builds, and publication status. |
-| [`docs/release/V0.7.0-PYTHON-RETIREMENT-REPORT.md`](release/V0.7.0-PYTHON-RETIREMENT-REPORT.md) | Complete inventory of retired Python production components and retained build/validation scripts. |
-| [`docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md`](release/V0.7.0-PERFORMANCE-METHODOLOGY.md) | Reproducible release-mode Rust benchmark methodology, hardware environment, and cited historical baselines. |
+| [`docs/ROADMAP.md`](ROADMAP.md) | Reconciled roadmap through `v0.7.1` (Rust-only Stable Release with native Ratatui + Crossterm TUI and complete Python production retirement). |
+| [`docs/release/V0.7.1-RELEASE-NOTES.md`](release/V0.7.1-RELEASE-NOTES.md) | Release notes for `v0.7.1` — Rust-Only Stable Release. |
+| [`docs/release/V0.7.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/V0.7.1-IMPLEMENTATION-AND-VERIFICATION-REPORT.md) | Complete `v0.7.1` implementation, BLE/LAN/PATH fixes, and verification report. |
+| [`docs/release/V0.7.1-RELEASE-ACCEPTANCE-REPORT.md`](release/V0.7.1-RELEASE-ACCEPTANCE-REPORT.md) | Gate-by-gate release acceptance report for `v0.7.1` distinguishing automated tests, single-host probes, unverified two-device RF tests, CI builds, and publication status. |
+| [`docs/release/V0.7.1-PYTHON-RETIREMENT-REPORT.md`](release/V0.7.1-PYTHON-RETIREMENT-REPORT.md) | Complete inventory of retired Python production components and retained build/validation scripts. |
+| [`docs/release/V0.7.1-PERFORMANCE-METHODOLOGY.md`](release/V0.7.1-PERFORMANCE-METHODOLOGY.md) | Reproducible release-mode Rust benchmark methodology, hardware environment, and cited historical baselines. |
 | [`docs/audits/WINDOWS-BLE-NOISE-RELIABILITY-AUDIT.md`](audits/WINDOWS-BLE-NOISE-RELIABILITY-AUDIT.md) | Windows WinRT GATT Peripheral & Noise XX reliability investigation and remediation evidence. |
-| [`docs/release/PRE-0.7.0-COMPREHENSIVE-ARCHITECTURE-AND-RELIABILITY-AUDIT.md`](release/PRE-0.7.0-COMPREHENSIVE-ARCHITECTURE-AND-RELIABILITY-AUDIT.md) | Pre-0.7.0 comprehensive architecture, Python-dependency elimination, reliability, and distribution audit. |
+| [`docs/release/PRE-0.7.1-COMPREHENSIVE-ARCHITECTURE-AND-RELIABILITY-AUDIT.md`](release/PRE-0.7.1-COMPREHENSIVE-ARCHITECTURE-AND-RELIABILITY-AUDIT.md) | Pre-0.7.1 comprehensive architecture, Python-dependency elimination, reliability, and distribution audit. |
 | [`docs/release/V0.6.0-RELEASE-NOTES.md`](release/V0.6.0-RELEASE-NOTES.md) | Release notes for `v0.6.0` covering the standalone Rust `bitchat-cli` binary, shared Tokio runtime, OS advisory locking, BLE MTU fragmentation, host services, and Python-free installers. |
 | [`docs/release/V0.6.0-IMPLEMENTATION-REPORT.md`](release/V0.6.0-IMPLEMENTATION-REPORT.md) | Complete `v0.6.0` audit-to-implementation traceability report and regression test matrix. |
 | [`docs/release/V0.6.0-RELEASE-ACCEPTANCE-REPORT.md`](release/V0.6.0-RELEASE-ACCEPTANCE-REPORT.md) | Gate-by-gate release acceptance report for `v0.6.0` distinguishing verified CI/local evidence from unverified physical hardware and Store certification gates. |
@@ -64,7 +64,7 @@ Welcome to the central documentation index for **BitChat** (`v0.7.0`), a 100% na
 | [`docs/release/V0.3.4-RELEASE-NOTES.md`](release/V0.3.4-RELEASE-NOTES.md) | Historical release notes for `v0.3.4` (Phase 2.2) with verified cross-platform SHA-256 checksums. |
 | [`docs/release/V0.3.4-RUST-MIGRATION-PERFORMANCE-AND-SECURITY-IMPACT.md`](release/V0.3.4-RUST-MIGRATION-PERFORMANCE-AND-SECURITY-IMPACT.md) | Detailed `v0.3.2 → v0.3.4` Rust migration impact report with measured benchmarks, FFI/memory analysis, and security evidence. |
 | [`docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md`](release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md) | Historical Phase 2.2 audit, implementation record, anti-pattern audit, and release verification evidence. |
-| [`docs/REQUIREMENTS.md`](REQUIREMENTS.md) | Functional (`FR-*`) and Non-Functional (`NFR-*`) requirements matrix with current `v0.7.0` implementation status. |
+| [`docs/REQUIREMENTS.md`](REQUIREMENTS.md) | Functional (`FR-*`) and Non-Functional (`NFR-*`) requirements matrix with current `v0.7.1` implementation status. |
 | [`docs/DEVELOPMENT.md`](DEVELOPMENT.md) | Developer environment setup (`uv`, Rust `cargo`, `maturin`), testing, linting, benchmarking, and debugging guide. |
 | [`docs/RELEASE_PROCESS.md`](RELEASE_PROCESS.md) | Release engineering workflow, version synchronization checklist, CI/CD pipelines, packaging scripts, and artifact verification. |
 
@@ -79,7 +79,7 @@ Welcome to the central documentation index for **BitChat** (`v0.7.0`), a 100% na
 | [`docs/protocol/MESSAGE_TYPES.md`](protocol/MESSAGE_TYPES.md) | Complete specification of the protocol `MessageType` codes (`0x01`–`0x25`) and their inner payload formats. |
 | [`docs/protocol/FRAGMENTATION.md`](protocol/FRAGMENTATION.md) | MTU-aware packet fragmentation (`> 500` bytes), 13-byte fragment headers, inter-fragment pacing, and bounded reassembly (`NativeFragmentReassembler`). |
 | [`docs/protocol/ROUTING.md`](protocol/ROUTING.md) | Multi-hop flood routing, TTL bounds, SHA-256 deduplication cache (`NativePacketDeduplicator`), peer rate limiting (`NativePeerRateLimiter`), and Store-and-Forward buffering (`StoreAndForwardQueue`). |
-| [`docs/protocol/COMPATIBILITY.md`](protocol/COMPATIBILITY.md) | Interoperability status between BitChat RustPy (`v0.7.0`) and external BitChat reference implementations (`bitchat-tui`), including controlled legacy peer-ID compatibility. |
+| [`docs/protocol/COMPATIBILITY.md`](protocol/COMPATIBILITY.md) | Interoperability status between BitChat RustPy (`v0.7.1`) and external BitChat reference implementations (`bitchat-tui`), including controlled legacy peer-ID compatibility. |
 
 ---
 

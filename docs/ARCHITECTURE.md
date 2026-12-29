@@ -2,14 +2,14 @@
 
 BitChat RustPy follows a strict layered architecture to maintain separation of concerns and testability.
 
-## Layered Architecture (`v0.7.0` — 100% Native Rust)
+## Layered Architecture (`v0.7.1` — 100% Native Rust)
 
 ```
-Native Rust TUI (Ratatui + Crossterm — rust/bitchat-tui) / CLI (rust/bitchat-cli)
- ↓  (bounded in-process Tokio mpsc channels — zero FFI / zero Python)
-AsyncSessionRuntime & NativeSessionRuntime (rust/bitchat-core/src/application/session.rs)
+Native Rust TUI (Ratatui + Crossterm — rust/bitchat-tui) / Unified CLI (rust/bitchat-cli)
+ ↓  (bounded in-process Tokio mpsc channels & typed core services — zero Python)
+AsyncSessionRuntime, NativeSessionRuntime & UpdateService (rust/bitchat-core/src/{application,updates}/)
  ↓
-Application Domains & Mesh Protocol Engine (rust/bitchat-core/src/{engine,mesh,noise,crypto,protocol,fragmentation,framing,settings,peers,commands,connect,telemetry,storage}.rs)
+Application Domains & Mesh Protocol Engine (rust/bitchat-core/src/{engine,mesh,noise,crypto,protocol,fragmentation,framing,settings,peers,commands,connect,telemetry,storage,platform}.rs)
  ↓
 Independent Native Transport Drivers (Shared Tokio Runtime — rust/bitchat-core/src/runtime.rs)
  ├── Bluetooth Low Energy (Windows WinRT GATT Central+Peripheral / Linux BlueZ D-Bus / macOS capability probe)
@@ -19,7 +19,7 @@ Independent Native Transport Drivers (Shared Tokio Runtime — rust/bitchat-core
 
 ## Native Rust Workspace (`Cargo.toml` — Zero Python Runtime)
 
-In `v0.7.0`, **BitChat is a 100% pure-Rust application** composed of four workspace crates (`bitchat-core`, `bitchat-tui`, `bitchat-cli`, and `bitchat-fw-helper`). The legacy Python runtime (`src/bitchat/`), `pyproject.toml`, `uv.lock`, PyO3 bindings, PyInstaller bundles, and experimental prototypes have been completely retired from production. User data in `~/.bitchat/` (`identity.json`, `config.json`) remains 100% compatible across upgrades.
+In `v0.7.1`, **BitChat is a 100% pure-Rust application** composed of four workspace crates (`bitchat-core`, `bitchat-tui`, `bitchat-cli`, and `bitchat-fw-helper`). The legacy Python runtime (`src/bitchat/`), `pyproject.toml`, `uv.lock`, PyO3 bindings, PyInstaller bundles, and experimental prototypes were retired in `v0.7.0`. User data in `~/.bitchat/` (`identity.json`, `config.json`, `updates/cache.json`) remains 100% compatible across upgrades.
 
 - **`protocol.rs`**: `encode_packet_raw`, `decode_packet_raw`, `pad_packet_data`, `unpad_packet_data`, `get_optimal_block_size`, `peer_id_to_hex`, `peer_id_from_hex`, `classify_peer_id_raw`, `normalize_peer_id_raw`.
 - **`fragmentation.rs`**: `should_fragment_bytes`, `split_chunks`, `create_fragment_payload`, `parse_fragment_payload`, `fragment_encoded_packet_raw`, and `NativeFragmentReassembler`.
@@ -32,30 +32,12 @@ In `v0.7.0`, **BitChat is a 100% pure-Rust application** composed of four worksp
 - **`ble.rs`**: `encode_ble_manufacturer_payload`, `decode_ble_manufacturer_payload`, `compute_ble_write_chunk_size` (integrated with negotiated ATT MTU in `BLEConnection`/`BLETransport`), and `NativeBleConnectionEngine` (with pre-ready notification buffering during `SUBSCRIBING`).
 - **Single Authoritative State & Differential Reference**: Active native sessions, mesh routers, and store-and-forward queues never duplicate runtime execution in Python. Pure-Python reference classes (`PyNoiseSession`, `PyMeshRouter`, `PyStoreAndForwardQueue`, etc.) are retained strictly for differential verification (`tests/unit/test_native_core.py`, `tests/interoperability/test_tui_interop.py`) and non-native fallback. See [`docs/ROADMAP.md`](ROADMAP.md) for the 7-stage migration roadmap.
 
-## Module Responsibilities
+## Crate & Module Responsibilities
 
-- **`tui/`**: Professional full-screen terminal user interface (`bitchat.tui.app.BitChatApp`). Must NOT directly implement BLE or cryptography. Built with Textual as an edge-to-edge dashboard canvas using a strict 5-family color system (Black, Blue, Purple, Deterministic Peer Colors, and Restrained Semantic Status):
-  - `styles/app.tcss`: Centralized Textual stylesheet defining full-viewport layout, panel borders, inline border titles, focus states, custom scrollbars, and modal styling.
-  - `theme.py`: Design tokens, color constants, and deterministic peer identity color generator (`get_peer_color`) mapping peer identifiers to stable colors.
-  - `widgets/header.py`: Compact 1-line top header displaying branding, channel indicator, peer count, and local identity fingerprint.
-  - `widgets/sidebar.py`: `PeerSidebar` with `border-title: "Peers [BLE Mesh]"`, displaying connected and discovered nodes with deterministic peer colors and local identity card.
-  - `widgets/chat_view.py`: `ChatView` with `border-title: "Conversation [#public]"`, two-tier message typography (sender anchor + timestamp, body), status tags (`[Public]`, `[🔒 DM]`, `[System]`, `[Security]`, `[Error]`), and scroll controls (`PageUp`/`PageDown`).
-  - `widgets/message_input.py`: `MessageInput` prompt with sharp borders, focused blue accent, command history navigation ($\uparrow/\downarrow$), and autocomplete event delegation.
-  - `widgets/autocomplete.py`: `AutocompletePalette` IDE-style floating menu anchored above input with synchronous `OptionList`, real-time prefix filtering, and contextual peer suggestions for `/dm ` and `/connect `.
-  - `widgets/status_bar.py`: Action bar with stacked operational telemetry (Mesh readiness, Noise XX encryption, and truthful target status with offline awareness) alongside a balanced 2:2:2 button grid (Row 1: `Edit`, `Settings`, `Peers`; Row 2: `Commands`, `Help`, `Quit`).
-  - `screens/help.py`: Responsive `HelpScreen` modal dialog (90% width, up to 120 columns) displaying a full-width `DataTable` of commands and shortcuts, with a centered bottom `[ Close (Esc) ]` button.
-  - `screens/peer_info.py`: `PeerInfoModal` presenting full 64-char public fingerprint, 64-char peer ID, transport diagnostics, and Noise XX security state, while strictly protecting private secrets.
-  - `screens/settings.py`: `SettingsModal` for live configuration of nickname, max mesh relay hops (TTL), and inter-fragment transmission delay.
-  - `screens/edit_theme.py`: `EditThemeModal` for toggling display density (comfortable vs compact) and timestamp visibility.
-  - `screens/ble_error.py`: `BLEErrorModal` for hardware diagnostic guidance and automated `[Retry Adapter]` recovery.
-- **`platform/`**: Operating-system detection, capability diagnostics, and OS-specific recovery guidance. This is the only place that decides *which OS* BitChat is running on; BLE, network, and TUI code ask it instead of branching on the OS themselves.
-  - `detection.py`: `detect_platform()` (from `sys.platform`, read at call time so tests can mock it), `is_windows()`/`is_linux()`, `probe_ble_backend()` (are the platform's Python BLE modules importable?) and `peripheral_backend_implemented()`. Imports nothing else from `bitchat`, and never imports another platform's packages.
-  - `capabilities.py`: Hardware/network diagnostics behind `/configure` and `bitchat --configure` (including local socket-binding availability checks on runtime LAN ports UDP `41234` and TCP `41235`, explicitly scoped as local bind checks rather than cross-device proof).
-  - `recovery.py`: OS-specific Bluetooth remediation text shown by `BLEErrorModal`; widgets contain no OS branching.
-  - `startup.py`: Per-user Windows Startup shortcut management (`--startup enable|disable|status`) and single-instance mutex guard (`SingleInstanceGuard`).
-  - `uninstaller.py`: Cross-platform uninstallation engine (`bitchat --uninstall`, `--dry-run`, `--remove-user-data`, `--yes`) discovering and cleaning standalone binaries, multi-Python console scripts (`Python3XX\Scripts\bitchat.exe`), shortcuts, registry entries, and BitChat-owned `PATH` entries while protecting developer Git checkouts.
-  - Operating system, BLE backend, adapter hardware, GATT/advertising success, LAN availability, and the *active* transport are separate facts: knowing the OS never implies Bluetooth works. Adapter state is determined at runtime by `BLEAdapterManager`; role state by `BluetoothTransport.get_telemetry()`.
-  - Platform behaviour: Windows uses WinRT for adapter discovery, radio monitoring, the GATT server, and advertising; Linux uses BlueZ over D-Bus (via `dbus-fast`) for adapter capability discovery, GATT server (`GattManager1`), and connectable LE advertising (`LEAdvertisingManager1`), alongside Bleak for central scanning. Both share `BLEManager`, `BLEServer`, `BluetoothTransport`, and `SessionCoordinator`.
+- **`rust/bitchat-tui/`**: Official full-screen native Rust terminal user interface built with **Ratatui + Crossterm**. Consumes `rust/bitchat-core` over non-blocking Tokio channels (`TuiBackendClient` ↔ `AsyncSessionRuntime`) and renders Midnight Dark & Platinum Black base themes × 5 accents with full mouse + keyboard parity, unified buttons, Home pixel wordmark, Chat + PeerSidebar + AutocompletePalette + 3×2 StatusBar, Peers, Commands, System Telemetry, and the 9-category modal Settings dialog (including **Updates**).
+- **`rust/bitchat-cli/`**: Standalone `bitchat` executable sharing the TUI color tokens (`style.rs`), honoring `NO_COLOR`/`--no-color`/non-TTY piping, providing `--json`/`--quiet`/`--verbose` and structured subcommands (`settings`, `update`, `status`, `peers`, `diagnostics`), plus the hardened interactive REPL (`--cli`) with escape-sequence sanitization and 16 KiB bounded stdin.
+- **`rust/bitchat-core/src/updates/`**: Native Rust Application Update Center (`UpdateService`) using `ureq 3` + `rustls` (`ring` + `webpki-roots`), strict SemVer 2.0.0 ordering, ETag offline caching, HTTPS-only official GitHub hosts, streaming SHA-256 verification (+ Ed25519 signature verifier support), symlink/zip-slip guards, and install-method-aware upgrade guidance.
+- **`rust/bitchat-core/src/platform/`**: Pure-Rust OS integration: `capabilities.rs` (`--configure`), `path_integration.rs` (HKCU PATH + MSIX App Execution Alias + Unix `~/.local/bin/bitchat`), `single_instance.rs` (Win32 mutex / POSIX flock), `startup.rs` (Windows `.lnk`, macOS `.plist`, Linux XDG `.desktop`), `uninstaller.rs`, and `windows_firewall.rs`.
 - **`mesh/`**: Multi-hop mesh routing, deduplication, and store-and-forward (depends on `protocol`).
   - `dedup.py`: `PacketDeduplicator` utilizing TTL-invariant SHA-256 hashing `[:16]` over `(sender_id + timestamp + message_type + recipient_id + payload)`, bounded LRU cache (capped at 1,000 entries), and 300s TTL cache.
   - `store_forward.py`: `StoreAndForwardQueue` with per-peer limits (20 packets), global cap (100 packets), aggregate byte budget (256 KB), and automatic flushing upon peer announce/connect.

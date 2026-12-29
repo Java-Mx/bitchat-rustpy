@@ -3,13 +3,13 @@ BITCHAT PRIVACY POLICY
 
 DRAFT — LEGAL REVIEW REQUIRED:
 This document is a technical privacy disclosure draft prepared for the open-source
-BitChat project (v0.7.0). It describes the actual data-handling behavior of the
+BitChat project (v0.7.1). It describes the actual data-handling behavior of the
 software as implemented in the repository and must be reviewed by the project
 publisher or qualified legal counsel before any commercial, enterprise, or
 regulated deployment.
 
-Effective Date: December 21, 2026
-Applicable Release: BitChat v0.7.0
+Effective Date: December 29, 2026
+Applicable Release: BitChat v0.7.1
 Repository: https://github.com/Java-Mx/bitchat-rustpy
 Website: https://java-mx.github.io/bitchat-rustpy/
 
@@ -24,8 +24,10 @@ Bluetooth Low Energy (BLE) and Local Area Network (LAN) transports.
 - No Accounts or Registration: BitChat does not collect names, email addresses,
   phone numbers, or account credentials.
 - No Telemetry or Analytics: The application contains no analytics SDKs,
-  crash-reporting beacons, usage trackers, advertising identifiers, or
-  automatic update checks that phone home.
+  crash-reporting beacons, usage trackers, or advertising identifiers.
+  The optional Update Center only queries the public GitHub Releases API
+  over HTTPS with standard BitChat version/OS headers (no peer IDs or user
+  data) and can be disabled at any time via `update_auto_check = false`.
 
 
 2. INFORMATION WE DO NOT COLLECT

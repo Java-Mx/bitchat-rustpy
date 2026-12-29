@@ -5,6 +5,24 @@ All notable changes to this project will be documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-29
+
+### Application Update Center (`rust/bitchat-core/src/updates/`, `rust/bitchat-tui/`)
+- **Settings → Updates Page:** Added a dedicated 9th Settings category (`Updates`) following the BitChat Professional Terminal Design System, displaying installed version, latest release, status badge, release date, channel (`stable` / `prerelease`), last check age, platform/install method, cryptographic trust level, verified download path, actionable errors, update preferences (`update_auto_check`, `update_notify`, `update_channel`), and sanitized Release Notes / What's New.
+- **Secure Update Discovery & Verification Engine:** Implemented `UpdateService` over pure-Rust `ureq 3` + `rustls` (`ring` + `webpki-roots`) with strict SemVer 2.0.0 ordering, ETag (`If-None-Match`) caching, bounded retries with backoff, GitHub rate-limit handling, offline cache fallback (`~/.bitchat/updates/cache.json`), HTTPS-only official GitHub host enforcement, filename/symlink/zip-slip guards, 100 MiB streaming `.part` downloads deleted on error/mismatch, mandatory SHA-256 verification against `SHA256SUMS.txt`, optional detached Ed25519 signature verification (`SHA256SUMS.txt.sig`) with honest `TrustVerificationLevel` reporting, and installation-method-aware upgrade guidance (WinGet, Inno Setup, MSIX, `.deb`, AppImage, Flatpak, macOS archive, Cargo/Dev).
+
+### Unified CLI Experience & Settings Management (`rust/bitchat-cli/`, `rust/bitchat-core/src/settings/`)
+- **TUI Design Parity in CLI (`rust/bitchat-cli/src/style.rs`):** Shared `bitchat-core`'s exact theme tokens and 8-color deterministic peer palette on interactive terminals while strictly honoring `--no-color`, `--color <auto|always|never>`, `NO_COLOR`, and non-TTY piping (zero ANSI escapes in piped output or `--json` mode).
+- **Essential & Additional Settings API (`bitchat settings`):** Extended `SettingsSchema` with backward-compatible fields (`lan_enabled`, `ble_enabled`, `update_auto_check`, `update_notify`, `update_channel`, `color_output`, `log_level`, `ble_scan_interval_secs`, `lan_broadcast_interval_secs`, `connect_timeout_secs`, `max_retries`, `max_queue_size`, `preferred_lan_interface`) and exposed 25 documented settings via `bitchat settings [list [--essential|--additional] | get <key> | set <key> <value> | reset [--yes] | validate]` with atomic writes, validation, and contact/secret redaction.
+- **Structured CLI Subcommands & Automation Contract:** Added `bitchat update [check [--force] | status | download | notes]`, `bitchat status`, `bitchat peers`, and `bitchat diagnostics` with `--json`, `--quiet`, `--verbose`, and deterministic exit codes (`0` OK, `1` runtime/network error, `2` usage/validation error, `3` security/verification failure), preserving 100% compatibility with all existing CLI flags.
+
+### Security, Reliability & Dependency Hardening
+- **Supply-Chain & `cargo audit` Remediation:** Upgraded `zbus` (`5.19.0 → 5.19.1`, fixing `RUSTSEC-2026-0724`), upgraded yanked `serde*` (`1.0.229 → 1.0.230`), removed unmaintained `chrono` from `bitchat-tui` (`RUSTSEC-2026-0543`, replaced with zero-dependency OS local-time APIs), achieving `0` known vulnerabilities and `0` unmaintained direct dependencies.
+- **CLI, Framing & Host Service Hardening:** Fixed CLI terminal escape-sequence injection (`CWE-150`) via `CliStyle::safe()`, added 16 KiB bounded stdin reading (`CWE-400`), surfaced corrupted `config.json` warnings on `stderr`, capped `NativeStreamFramer` buffer memory to 2× max frame size with clear-on-error reset, escaped macOS `.plist` XML and Linux `.desktop` `Exec=` startup paths, boxed `SessionActorRequest::SaveSettings` (`328 B → 56 B`), and published `docs/audits/V0.7.1-SECURITY-AND-RELIABILITY-AUDIT.md`.
+
+### Documentation, Roadmap & Release Synchronization
+- **Modernized Roadmap & Documentation:** Rewrote `docs/ROADMAP.md` to reflect `v0.7.0` completed and `v0.7.1` current, retired stale Python/Textual/PyInstaller/`uv run` references across active docs, synchronized all `v0.7.1` packaging/WinGet/website metadata, and updated `PRIVACY_POLICY.md` to transparently document the optional Update Center.
+
 ## [0.7.0] - 2026-12-21
 
 ### 100% Rust-Only Stable Release & Python Production Retirement

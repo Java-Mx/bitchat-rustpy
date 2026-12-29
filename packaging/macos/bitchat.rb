@@ -1,9 +1,9 @@
 class Bitchat < Formula
   desc "Decentralized, end-to-end encrypted P2P mesh chat over BLE and LAN (Native Rust)"
   homepage "https://java-mx.github.io/bitchat-rustpy/"
-  url "https://github.com/Java-Mx/bitchat-rustpy/archive/refs/tags/v0.7.0.tar.gz"
+  url "https://github.com/Java-Mx/bitchat-rustpy/archive/refs/tags/v0.7.1.tar.gz"
   license "MIT"
-  version "0.7.0"
+  version "0.7.1"
 
   depends_on "rust" => :build
 
@@ -12,6 +12,6 @@ class Bitchat < Formula
   end
 
   test do
-    assert_match "bitchat 0.7.0", shell_output("#{bin}/bitchat --version")
+    assert_match "bitchat 0.7.1", shell_output("#{bin}/bitchat --version")
   end
 end

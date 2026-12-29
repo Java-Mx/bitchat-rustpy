@@ -1,5 +1,5 @@
 Name:           bitchat
-Version:        0.7.0
+Version:        0.7.1
 Release:        1%{?dist}
 Summary:        Decentralized encrypted peer-to-peer BLE and LAN mesh terminal chat
 
@@ -74,6 +74,8 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/bitchat.svg
 
 %changelog
+* Tue Dec 29 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.7.1-1
+- Update Center, CLI Overhaul & Security Hardening (v0.7.1): Added native Rust Update Center in Settings and CLI with HTTPS-only official GitHub Releases discovery, SemVer channel filtering, SHA-256 + optional Ed25519 verification, offline ETag cache, and install-method guidance; upgraded bitchat-cli with shared TUI design tokens, Essential/Additional settings CRUD, update/status/peers/diagnostics subcommands, --json/--no-color/NO_COLOR support, terminal escape-sequence sanitization, and 16 KiB bounded stdin; hardened TCP stream framing and startup path escaping; resolved RUSTSEC-2026-0724 (zbus 5.19.1), yanked serde, and removed unmaintained chrono
 * Mon Dec 21 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.7.0-1
 - Rust-only Stable Release (v0.7.0): Complete retirement of Python production runtime, PyO3, and PyInstaller; full native Rust Ratatui/Crossterm TUI with mouse/keyboard parity and theme-adaptable pixel wordmark; resolved Windows WinRT GATT Peripheral and Noise XX reliability defects; added platform-aware PATH/MSIX integration in Settings and truthful LAN transport phase reporting
 * Tue Dec 15 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.6.0-1

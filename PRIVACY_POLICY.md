@@ -1,9 +1,9 @@
 # BitChat Privacy Policy
 
-> **DRAFT — LEGAL REVIEW REQUIRED:** This document is a technical privacy disclosure draft prepared for the open-source BitChat project (`v0.7.0`). It describes the actual data-handling behavior of the software and official website as implemented in the repository and must be reviewed by the project publisher or qualified legal counsel before any commercial, enterprise, or regulated deployment.
+> **DRAFT — LEGAL REVIEW REQUIRED:** This document is a technical privacy disclosure draft prepared for the open-source BitChat project (`v0.7.1`). It describes the actual data-handling behavior of the software and official website as implemented in the repository and must be reviewed by the project publisher or qualified legal counsel before any commercial, enterprise, or regulated deployment.
 
 **Effective Date:** December 21, 2026  
-**Applicable Release:** BitChat `v0.7.0`  
+**Applicable Release:** BitChat `v0.7.1`  
 **Repository:** [https://github.com/Java-Mx/bitchat-rustpy](https://github.com/Java-Mx/bitchat-rustpy)  
 **Official Website:** [https://java-mx.github.io/bitchat-rustpy/](https://java-mx.github.io/bitchat-rustpy/)
 **Publisher Notice:** BitChat RustPy is maintained as an individual/community open-source project (`Java-Mx`). No separate corporate legal entity, physical postal address, or dedicated Data Protection Officer (DPO) contact email is currently designated; see `docs/legal/V0.4.2-TERMS-PRIVACY-THIRD-PARTY-AUDIT.md` for tracked legal disclosure items.
@@ -16,7 +16,7 @@ BitChat is a local-first, peer-to-peer (P2P) terminal messenger operating over B
 
 - **No Central Servers:** BitChat operates without central messaging servers, cloud relays, or developer-operated backend infrastructure.
 - **No Accounts or Registration:** BitChat does not collect names, email addresses, phone numbers, or account credentials.
-- **No Telemetry or Analytics:** The application contains no analytics SDKs, crash-reporting beacons, usage trackers, advertising identifiers, or automatic update checks that phone home.
+- **No Telemetry or Analytics:** The application contains no analytics SDKs, crash-reporting beacons, usage trackers, advertising identifiers, or telemetry beacons (the optional Update Center queries only the public GitHub Releases HTTPS API with version/OS headers, sends no peer IDs or user data, and can be disabled via update_auto_check = false).
 
 Because BitChat is a decentralized peer-to-peer tool, data stays on your device unless you actively enable a radio/network transport (Bluetooth LE or LAN) to discover and communicate with nearby peers.
 
@@ -55,7 +55,7 @@ By default, BitChat stores local state inside the `.bitchat` directory in your u
 
 The following runtime structures exist **only in volatile memory (RAM)** while BitChat is running and are discarded when you exit the application:
 
-- **Chat Message History:** Sent and received chat messages displayed in the terminal UI are held in memory only and are **not** saved to disk in `v0.7.0`.
+- **Chat Message History:** Sent and received chat messages displayed in the terminal UI are held in memory only and are **not** saved to disk in `v0.7.1`.
 - **Noise XX Session State:** Ephemeral X25519 handshake keys, HMAC-SHA256 chaining keys, and ChaCha20-Poly1305 / AES-256-GCM symmetric cipher states (`NoiseSession`).
 - **Mesh & Reassembly Buffers:** The `PacketDeduplicator` (`NativePacketDeduplicator`) cache, `FragmentReassembler` (`NativeFragmentReassembler`) state for multi-part packets, and the `StoreAndForwardQueue` (bounded to at most 100 packets / 256 KB total, 20 packets per peer, with a 300-second time-to-live).
 

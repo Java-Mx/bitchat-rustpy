@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Performance &amp; Rendering Architecture — BitChat v0.7.0</title>
-  <meta name="description" content="Reproducible release-mode Rust benchmarks for BitChat v0.7.0 alongside the website's Liquid Glass material architecture, GPU-bounded effects, and lightweight rendering engineering." />
+  <title>Performance &amp; Rendering Architecture — BitChat v0.7.1</title>
+  <meta name="description" content="Reproducible release-mode Rust benchmarks for BitChat v0.7.1 alongside the website's Liquid Glass material architecture, GPU-bounded effects, and lightweight rendering engineering." />
   <link rel="canonical" href="https://java-mx.github.io/bitchat-rustpy/performance.html" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BitChat" />
-  <meta property="og:title" content="Performance &amp; Rendering Architecture — BitChat v0.7.0" />
-  <meta property="og:description" content="Measured Rust-only v0.7.0 release benchmarks and BitChat website Liquid Glass rendering optimisations." />
+  <meta property="og:title" content="Performance &amp; Rendering Architecture — BitChat v0.7.1" />
+  <meta property="og:description" content="Measured Rust-only v0.7.1 release benchmarks and BitChat website Liquid Glass rendering optimisations." />
   <meta property="og:url" content="https://java-mx.github.io/bitchat-rustpy/performance.html" />
   <meta property="og:image" content="https://java-mx.github.io/bitchat-rustpy/assets/img/diagrams/og-card.svg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Performance &amp; Rendering Architecture — BitChat v0.7.0" />
-  <meta name="twitter:description" content="Measured Rust-only v0.7.0 benchmarks (3.25 MB binary, 0 Python DLLs, 5.21M decodes/s) and Liquid Glass website rendering engineering." />
+  <meta name="twitter:title" content="Performance &amp; Rendering Architecture — BitChat v0.7.1" />
+  <meta name="twitter:description" content="Measured Rust-only v0.7.1 benchmarks (3.25 MB binary, 0 Python DLLs, 5.21M decodes/s) and Liquid Glass website rendering engineering." />
 
   <link rel="icon" type="image/svg+xml" href="assets/img/brand/Bitchat-Icon-Framed.svg" />
   <link rel="alternate icon" type="image/x-icon" href="assets/img/brand/bitchat.ico" />
@@ -32,7 +32,7 @@
     <div class="container nav-inner">
       <a href="index.html" class="brand-link" aria-label="BitChat Home">
         <img src="assets/branding/bitchat-pixel-navbar-dark.svg" alt="BitChat" width="108" height="12" class="brand-wordmark" />
-        <span class="brand-badge">v0.7.0</span>
+        <span class="brand-badge">v0.7.1</span>
       </a>
       <nav aria-label="Primary Navigation">
         <ul class="nav-links">
@@ -47,7 +47,7 @@
         <div class="nav-desktop-actions">
           <a href="docs.html" class="glass-btn glass-btn--md glass-btn--primary active" data-glass-docs-menu>Documentation</a>
           <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
+          <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.1</a>
         </div>
         <div class="mobile-menu-slot" data-glass-menu-toggle>
           <button type="button" class="glass-btn glass-btn--sm glass-btn--secondary glass-btn--icon" aria-label="Open navigation menu" aria-expanded="false">
@@ -70,7 +70,7 @@
       </ul>
       <div class="mobile-nav-actions">
         <a href="https://github.com/Java-Mx/bitchat-rustpy" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md" data-glass-icon="github">GitHub</a>
-        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.0</a>
+        <a href="downloads.html" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="download">Download v0.7.1</a>
       </div>
     </div>
   </header>
@@ -78,7 +78,7 @@
   <main id="main-content">
     <section class="page-hero">
       <div class="container">
-        <span class="eyebrow">Engineering Benchmarks &amp; Rendering Architecture • BitChat v0.7.0</span>
+        <span class="eyebrow">Engineering Benchmarks &amp; Rendering Architecture • BitChat v0.7.1</span>
         <h1>Measured Rust-Only Performance</h1>
         <p class="statement-lg">
           Reproducible release-mode measurements of <code>rust/bitchat-core</code> and <code>bitchat.exe</code> paired with a transparent technical breakdown of how the BitChat website renders its Liquid Glass materials, bounded WebGL effects, and smooth animations without frame stalls.
@@ -93,7 +93,7 @@
         <div class="bitchat-btn-group" style="margin-top: 24px;">
           <a href="#rust-benchmarks" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md" data-glass-icon="arrow-down">Rust Benchmarks</a>
           <a href="#website-engineering" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md">Website Rendering Architecture</a>
-          <a href="assets/data/benchmarks-v0.7.0.json" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md">Raw JSON Dataset</a>
+          <a href="assets/data/benchmarks-v0.7.1.json" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md">Raw JSON Dataset</a>
         </div>
       </div>
     </section>
@@ -102,16 +102,16 @@
       <div class="container">
         <div class="section-header" style="margin-bottom: 24px;">
           <span class="eyebrow">Interactive Instrument Dials</span>
-          <h2>Key v0.7.0 Release Measurements</h2>
+          <h2>Key v0.7.1 Release Measurements</h2>
           <p class="muted-copy">
             Click any dial (or press Enter/Space) to replay its mechanical needle sweep. Each SVG meter observes viewport entry lazily via <code>IntersectionObserver</code>, settles on a damped spring curve, and terminates its <code>requestAnimationFrame</code> loop completely at rest.
           </p>
         </div>
 
-        <div id="bitchat-performance-dials" data-benchmarks-url="assets/data/benchmarks-v0.7.0.json">
+        <div id="bitchat-performance-dials" data-benchmarks-url="assets/data/benchmarks-v0.7.1.json">
           <noscript>
             <div class="perf-note-box">
-              JavaScript is disabled. All measured v0.7.0 values are presented in full in the engineering tables below and in <a href="assets/data/benchmarks-v0.7.0.json">benchmarks-v0.7.0.json</a>.
+              JavaScript is disabled. All measured v0.7.1 values are presented in full in the engineering tables below and in <a href="assets/data/benchmarks-v0.7.1.json">benchmarks-v0.7.1.json</a>.
             </div>
           </noscript>
         </div>
@@ -202,7 +202,7 @@
           <span class="eyebrow">Three-Generation Comparison</span>
           <h2>Protocol, Cryptography, Fragmentation &amp; Mesh Microbenchmarks</h2>
           <p class="muted-copy">
-            Historical Pure Python and Python+Rust Hybrid (<code>v0.3.3</code> via PyO3) latency figures are cited verbatim from <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer" class="inline-link"><code>docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md</code></a> (Section 14, Windows 11 AMD64, Python 3.14.7). Because the Python production runtime is retired in <code>v0.7.0</code>, historical Python workloads cannot be re-executed on the current branch; <code>v0.7.0</code> columns show newly reproduced release-mode Rust runs on <code>2026-12-21</code>.
+            Historical Pure Python and Python+Rust Hybrid (<code>v0.3.3</code> via PyO3) latency figures are cited verbatim from <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md" target="_blank" rel="noopener noreferrer" class="inline-link"><code>docs/release/PHASE-2.2-IMPLEMENTATION-AND-VERIFICATION-REPORT.md</code></a> (Section 14, Windows 11 AMD64, Python 3.14.7). Because the Python production runtime is retired in <code>v0.7.1</code>, historical Python workloads cannot be re-executed on the current branch; <code>v0.7.1</code> columns show newly reproduced release-mode Rust runs on <code>2026-12-21</code>.
           </p>
         </div>
 
@@ -213,8 +213,8 @@
                 <th>Workload</th>
                 <th class="num">Historical Python<br /><small style="font-weight:400;text-transform:none;">(v0.3.3 report)</small></th>
                 <th class="num">Historical Python + Rust<br /><small style="font-weight:400;text-transform:none;">(v0.3.3 PyO3 report)</small></th>
-                <th class="num">v0.7.0 Rust-Only<br /><small style="font-weight:400;text-transform:none;">(live --release)</small></th>
-                <th class="num">v0.7.0 Throughput</th>
+                <th class="num">v0.7.1 Rust-Only<br /><small style="font-weight:400;text-transform:none;">(live --release)</small></th>
+                <th class="num">v0.7.1 Throughput</th>
               </tr>
             </thead>
             <tbody>
@@ -293,7 +293,7 @@
           <span class="eyebrow">Transport, Footprint &amp; Runtime</span>
           <h2>LAN Throughput, Binary Size, Startup &amp; Memory</h2>
           <p class="muted-copy">
-            Measured directly on the compiled <code>v0.7.0</code> release artifacts (<code>opt-level=3</code>, thin LTO, stripped symbols) on Windows 11 x64.
+            Measured directly on the compiled <code>v0.7.1</code> release artifacts (<code>opt-level=3</code>, thin LTO, stripped symbols) on Windows 11 x64.
           </p>
         </div>
 
@@ -304,7 +304,7 @@
                 <th>Metric</th>
                 <th>Scope &amp; Measurement Condition</th>
                 <th class="num">Historical Baseline</th>
-                <th class="num">v0.7.0 Rust-Only</th>
+                <th class="num">v0.7.1 Rust-Only</th>
               </tr>
             </thead>
             <tbody>
@@ -362,7 +362,7 @@
           <span class="eyebrow">Verification &amp; Reproducibility</span>
           <h2>Methodology, Scope &amp; Local Reproduction</h2>
           <p class="muted-copy">
-            Every v0.7.0 measurement is reproducible directly from the Cargo workspace using the release benchmark harness, with explicit separation between live Rust executions and cited historical baselines.
+            Every v0.7.1 measurement is reproducible directly from the Cargo workspace using the release benchmark harness, with explicit separation between live Rust executions and cited historical baselines.
           </p>
         </div>
 
@@ -399,7 +399,7 @@
             </div>
             <ul class="perf-spec-list" style="border-top:0;padding-top:0;margin-top:0;">
               <li><strong>Single-Machine Scope:</strong> Latency and loopback throughput reflect one laptop under local CPU/thermal conditions and are not universal guarantees across hardware or over-the-air BLE radios.</li>
-              <li><strong>Historical Citations (<code>v0.3.3</code>):</strong> Pure Python and PyO3 hybrid figures are cited verbatim from the archived v0.3.3 report (same OS/arch class, earlier compiler and thermal state). Small deltas on isolated loops (e.g. AEAD, StreamFramer) reflect thermal variance and stricter v0.7.0 validation hardening.</li>
+              <li><strong>Historical Citations (<code>v0.3.3</code>):</strong> Pure Python and PyO3 hybrid figures are cited verbatim from the archived v0.3.3 report (same OS/arch class, earlier compiler and thermal state). Small deltas on isolated loops (e.g. AEAD, StreamFramer) reflect thermal variance and stricter v0.7.1 validation hardening.</li>
             </ul>
           </article>
         </div>
@@ -411,8 +411,8 @@
               <p>Run the release benchmark harness from the repository root to regenerate microbenchmarks and loopback throughput numbers on your own hardware.</p>
             </div>
             <div class="bitchat-btn-group">
-              <a href="assets/data/benchmarks-v0.7.0.json" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md">Raw Benchmark JSON</a>
-              <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md">Read Methodology Report</a>
+              <a href="assets/data/benchmarks-v0.7.1.json" class="glass-btn glass-btn--md glass-btn--secondary" data-glass-btn data-glass-variant="secondary" data-glass-size="md">Raw Benchmark JSON</a>
+              <a href="https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/release/V0.7.1-PERFORMANCE-METHODOLOGY.md" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn--md glass-btn--primary" data-glass-btn data-glass-variant="primary" data-glass-size="md">Read Methodology Report</a>
             </div>
           </div>
 
@@ -428,7 +428,7 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top:0;">
-        <span>BitChat v0.7.0 — Stable Release (Rust-Only) • MIT License</span>
+        <span>BitChat v0.7.1 — Stable Release (Rust-Only) • MIT License</span>
         <nav class="footer-inline-links" aria-label="Footer navigation">
           <a href="index.html">Home</a>
           <a href="performance.html">Performance</a>

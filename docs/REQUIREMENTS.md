@@ -1,79 +1,59 @@
-# BitChat — System Requirements & Feature Status (`v0.7.0`)
+# BitChat — System Requirements & Feature Status (`v0.7.1`)
 
 ## 1. System Overview & Architectural Philosophy
 
-**BitChat** (`bitchat-rustpy` `v0.7.0`) is a peer-to-peer encrypted terminal messenger operating over **Bluetooth Low Energy (BLE)** and **Local Area Network (LAN)** transports. Production installers ship the standalone pure-Rust executable (`rust/bitchat-cli` + `rust/bitchat-core`, zero Python runtime), while legacy Python/Textual tooling remains available for development compatibility ahead of the planned `v0.7.0` native Rust TUI.
+**BitChat** (`bitchat-rustpy` `v0.7.1`) is a **100% native Rust** decentralized, end-to-end encrypted peer-to-peer terminal messenger operating over **Bluetooth Low Energy (BLE)** and **Local Area Network (LAN)** transports. Every production release ships a standalone native Rust executable (`rust/bitchat-cli` embedding `rust/bitchat-tui` and `rust/bitchat-core`, with zero Python runtime, zero PyO3, and zero PyInstaller).
 
 ### Core Architectural Principles
 
-1. **Decentralized, Zero-Server Operation:** No central servers, cloud relays, accounts, or telemetry.
-2. **Standalone Rust-Native Architecture (`v0.7.0`):** Protocol-critical binary packet framing, MTU fragmentation, bounded fragment reassembly, SHA-256 packet deduplication, single-pass mesh routing, peer state & collision-safe identity binding, store-and-forward queuing, delivery ACK tracking, cryptography, authoritative Noise XX sessions, native WinRT/BlueZ BLE engines, native Rust/Tokio LAN transport on a single shared Tokio runtime, all six core application-logic domains (`NativeApplicationBackend`), non-blocking `AsyncSessionRuntime`, OS advisory-locked JSON storage, and host platform services execute **solely** in compiled Rust (`rust/bitchat-core` + `rust/bitchat-cli`) with zero CPython in production installers (see [`docs/ROADMAP.md`](ROADMAP.md)).
-3. **Strict Layer Isolation:** UI rendering (`bitchat.tui`), session coordination (`bitchat.app`), transport engines (`bitchat.ble`, `bitchat.network`, `bitchat.transport`), mesh routing (`bitchat.mesh`), cryptography (`bitchat.crypto`), and local storage (`bitchat.storage`) communicate through explicit typed interfaces.
-4. **Defensive Resource Bounds:** Every network buffer, fragment reassembly state, deduplication table, store-and-forward queue, and TCP listener enforces strict size, count, and TTL bounds.
+1. **Decentralized, Zero-Server Operation:** No central messaging servers, cloud relays, user accounts, or analytics telemetry. The optional Update Center queries only the public GitHub Releases HTTPS API and can be disabled via `update_auto_check = false`.
+2. **100% Native Rust Architecture (`v0.7.1`):** Wire codec, MTU fragmentation, bounded reassembly, SHA-256 packet deduplication, multi-hop mesh routing, Noise XX encryption, WinRT/BlueZ BLE engines, Tokio LAN transport, Update Center, Settings/Storage, Ratatui TUI, and unified CLI execute exclusively in compiled Rust (see [`docs/ROADMAP.md`](ROADMAP.md)).
+3. **Strict Layer Isolation:** `bitchat-tui` and `bitchat-cli` communicate with `bitchat-core` over typed in-process interfaces (`AsyncSessionRuntime`, `NativeSettingsManager`, `UpdateService`) without duplicating cryptography or networking logic.
+4. **Defensive Resource Bounds:** Network buffers, TCP stream framing (2× max frame ceiling), fragment reassembly, deduplication caches, store-and-forward queues, CLI stdin (16 KiB line cap), and update downloads (100 MiB cap) enforce strict bounds.
 
 ---
 
-## 2. Module Responsibilities & Boundaries
+## 2. Crate Responsibilities & Boundaries
 
-### 2.1 `rust/bitchat-core` (`bitchat._bitchat_core`) & `bitchat.protocol`
-* **Responsibility:** Wire-level binary serialization, deserialization, header validation, MTU-aware packet fragmentation, and bounded fragment reassembly.
-* **Implementation (`v0.7.0`):** Single authoritative Rust core (`rust/bitchat-core/src/`) linked directly by `rust/bitchat-cli` and exposed via fail-closed `src/bitchat/_native.py` for legacy dev bindings. Test-only pure-Python reference implementations live under `tests/support/py_reference/`.
-
-### 2.2 `bitchat.mesh`
-* **Responsibility:** Multi-hop flood routing (`MeshRouter`), SHA-256 `[:16]` packet deduplication (`NativePacketDeduplicator` / `PacketDeduplicator`), per-peer rate limiting (`NativePeerRateLimiter`), and bounded Store-and-Forward buffering (`StoreAndForwardQueue`).
-
-### 2.3 `bitchat.crypto`
-* **Responsibility:** `X25519` key agreement, `Ed25519` digital signatures, `ChaCha20-Poly1305` and `AES-256-GCM` authenticated encryption, `HKDF-SHA256`, `PBKDF2-HMAC-SHA256`, `LocalIdentity` management, and the 3-message `Noise_XX_25519_ChaChaPoly_SHA256` handshake and session cipher state machine.
-
-### 2.4 `bitchat.ble`, `bitchat.network` & `bitchat.transport`
-* **Responsibility:**
-  * **BLE (`rust/bitchat-core/src/ble/`, `bitchat.transport.bluetooth`):** Native Rust WinRT (Windows) and BlueZ D-Bus (Linux) Central + Peripheral engines, plus CoreBluetooth capability probing and experimental Bleak Central bridge on macOS, using Service UUID `F47B5E2D-4A9E-4C5A-9B3F-8E1D2C3A4B5C` and Characteristic UUID `A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D`.
-  * **LAN (`rust/bitchat-core/src/lan/`, `bitchat.network`):** Authoritative native Rust/Tokio UDP broadcast peer discovery (`NativeLanTransportManager`, default port `41234`, every 3.0s) and length-prefixed TCP stream transport (`BC\x01\x00`, default port `41235`) with non-blocking `try_send_payload` / `broadcast_payload` fast paths.
-  * **Offline (`bitchat.transport.base.OfflineTransport`):** Zero-radio local mode with all network listeners and scanners stopped.
-
-### 2.5 `bitchat.storage` & `bitchat.logging`
-* **Responsibility:** Atomic JSON persistence for `config.json` and `identity.json` (`0600` on POSIX, current-user DACL on Windows), cross-process file locking (`identity.json.lock`), Trust-On-First-Use (TOFU) contact fingerprint pinning, and rotating diagnostic file logging (`bitchat.log`) with automatic secret redaction (`SensitiveDataFilter`).
-
-### 2.6 `bitchat.app`, `bitchat.tui` & `bitchat.platform`
-* **Responsibility:** `SessionCoordinator` lifecycle and handshake orchestration, headless CLI (`Application`), Textual TUI (`BitchatApp`, `HomeScreen`, `ChatScreen`, `SettingsScreen`, `ConnectionModal`), hardware capability probing (`bitchat --configure`), Windows startup management (`bitchat --startup`), and cross-platform uninstallation (`bitchat --uninstall`).
+| Crate | Responsibility |
+|---|---|
+| `rust/bitchat-core` | Wire packet codec, fragmentation/reassembly, TCP stream framing, X25519/Ed25519/ChaCha20-Poly1305/AES-256-GCM/HKDF/PBKDF2 crypto, Noise XX sessions, mesh routing & Store-and-Forward, native WinRT/BlueZ BLE & Tokio LAN transports, JSON storage (`identity.json`, `config.json`), Update Center (`updates/`), and cross-platform host services (`platform/`). |
+| `rust/bitchat-tui` | Official Ratatui + Crossterm full-screen TUI (`Home`, `Chat`, `Peers`, 9-category modal `Settings` including `Updates`, `Commands`, `System Telemetry`, Midnight & Platinum Black themes + 5 accents, full mouse + keyboard parity). |
+| `rust/bitchat-cli` | Standalone `bitchat` binary: TUI launcher (default on TTY), unified styled CLI (`settings`, `update`, `status`, `peers`, `diagnostics`, `--json`, `--quiet`, `--no-color`/`NO_COLOR`), hardened REPL (`--cli`), `--configure`, `--repair-firewall`, `--startup`, and `--uninstall`. |
+| `rust/bitchat-fw-helper` | Narrowly scoped opt-in Windows Defender Firewall LAN rule helper (`UDP 41234` / `TCP 41235`, `LocalSubnet` only). |
 
 ---
 
 ## 3. Functional Requirements (`FR`)
 
-| ID | Category | Requirement Description | Target Module(s) | Status (`v0.7.0`) |
+| ID | Category | Requirement Description | Target Module(s) | Status (`v0.7.1`) |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-01** | Protocol | Encode and decode the big-endian `BitchatPacket` header (`FIXED_HEADER_SIZE = 14`, `MINIMUM_PACKET_SIZE = 22`: `version`, `message_type`, `ttl`, `timestamp`, `flags`, `payload_len`, `sender_id`, optional `recipient_id`, `payload`, optional `signature`) and PKCS#7-style block padding. | `rust/bitchat-core`, `bitchat.protocol` | ✅ Implemented |
-| **FR-02** | Protocol | Support all 22 `MessageType` codes (`0x01` Announce through `0x25` HandshakeRequest). | `rust/bitchat-core`, `bitchat.protocol` | ✅ Implemented |
-| **FR-03** | Protocol | Fragment outbound packets exceeding `FRAGMENTATION_THRESHOLD` (`500` bytes) into `150`-byte chunks with 13-byte fragment headers and reassemble inbound fragments (`MAX_FRAGMENTS_PER_ASSEMBLY = 1000`, `MAX_ACTIVE_ASSEMBLIES = 100`, `MAX_REASSEMBLED_BYTES = 150_000`). | `rust/bitchat-core`, `bitchat.protocol` | ✅ Implemented |
-| **FR-04** | Crypto | Generate and persist local `X25519` + `Ed25519` keypairs (`LocalIdentity`), deriving the 64-char SHA-256 `fingerprint` and 8-byte `peer_id`. | `bitchat.crypto.identity`, `bitchat.storage` | ✅ Implemented |
-| **FR-05** | Crypto | Execute the 3-message `Noise_XX_25519_ChaChaPoly_SHA256` handshake with mutual authentication and post-handshake `peer_id` binding verification. | `bitchat.crypto.noise`, `bitchat.crypto.sessions` | ✅ Implemented |
-| **FR-06** | Crypto | Encrypt and authenticate unicast session payloads using `ChaCha20-Poly1305` (with 1,024-entry replay window) and channel/symmetric payloads using `AES-256-GCM`. | `bitchat.crypto.noise`, `bitchat.crypto.aes_gcm` | ✅ Implemented |
-| **FR-07** | BLE | Scan for nearby BitChat BLE peers, manage GATT connections, negotiate ATT MTU, and subscribe to characteristic notifications. | `bitchat.ble` | ✅ Implemented |
-| **FR-08** | BLE | Host a local BLE Peripheral GATT server and advertise the BitChat Service UUID on Windows (WinRT) and Linux (BlueZ D-Bus). | `bitchat.ble.server`, `bitchat.ble.bluez` | ✅ Implemented |
-| **FR-09** | App / UI | Provide both an interactive Textual TUI (`--tui`, default on TTY) and a deterministic headless CLI (`--cli`) with slash command parsing. | `bitchat.tui`, `bitchat.app`, `bitchat.commands` | ✅ Implemented |
-| **FR-10** | Mesh | Multi-hop flood routing with configurable hop limit (`max_hops` 1–7, default 3), loop prevention, and SHA-256 `[:16]` deduplication cache. | `rust/bitchat-core`, `bitchat.mesh` | ✅ Implemented |
-| **FR-11** | Protocol | End-to-end delivery acknowledgments (`0x05 DeliveryAck`) on packet receipt. | `bitchat.app.session_coordinator` | ✅ Implemented |
-| **FR-12** | Protocol | End-to-end read receipts (`0x06 ReadReceipt`) when messages are viewed. | `bitchat.app.session_coordinator` | ✅ Implemented |
-| **FR-13** | Storage | Bounded in-memory Store-and-Forward packet queuing (`StoreAndForwardQueue`) for transient peers and local JSON persistence strictly for `config.json` and `identity.json` (chat history is intentionally ephemeral in-memory only; no SQLite database in any version). | `rust/bitchat-core`, `bitchat.mesh.store_forward`, `bitchat.storage` | ✅ Implemented |
-| **FR-14** | Security | Out-of-band fingerprint verification (`/fingerprint`, `/verify`, `/trust`, `/untrust`), TOFU contact pinning, and `maximum` security mode blocking unverified peers. | `bitchat.storage.config`, `bitchat.app` | ✅ Implemented |
-| **FR-15** | Protocol | Native Rust protocol/mesh core (`bitchat._bitchat_core`) and documented wire compatibility with BitChat v1 framing (see [`docs/protocol/COMPATIBILITY.md`](protocol/COMPATIBILITY.md)). | `rust/bitchat-core`, `bitchat.protocol` | ✅ Implemented |
-| **FR-16** | Platform | First-class Windows 10 (1809+) & Windows 11 (x64) support, standalone Inno Setup installer, WinGet manifests, and `--startup` management. | `bitchat.platform`, `packaging/windows` | ✅ Implemented |
-| **FR-17** | Platform | First-class Linux (x86_64) support via BlueZ / D-Bus, `.deb`, `AppImage`, and `Flatpak` packages. | `bitchat.ble.bluez`, `packaging/linux` | ✅ Implemented |
-| **FR-18** | Network | Local Area Network (LAN) transport with UDP broadcast discovery (default port `41234`), length-prefixed TCP connections (default port `41235`), and live runtime switching (`BLE` ↔ `LAN` ↔ `Offline`). | `bitchat.network`, `bitchat.app` | ✅ Implemented |
-| **FR-19** | Uninstaller | Built-in cross-platform uninstaller (`bitchat --uninstall`, `--dry-run`, `--remove-user-data`, `--yes`) cleaning standalone binaries, multi-Python console scripts, shortcuts, registry keys, and BitChat-owned `PATH` entries. | `bitchat.platform.uninstaller` | ✅ Implemented |
+| **FR-01** | Protocol | Encode and decode big-endian `BitchatPacket` frames (`FIXED_HEADER_SIZE = 14`, `MINIMUM_PACKET_SIZE = 22`) and block padding. | `rust/bitchat-core/src/protocol.rs` | ✅ Implemented |
+| **FR-02** | Protocol | Support BitChat `MessageType` codes (`0x01` Announce through `0x25` HandshakeRequest). | `rust/bitchat-core/src/protocol.rs` | ✅ Implemented |
+| **FR-03** | Protocol | Fragment packets exceeding 500 bytes / ATT MTU and reassemble out-of-order fragments with bounded caps (`1,000` frags, `100` active assemblies, `150 KB` max). | `rust/bitchat-core/src/fragmentation.rs` | ✅ Implemented |
+| **FR-04** | Crypto | Generate and persist local `X25519` + `Ed25519` keypairs (`LocalIdentity`), deriving 64-char SHA-256 `fingerprint` and 8-byte `peer_id`. | `rust/bitchat-core/src/storage/identity.rs` | ✅ Implemented |
+| **FR-05** | Crypto | Execute 3-message `Noise_XX_25519_ChaChaPoly_SHA256` handshake with mutual authentication, low-order point rejection, and peer-ID binding. | `rust/bitchat-core/src/noise.rs` | ✅ Implemented |
+| **FR-06** | Crypto | Encrypt unicast sessions with `ChaCha20-Poly1305` (1,024-entry replay window, `u32::MAX` nonce cap) and symmetric payloads with `AES-256-GCM`. | `rust/bitchat-core/src/noise.rs`, `crypto.rs` | ✅ Implemented |
+| **FR-07** | BLE | Scan nearby BitChat BLE peers, manage GATT connections, negotiate ATT MTU, and reassemble ATT PDUs. | `rust/bitchat-core/src/ble/` | ✅ Implemented (WinRT & BlueZ) |
+| **FR-08** | BLE | Host local BLE Peripheral GATT server and advertise the BitChat Service UUID on Windows (WinRT) and Linux (BlueZ D-Bus). | `rust/bitchat-core/src/ble/` | ✅ Implemented (WinRT & BlueZ) |
+| **FR-09** | App / UI | Provide both an interactive native Rust Ratatui TUI (`--tui`, default on TTY) and a styled CLI (`settings`, `update`, `status`, `peers`, `diagnostics`, `--cli` REPL). | `rust/bitchat-tui`, `rust/bitchat-cli` | ✅ Implemented |
+| **FR-10** | Mesh | Multi-hop flood routing with configurable hop limit (`max_hops` 1–7, default 3), loop prevention, and SHA-256 `[:16]` deduplication cache. | `rust/bitchat-core/src/mesh.rs` | ✅ Implemented |
+| **FR-11** | Protocol | End-to-end delivery acknowledgments (`0x0A` / `NativeAckTracker`) on packet receipt. | `rust/bitchat-core/src/mesh.rs`, `engine.rs` | ✅ Implemented |
+| **FR-12** | Storage | Bounded in-memory Store-and-Forward queuing and JSON-only local persistence (`config.json`, `identity.json`, `updates/cache.json`; zero SQLite; ephemeral RAM-only chat history). | `rust/bitchat-core/src/storage/`, `settings/` | ✅ Implemented |
+| **FR-13** | Security | Out-of-band fingerprint verification (`/verify`, `/trust`, `/untrust`), TOFU contact pinning, and `maximum` ephemeral security mode. | `rust/bitchat-core/src/engine.rs`, `peers/` | ✅ Implemented |
+| **FR-14** | Updates | Native Rust Application Update Center in Settings → Updates and `bitchat update` CLI with HTTPS-only official hosts, SemVer channel filtering, offline ETag caching, SHA-256 verification (+ Ed25519 signature verifier), and install-method guidance. | `rust/bitchat-core/src/updates/`, `bitchat-tui`, `bitchat-cli` | ✅ Implemented |
+| **FR-15** | Platform | Windows 10/11 x64 support (Inno Setup `.exe`, WinGet, direct `.msix`, `--startup`, PATH/MSIX integration, opt-in firewall helper). | `rust/bitchat-core/src/platform/`, `packaging/windows/` | ✅ Implemented |
+| **FR-16** | Platform | Linux x86_64 support (BlueZ D-Bus, `.deb`, `AppImage`, `Flatpak`, RPM/Arch/Snap specs) and macOS `arm64` standalone archive (LAN + Offline; CoreBT transport pending). | `packaging/linux/`, `packaging/macos/` | ✅ Implemented (macOS BLE pending) |
+| **FR-17** | Network | Native Rust/Tokio LAN transport (UDP `41234` discovery + framed TCP `41235`), truthful `LanTransportPhase` network-disconnect detection, and live transport switching. | `rust/bitchat-core/src/lan/` | ✅ Implemented |
+| **FR-18** | Uninstaller | Cross-platform safe uninstaller (`bitchat --uninstall`, `--dry-run`, `--remove-user-data`, `--yes`) protecting developer Git checkouts. | `rust/bitchat-core/src/platform/uninstaller.rs` | ✅ Implemented |
 
 ---
 
 ## 4. Non-Functional Requirements (`NFR`)
 
-| ID | Category | Requirement Description | Verification Method | Status (`v0.7.0`) |
+| ID | Category | Requirement Description | Verification Method | Status (`v0.7.1`) |
 | :--- | :--- | :--- | :--- | :--- |
-| **NFR-01** | Security | Production cryptographic operations must rely exclusively on audited Rust primitives (`x25519-dalek`, `ed25519-dalek`, `chacha20poly1305`, `aes-gcm`, `hkdf`, `pbkdf2`, `sha2`, `zeroize`) verified against independent test oracles (`snow`, `proptest`, golden vectors); Python `cryptography` is dev/test-only. | Code review, `pip-audit`, `cargo-audit`, `snow` oracle | ✅ Verified |
-| **NFR-02** | Security | Private keys (`LocalIdentity`) must never appear in `__repr__`, `__str__`, exception messages, or `bitchat.log` (`SensitiveDataFilter`). | `tests/unit/test_m5_lifecycle_logging.py`, `tests/crypto/test_identity.py` | ✅ Verified |
-| **NFR-03** | Security | `~/.bitchat/identity.json` must enforce `0600` permissions on POSIX and a current-user-only DACL on Windows, with cross-process file locking. | `tests/unit/test_storage.py`, `tests/unit/test_identity_persistence.py` | ✅ Verified |
-| **NFR-04** | Reliability | Malformed, truncated, or oversized wire frames must raise typed exceptions without crashing the event loop or exhausting memory. | `tests/protocol/test_defensive_bounds.py`, `tests/e2e/` | ✅ Verified |
-| **NFR-05** | Performance | Non-blocking `asyncio` event loop: TUI chat updates are frame-coalesced (16 ms), message history trims in O(1), and Rust hot-path codecs run in microseconds. | `tests/unit/test_native_core.py`, `tests/stress/` | ✅ Verified |
-| **NFR-06** | Quality | Strict static typing (`pyright` 0 errors), linting (`ruff` 0 warnings), and Rust `clippy -D warnings` + `cargo fmt --check`. | `.github/workflows/ci.yml` | ✅ Verified |
-| **NFR-07** | Testing | Comprehensive automated test suite (1,429 Python unit/integration/e2e/upgrade/stress/stabilization/MSIX tests + 92 Rust workspace tests including `snow` Noise XX oracle, `proptest` property, golden-vector, fuzz-corpus replay, Stage 6 loopback, and Windows firewall helper). | `pytest`, `cargo test` | ✅ Verified |
-| **NFR-08** | Portability | First-class support on Windows x64 and Linux x86_64; Apple Silicon `arm64` wheel and LAN/CLI support on macOS (`PlatformKind.OTHER`). | Multi-OS CI matrix (`windows-latest`, `ubuntu-latest`, `macos-latest`) | ✅ Verified |
+| **NFR-01** | Security | Cryptographic operations rely exclusively on audited Rust primitives verified against independent oracles (`snow`, `proptest`, golden vectors) with `cargo audit` clean of known vulnerabilities. | `cargo test --workspace`, `cargo audit` | ✅ Verified |
+| **NFR-02** | Security | Private keys (`LocalIdentity`) never appear in `Debug`, `Display`, CLI output, or `bitchat.log` (`RedactedFileLogger`), and CLI/TUI output strips untrusted terminal escape sequences (`CWE-150`). | `bitchat-core`, `bitchat-tui`, `bitchat-cli` tests | ✅ Verified |
+| **NFR-03** | Security | `~/.bitchat/identity.json` enforces `0600` permissions on POSIX and a current-user protected Win32 DACL on Windows, with OS advisory locking (`LockFileEx`/`flock`) and symlink rejection. | `rust/bitchat-core/tests/security_hardening.rs` | ✅ Verified |
+| **NFR-04** | Reliability | Malformed, truncated, or oversized wire frames, TCP stream floods, and piped stdin lines fail closed without panicking or exhausting memory. | `framing`, `fuzz_corpus_regression`, `cli_standalone` | ✅ Verified |

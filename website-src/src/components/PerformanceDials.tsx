@@ -63,7 +63,7 @@ export function PerformanceDials({ dataUrl }: { dataUrl: string }) {
   if (!dataset || !Array.isArray(dataset.dials) || dataset.dials.length === 0) {
     return (
       <div className="perf-dials-status" role="status">
-        Loading measured v0.7.0 benchmark readings…
+        Loading measured v0.7.1 benchmark readings…
       </div>
     )
   }
