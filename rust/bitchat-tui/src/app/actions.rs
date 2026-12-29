@@ -9,6 +9,7 @@ use _bitchat_core::commands::EXTENDED_REFERENCE;
 use _bitchat_core::connect::TransportKind;
 use _bitchat_core::peers::PeerLifecycleState;
 use _bitchat_core::settings::{validate_settings, SaveState};
+use _bitchat_core::updates::UpdateStatus;
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEvent, MouseEventKind};
 
 use crate::app::state::{
@@ -821,6 +822,61 @@ pub fn handle_backend_event(state: &mut AppState, event: BackendEvent) -> Vec<Ba
             state.push_toast(sev, "Windows Firewall", outcome.message);
             Vec::new()
         }
+        BackendEvent::UpdateSnapshotLoaded {
+            snapshot,
+            notify_user,
+        } => {
+            state.update_busy = false;
+            let snap = *snapshot;
+            let should_toast = notify_user
+                || (snap.update_available && state.settings.update_notify && !snap.from_cache);
+            if should_toast {
+                match snap.status {
+                    UpdateStatus::UpdateAvailable => {
+                        let ver = snap.latest_version.as_deref().unwrap_or("newer");
+                        state.push_toast(
+                            "info",
+                            "Update Available",
+                            format!("BitChat v{ver} is available. Open Settings -> Updates."),
+                        );
+                    }
+                    UpdateStatus::UpToDate => {
+                        state.push_toast(
+                            "success",
+                            "Updates",
+                            format!("BitChat v{} is up to date.", snap.current_version),
+                        );
+                    }
+                    UpdateStatus::InstallationPending => {
+                        state.push_toast("success", "Update Verified", snap.guided_action.clone());
+                    }
+                    UpdateStatus::VerificationFailed | UpdateStatus::DownloadFailed => {
+                        state.push_toast(
+                            "error",
+                            "Update Error",
+                            snap.error_message.clone().unwrap_or_else(|| {
+                                "Update verification or download failed.".to_string()
+                            }),
+                        );
+                    }
+                    UpdateStatus::RateLimited | UpdateStatus::Offline => {
+                        state.push_toast(
+                            "warning",
+                            "Update Check",
+                            snap.error_message
+                                .clone()
+                                .unwrap_or_else(|| snap.status.label().to_string()),
+                        );
+                    }
+                    UpdateStatus::UnsupportedInstallMethod => {
+                        state.push_toast("info", "Upgrade Guidance", snap.guided_action.clone());
+                    }
+                    _ => {}
+                }
+            }
+            state.update_snapshot = snap;
+            Vec::new()
+        }
     }
 }
 
@@ -1140,6 +1196,7 @@ fn normalize_settings_category_idx(raw: &str) -> usize {
         "appearance" | "theme" | "accent" | "density" => 5,
         "startup" | "about" | "diagnostics" => 6,
         "advanced" | "performance" | "keybindings" => 7,
+        "updates" | "update" => 8,
         _ => 0,
     }
 }
@@ -1838,6 +1895,9 @@ fn select_settings_category(state: &mut AppState, idx: usize) -> Vec<BackendRequ
         2 => vec![BackendRequest::ProbeBleDiagnostics],
         3 => vec![BackendRequest::RefreshNetworkDiagnostics],
         6 => vec![BackendRequest::QueryStartupStatus],
+        8 => vec![BackendRequest::LoadCachedUpdateState {
+            channel: state.settings_state.draft.update_channel.clone(),
+        }],
         _ => Vec::new(),
     }
 }
@@ -1878,6 +1938,13 @@ fn select_settings_radio_option(
                 "compact".to_string()
             } else {
                 "comfortable".to_string()
+            };
+        }
+        (8, 4) => {
+            draft.update_channel = if opt_idx == 1 {
+                "prerelease".to_string()
+            } else {
+                "stable".to_string()
             };
         }
         _ => return Vec::new(),
@@ -2129,6 +2196,19 @@ fn adjust_settings_field(state: &mut AppState, delta: i32) -> Vec<BackendRequest
         (7, 0) => {
             draft.debug = !draft.debug;
         }
+        (8, 2) => {
+            draft.update_auto_check = !draft.update_auto_check;
+        }
+        (8, 3) => {
+            draft.update_notify = !draft.update_notify;
+        }
+        (8, 4) => {
+            draft.update_channel = if draft.update_channel == "prerelease" {
+                "stable".to_string()
+            } else {
+                "prerelease".to_string()
+            };
+        }
         _ => return Vec::new(),
     }
     update_settings_dirty_and_preview(state);
@@ -2210,6 +2290,56 @@ fn activate_settings_field(state: &mut AppState) -> Vec<BackendRequest> {
             state.settings_state.status_message = None;
             update_settings_dirty_and_preview(state);
             Vec::new()
+        }
+        (8, 0) => {
+            if state.update_busy {
+                return Vec::new();
+            }
+            state.update_busy = true;
+            state.update_snapshot.status = UpdateStatus::Checking;
+            state.update_snapshot.error_message = None;
+            state.push_toast("info", "Updates", "Checking official GitHub Releases...");
+            vec![BackendRequest::CheckForUpdates {
+                force: true,
+                channel: state.settings_state.draft.update_channel.clone(),
+            }]
+        }
+        (8, 1) => {
+            if state.update_busy {
+                return Vec::new();
+            }
+            if !state.update_snapshot.update_available {
+                state.push_toast(
+                    "info",
+                    "Updates",
+                    "No newer release is currently available. Check for Updates first.",
+                );
+                return Vec::new();
+            }
+            if state.update_snapshot.downloaded_path.is_some()
+                || !state
+                    .update_snapshot
+                    .install_method
+                    .supports_verified_download()
+            {
+                state.push_toast(
+                    "info",
+                    "Upgrade Guidance",
+                    state.update_snapshot.guided_action.clone(),
+                );
+                return Vec::new();
+            }
+            state.update_busy = true;
+            state.update_snapshot.status = UpdateStatus::Downloading;
+            state.update_snapshot.error_message = None;
+            state.push_toast(
+                "info",
+                "Updates",
+                "Downloading and verifying release package...",
+            );
+            vec![BackendRequest::DownloadUpdate {
+                channel: state.settings_state.draft.update_channel.clone(),
+            }]
         }
         _ => adjust_settings_field(state, 1),
     }

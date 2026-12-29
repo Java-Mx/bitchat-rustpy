@@ -99,6 +99,18 @@ pub async fn run_tui_async(options: TuiLaunchOptions) -> Result<(), TuiError> {
     let initial_snap = client.initial_snapshot().await?;
     let mut state = AppState::from_snapshot(initial_snap, core_version());
 
+    // Load cached update metadata non-blockingly, and perform cooldown-respecting
+    // background check when auto-check is enabled (skipped in loopback test mode).
+    client.dispatch(BackendRequest::LoadCachedUpdateState {
+        channel: state.settings.update_channel.clone(),
+    });
+    if state.settings.update_auto_check && !options.allow_loopback {
+        client.dispatch(BackendRequest::CheckForUpdates {
+            force: false,
+            channel: state.settings.update_channel.clone(),
+        });
+    }
+
     // Optional --transport override enters Chat immediately and starts that transport
     if let Some(ref tr) = options.transport_override {
         if let Ok(kind) = TransportKind::parse(tr) {

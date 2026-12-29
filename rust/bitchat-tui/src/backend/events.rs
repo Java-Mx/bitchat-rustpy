@@ -11,6 +11,7 @@ use _bitchat_core::platform::path_integration::PathIntegrationStatus;
 use _bitchat_core::platform::startup::NativeStartupStatus;
 use _bitchat_core::platform::windows_firewall::FirewallRepairOutcome;
 use _bitchat_core::settings::SettingsSchema;
+use _bitchat_core::updates::UpdateSnapshot;
 
 #[derive(Debug, Clone)]
 pub enum BackendEvent {
@@ -62,4 +63,9 @@ pub enum BackendEvent {
     PathStatus(Result<PathIntegrationStatus, String>),
     /// Result of Windows Defender Firewall repair invocation.
     FirewallRepair(FirewallRepairOutcome),
+    /// Updated snapshot from the native Rust Update Center.
+    UpdateSnapshotLoaded {
+        snapshot: Box<UpdateSnapshot>,
+        notify_user: bool,
+    },
 }

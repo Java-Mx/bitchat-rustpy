@@ -20,6 +20,7 @@ use _bitchat_core::peers::{PeerLifecycleState, PeerRecord};
 use _bitchat_core::platform::path_integration::PathIntegrationStatus;
 use _bitchat_core::settings::{SaveState, SettingsSchema};
 use _bitchat_core::telemetry::{BleTelemetrySummary, DiagnosticEntry};
+use _bitchat_core::updates::{detect_install_method, UpdateChannel, UpdateSnapshot};
 use ratatui::layout::Rect;
 
 use crate::ui::theme::ThemePalette;
@@ -182,7 +183,7 @@ pub enum SettingsFocus {
     Footer,
 }
 
-pub const SETTINGS_CATEGORIES: [(&str, &str); 8] = [
+pub const SETTINGS_CATEGORIES: [(&str, &str); 9] = [
     ("general", "General"),
     ("identity", "Security & Privacy"),
     ("bluetooth", "Bluetooth"),
@@ -191,6 +192,7 @@ pub const SETTINGS_CATEGORIES: [(&str, &str); 8] = [
     ("appearance", "Appearance"),
     ("startup", "About & Diagnostics"),
     ("advanced", "Performance"),
+    ("updates", "Updates"),
 ];
 
 pub const KEYBINDING_ACTIONS: [(&str, &str); 11] = [
@@ -282,6 +284,7 @@ impl SettingsScreenState {
             5 => 3, // Base Theme, Accent Palette, Display Density
             6 => 2, // Start automatically on sign-in, Add BitChat to PATH
             7 => 1 + crate::input::configurable_descriptors().len() + 1, // Debug logging + all configurable actions + Restore All Defaults
+            8 => 5, // Check for Updates, Download Update / Guided Action, Auto-check, Notify, Channel
             _ => 0,
         }
     }
@@ -390,6 +393,8 @@ pub struct AppState {
     pub startup_enabled: bool,
     pub startup_detail: String,
     pub path_status: PathIntegrationStatus,
+    pub update_snapshot: UpdateSnapshot,
+    pub update_busy: bool,
 
     // Live theme preview override (reverted cleanly if modal/settings cancelled)
     pub preview_base_theme: Option<String>,
@@ -454,11 +459,17 @@ pub struct AppState {
 
 impl AppState {
     pub fn from_snapshot(snap: SessionUiSnapshot, version: impl Into<String>) -> Self {
+        let version = version.into();
         let path_status = PathIntegrationStatus::default();
+        let update_snapshot = UpdateSnapshot::initial(
+            &version,
+            UpdateChannel::parse(&snap.settings.update_channel),
+            detect_install_method(),
+        );
         let settings_state =
             SettingsScreenState::from_settings(&snap.settings, false, &path_status);
         Self {
-            version: version.into(),
+            version,
             should_quit: false,
             quit_reason: "user_quit".to_string(),
             screen: Screen::Home,
@@ -498,6 +509,8 @@ impl AppState {
             startup_enabled: false,
             startup_detail: "Not queried yet".to_string(),
             path_status: PathIntegrationStatus::default(),
+            update_snapshot,
+            update_busy: false,
             preview_base_theme: None,
             preview_accent: None,
             preview_density: None,

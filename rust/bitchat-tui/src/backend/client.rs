@@ -5,12 +5,15 @@
 //! render/input loop, ensuring zero UI-thread blocking even during slow BLE
 //! probes, TCP connects, or firewall checks.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use _bitchat_core::application::session::{
     AsyncSessionRuntime, SessionRuntimeOptions, ShutdownSummary,
 };
 use _bitchat_core::errors::CoreError;
+use _bitchat_core::storage::default_data_dir;
+use _bitchat_core::updates::{UpdateChannel, UpdateService, UpdateServiceConfig};
 use tokio::sync::mpsc;
 
 use super::commands::BackendRequest;
@@ -18,6 +21,7 @@ use super::events::BackendEvent;
 
 pub struct TuiBackendClient {
     runtime: Arc<AsyncSessionRuntime>,
+    data_dir: PathBuf,
     event_tx: mpsc::UnboundedSender<BackendEvent>,
     event_rx: mpsc::UnboundedReceiver<BackendEvent>,
 }
@@ -25,10 +29,12 @@ pub struct TuiBackendClient {
 impl TuiBackendClient {
     /// Spawn a live `AsyncSessionRuntime` backed by `bitchat-core`.
     pub fn spawn(options: SessionRuntimeOptions) -> Result<Self, CoreError> {
+        let data_dir = options.data_dir.clone().unwrap_or_else(default_data_dir);
         let runtime = Arc::new(AsyncSessionRuntime::spawn(options)?);
         let (event_tx, event_rx) = mpsc::unbounded_channel();
         Ok(Self {
             runtime,
+            data_dir,
             event_tx,
             event_rx,
         })
@@ -81,6 +87,7 @@ impl TuiBackendClient {
     /// Dispatch a typed `BackendRequest` onto Tokio and emit its `BackendEvent` when done.
     pub fn dispatch(&self, request: BackendRequest) {
         let rt = Arc::clone(&self.runtime);
+        let data_dir = self.data_dir.clone();
         let tx = self.event_tx.clone();
         tokio::spawn(async move {
             match request {
@@ -241,6 +248,51 @@ impl TuiBackendClient {
                         if let Ok(diag) = rt.refresh_network_diagnostics().await {
                             let _ = tx.send(BackendEvent::NetworkDiagnostics(Box::new(diag)));
                         }
+                    }
+                }
+                BackendRequest::LoadCachedUpdateState { channel } => {
+                    let ch = UpdateChannel::parse(&channel);
+                    if let Ok(snap) = tokio::task::spawn_blocking(move || {
+                        let svc =
+                            UpdateService::new(UpdateServiceConfig::for_runtime(data_dir, ch));
+                        svc.cached_snapshot()
+                    })
+                    .await
+                    {
+                        let _ = tx.send(BackendEvent::UpdateSnapshotLoaded {
+                            snapshot: Box::new(snap),
+                            notify_user: false,
+                        });
+                    }
+                }
+                BackendRequest::CheckForUpdates { force, channel } => {
+                    let ch = UpdateChannel::parse(&channel);
+                    if let Ok(snap) = tokio::task::spawn_blocking(move || {
+                        let svc =
+                            UpdateService::new(UpdateServiceConfig::for_runtime(data_dir, ch));
+                        svc.check_for_updates(force)
+                    })
+                    .await
+                    {
+                        let _ = tx.send(BackendEvent::UpdateSnapshotLoaded {
+                            snapshot: Box::new(snap),
+                            notify_user: force,
+                        });
+                    }
+                }
+                BackendRequest::DownloadUpdate { channel } => {
+                    let ch = UpdateChannel::parse(&channel);
+                    if let Ok(snap) = tokio::task::spawn_blocking(move || {
+                        let svc =
+                            UpdateService::new(UpdateServiceConfig::for_runtime(data_dir, ch));
+                        svc.download_and_verify_latest()
+                    })
+                    .await
+                    {
+                        let _ = tx.send(BackendEvent::UpdateSnapshotLoaded {
+                            snapshot: Box::new(snap),
+                            notify_user: true,
+                        });
                     }
                 }
             }

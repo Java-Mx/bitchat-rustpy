@@ -1427,3 +1427,72 @@ fn home_screen_renders_new_pixel_logo_and_adapts_to_active_theme_and_width() {
         );
     }
 }
+
+#[test]
+fn settings_updates_page_renders_and_handles_update_center_lifecycle() {
+    use _bitchat_core::updates::{
+        InstallMethod, TrustVerificationLevel, UpdateChannel, UpdateSnapshot, UpdateStatus,
+    };
+    use bitchat_tui::app::state::{SettingsFocus, SETTINGS_CATEGORIES};
+
+    let mut state = AppState::for_testing();
+    state.screen = Screen::Chat;
+    state.modal = Some(Modal::Settings);
+    state.settings_state.active_category = 8;
+    state.settings_state.focus = SettingsFocus::Fields;
+    state.settings_state.field_index = 0;
+
+    assert_eq!(SETTINGS_CATEGORIES[8], ("updates", "Updates"));
+
+    // 1. Render initial Idle state inside Settings -> Updates
+    let initial_frame = render_to_string(&mut state, 120, 40);
+    assert!(initial_frame.contains("Updates"));
+    assert!(initial_frame.contains("Installed Version:"));
+    assert!(initial_frame.contains("Check Official Releases Now"));
+
+    // 2. Activating Field 0 dispatches CheckForUpdates
+    let reqs = handle_key_event(&mut state, key(KeyCode::Enter));
+    assert!(state.update_busy);
+    assert!(reqs
+        .iter()
+        .any(|r| matches!(r, BackendRequest::CheckForUpdates { force: true, .. })));
+
+    // 3. Delivering an UpdateAvailable snapshot updates state & renders release notes
+    let mut snap = UpdateSnapshot::initial(
+        "0.7.0",
+        UpdateChannel::Stable,
+        InstallMethod::WindowsInnoExe,
+    );
+    snap.latest_version = Some("0.7.1".to_string());
+    snap.update_available = true;
+    snap.status = UpdateStatus::UpdateAvailable;
+    snap.published_at = Some("2026-12-29T12:00:00Z".to_string());
+    snap.release_notes =
+        "## Highlights\n- Native Rust Update Center\n- Unified CLI Experience".to_string();
+    snap.trust_level = TrustVerificationLevel::Sha256VerifiedOnly;
+
+    let _ = handle_backend_event(
+        &mut state,
+        BackendEvent::UpdateSnapshotLoaded {
+            snapshot: Box::new(snap),
+            notify_user: true,
+        },
+    );
+    assert!(!state.update_busy);
+    assert!(state.update_snapshot.update_available);
+
+    let updated_frame = render_to_string(&mut state, 120, 40);
+    assert!(updated_frame.contains("v0.7.1"));
+    assert!(updated_frame.contains("Update Available"));
+    assert!(updated_frame.contains("2026-12-29T12:00:00Z"));
+
+    // 4. Toggling Auto-check and Release Channel marks Settings draft dirty
+    state.settings_state.field_index = 2;
+    let _ = handle_key_event(&mut state, key(KeyCode::Enter));
+    assert!(!state.settings_state.draft.update_auto_check);
+    assert!(state.settings_state.is_dirty());
+
+    state.settings_state.field_index = 4;
+    let _ = handle_key_event(&mut state, key(KeyCode::Right));
+    assert_eq!(state.settings_state.draft.update_channel, "prerelease");
+}

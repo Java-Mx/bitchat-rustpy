@@ -6,7 +6,6 @@
 //! remote peer messages with deterministic CRC32 colors, and distinct system notices.
 
 use _bitchat_core::telemetry::sanitize_terminal_text;
-use chrono::{Local, TimeZone};
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -17,14 +16,65 @@ use crate::app::state::{AppState, InlineKind};
 use crate::ui::layout::wrap_text;
 use crate::ui::theme::peer_color;
 
-fn format_hhmm(epoch_secs: f64) -> String {
-    let secs = epoch_secs as i64;
-    if secs <= 0 {
-        return Local::now().format("%H:%M").to_string();
+#[cfg(unix)]
+fn epoch_to_local_hhmm(secs: i64) -> Option<(u32, u32)> {
+    let t = secs as libc::time_t;
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    let ptr = unsafe { libc::localtime_r(&t, &mut tm) };
+    if ptr.is_null() {
+        return None;
     }
-    match Local.timestamp_opt(secs, 0).single() {
-        Some(dt) => dt.format("%H:%M").to_string(),
-        None => Local::now().format("%H:%M").to_string(),
+    Some((
+        tm.tm_hour.clamp(0, 23) as u32,
+        tm.tm_min.clamp(0, 59) as u32,
+    ))
+}
+
+#[cfg(target_os = "windows")]
+fn epoch_to_local_hhmm(secs: i64) -> Option<(u32, u32)> {
+    use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+    use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
+
+    // Windows FILETIME epoch starts 1601-01-01; Unix epoch starts 1970-01-01.
+    const SECS_BETWEEN_EPOCHS: i64 = 11_644_473_600;
+    let total_secs = secs.checked_add(SECS_BETWEEN_EPOCHS)?;
+    if total_secs < 0 {
+        return None;
+    }
+    let ticks = (total_secs as u64).checked_mul(10_000_000)?;
+    let ft = FILETIME {
+        dwLowDateTime: (ticks & 0xFFFF_FFFF) as u32,
+        dwHighDateTime: (ticks >> 32) as u32,
+    };
+    let mut utc_st = SYSTEMTIME::default();
+    let mut local_st = SYSTEMTIME::default();
+    unsafe {
+        FileTimeToSystemTime(&ft, &mut utc_st).ok()?;
+        SystemTimeToTzSpecificLocalTime(None, &utc_st, &mut local_st).ok()?;
+    }
+    Some((u32::from(local_st.wHour), u32::from(local_st.wMinute)))
+}
+
+#[cfg(not(any(unix, target_os = "windows")))]
+fn epoch_to_local_hhmm(secs: i64) -> Option<(u32, u32)> {
+    let rem = secs.rem_euclid(86_400) as u32;
+    Some((rem / 3600, (rem % 3600) / 60))
+}
+
+fn format_hhmm(epoch_secs: f64) -> String {
+    let secs = if epoch_secs > 0.0 && epoch_secs.is_finite() {
+        epoch_secs as i64
+    } else {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0)
+    };
+    if let Some((h, m)) = epoch_to_local_hhmm(secs) {
+        format!("{h:02}:{m:02}")
+    } else {
+        let rem = secs.rem_euclid(86_400) as u32;
+        format!("{:02}:{:02}", rem / 3600, (rem % 3600) / 60)
     }
 }
 

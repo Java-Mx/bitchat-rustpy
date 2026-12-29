@@ -17,6 +17,7 @@ pub mod runtime;
 pub mod settings;
 pub mod storage;
 pub mod telemetry;
+pub mod updates;
 
 /// Authoritative native Rust core crate version.
 pub const fn core_version() -> &'static str {

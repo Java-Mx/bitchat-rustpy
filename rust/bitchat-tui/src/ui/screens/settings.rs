@@ -8,6 +8,7 @@
 //! - Hanging-indent text wrapping so long paths, fingerprints, and firewall details never clip
 
 use _bitchat_core::settings::SaveState;
+use _bitchat_core::updates::{TrustVerificationLevel, UpdateStatus};
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -1176,6 +1177,261 @@ fn build_category_lines(
                 "Restore All Default Keybindings".to_string(),
                 true,
             );
+        }
+        8 => {
+            let upd = &state.update_snapshot;
+            push_wrapped(
+                &mut lines,
+                "Check official GitHub Releases for verified BitChat updates, inspect release notes, and configure update behavior.",
+                Style::default().fg(p.muted_text),
+            );
+            lines.push(Line::raw(""));
+
+            let status_style = match upd.status {
+                UpdateStatus::UpToDate | UpdateStatus::InstallationPending => {
+                    Style::default().fg(p.success).add_modifier(Modifier::BOLD)
+                }
+                UpdateStatus::UpdateAvailable
+                | UpdateStatus::Checking
+                | UpdateStatus::Downloading
+                | UpdateStatus::Verifying => {
+                    Style::default().fg(p.accent).add_modifier(Modifier::BOLD)
+                }
+                UpdateStatus::VerificationFailed | UpdateStatus::DownloadFailed => {
+                    Style::default().fg(p.error).add_modifier(Modifier::BOLD)
+                }
+                UpdateStatus::RateLimited | UpdateStatus::RestartRequired => {
+                    Style::default().fg(p.warning).add_modifier(Modifier::BOLD)
+                }
+                _ => Style::default().fg(p.secondary_text),
+            };
+
+            push_kv(
+                &mut lines,
+                "Installed Version:",
+                &format!("v{}", upd.current_version),
+                Style::default()
+                    .fg(p.primary_text)
+                    .add_modifier(Modifier::BOLD),
+            );
+            push_kv(
+                &mut lines,
+                "Latest Release:",
+                &upd.latest_version
+                    .as_deref()
+                    .map(|v| format!("v{v}"))
+                    .unwrap_or_else(|| "Not checked yet".to_string()),
+                Style::default().fg(if upd.update_available {
+                    p.accent
+                } else {
+                    p.primary_text
+                }),
+            );
+            push_kv(
+                &mut lines,
+                "Update Status:",
+                if state.update_busy {
+                    "Working..."
+                } else {
+                    upd.status.label()
+                },
+                status_style,
+            );
+            if let Some(ref pub_date) = upd.published_at {
+                push_kv(
+                    &mut lines,
+                    "Published:",
+                    pub_date,
+                    Style::default().fg(p.secondary_text),
+                );
+            }
+            push_kv(
+                &mut lines,
+                "Release Channel:",
+                upd.channel.label(),
+                Style::default().fg(p.secondary_text),
+            );
+            let checked_text = match upd.last_checked_epoch {
+                Some(ts) => {
+                    let now = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(ts);
+                    let elapsed = now.saturating_sub(ts);
+                    let age = if elapsed < 60 {
+                        format!("{elapsed}s ago")
+                    } else if elapsed < 3600 {
+                        format!("{}m ago", elapsed / 60)
+                    } else if elapsed < 86400 {
+                        format!("{}h ago", elapsed / 3600)
+                    } else {
+                        format!("{}d ago", elapsed / 86400)
+                    };
+                    if upd.from_cache {
+                        format!("{age} (cached)")
+                    } else {
+                        age
+                    }
+                }
+                None => "Never".to_string(),
+            };
+            push_kv(
+                &mut lines,
+                "Last Checked:",
+                &checked_text,
+                Style::default().fg(p.dim_text),
+            );
+            push_kv(
+                &mut lines,
+                "Platform / Install:",
+                &format!(
+                    "{}/{} • {}",
+                    upd.platform,
+                    upd.arch,
+                    upd.install_method.display_name()
+                ),
+                Style::default().fg(p.secondary_text),
+            );
+            if upd.trust_level != TrustVerificationLevel::Unverified {
+                push_kv(
+                    &mut lines,
+                    "Integrity:",
+                    upd.trust_level.label(),
+                    Style::default().fg(p.success),
+                );
+            }
+            if let Some(ref dl_path) = upd.downloaded_path {
+                push_kv(
+                    &mut lines,
+                    "Verified Package:",
+                    dl_path,
+                    Style::default().fg(p.success),
+                );
+            }
+            if let Some(ref err_msg) = upd.error_message {
+                push_kv(
+                    &mut lines,
+                    "Update Error:",
+                    err_msg,
+                    Style::default().fg(p.error),
+                );
+            }
+            if !upd.guided_action.is_empty() {
+                push_kv(
+                    &mut lines,
+                    "Next Step:",
+                    &upd.guided_action,
+                    Style::default().fg(p.muted_text),
+                );
+            }
+
+            lines.push(Line::raw(""));
+            push_toggle_or_action(
+                &mut lines,
+                &mut hits,
+                0,
+                "Check for Updates:",
+                if state.update_busy {
+                    "Checking Official GitHub Releases...".to_string()
+                } else {
+                    "Check Official Releases Now".to_string()
+                },
+                true,
+            );
+            let download_label = if state.update_busy {
+                "Update Operation In Progress...".to_string()
+            } else if upd.downloaded_path.is_some() {
+                "Verified Artifact Ready (Show Install Steps)".to_string()
+            } else if upd.update_available && upd.install_method.supports_verified_download() {
+                if let Some(ref asset) = upd.selected_asset {
+                    format!("Download & Verify {}", asset.name)
+                } else {
+                    "Download Verified Update".to_string()
+                }
+            } else if upd.update_available {
+                "Show Package-Manager Upgrade Steps".to_string()
+            } else {
+                "Download Update (No Newer Release)".to_string()
+            };
+            push_toggle_or_action(
+                &mut lines,
+                &mut hits,
+                1,
+                "Update Action:",
+                download_label,
+                true,
+            );
+
+            lines.push(divider_line.clone());
+            lines.push(Line::raw(""));
+            push_toggle_or_action(
+                &mut lines,
+                &mut hits,
+                2,
+                "Auto-check on startup:",
+                if draft.update_auto_check {
+                    "● Enabled".to_string()
+                } else {
+                    "○ Disabled".to_string()
+                },
+                false,
+            );
+            push_toggle_or_action(
+                &mut lines,
+                &mut hits,
+                3,
+                "Update notifications:",
+                if draft.update_notify {
+                    "● Enabled".to_string()
+                } else {
+                    "○ Disabled".to_string()
+                },
+                false,
+            );
+            push_radio_group(
+                &mut lines,
+                &mut hits,
+                4,
+                "Release Channel:",
+                &[
+                    ("stable", "Stable (Recommended production releases)"),
+                    ("prerelease", "Prerelease (Include beta / RC builds)"),
+                ],
+                &draft.update_channel,
+            );
+
+            lines.push(divider_line.clone());
+            lines.push(Line::raw(""));
+            push_wrapped(
+                &mut lines,
+                "Release Notes / What's New:",
+                Style::default()
+                    .fg(p.primary_text)
+                    .add_modifier(Modifier::BOLD),
+            );
+            lines.push(Line::raw(""));
+            if upd.release_notes.trim().is_empty() {
+                push_wrapped(
+                    &mut lines,
+                    "No release notes cached yet. Select 'Check Official Releases Now' to fetch verified release metadata.",
+                    Style::default().fg(p.dim_text),
+                );
+            } else {
+                for raw_line in upd.release_notes.lines().take(48) {
+                    let trimmed = raw_line.trim();
+                    if trimmed.is_empty() {
+                        lines.push(Line::raw(""));
+                    } else if trimmed.starts_with('#') {
+                        push_wrapped(
+                            &mut lines,
+                            trimmed.trim_start_matches('#').trim(),
+                            Style::default().fg(p.accent).add_modifier(Modifier::BOLD),
+                        );
+                    } else {
+                        push_wrapped(&mut lines, trimmed, Style::default().fg(p.secondary_text));
+                    }
+                }
+            }
         }
         _ => {}
     }

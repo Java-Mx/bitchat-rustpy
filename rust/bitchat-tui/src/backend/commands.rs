@@ -36,4 +36,14 @@ pub enum BackendRequest {
         allow_public: bool,
         remediate_conflicts: bool,
     },
+    LoadCachedUpdateState {
+        channel: String,
+    },
+    CheckForUpdates {
+        force: bool,
+        channel: String,
+    },
+    DownloadUpdate {
+        channel: String,
+    },
 }

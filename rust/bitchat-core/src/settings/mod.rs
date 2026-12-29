@@ -23,6 +23,9 @@ pub const VALID_BASE_THEMES: &[&str] = &["midnight", "platinum_black"];
 pub const VALID_ACCENTS: &[&str] = &["blue", "cyan", "emerald", "purple", "platinum"];
 pub const VALID_TRANSPORTS: &[&str] = &["bluetooth", "lan", "offline"];
 pub const VALID_SECURITY_MODES: &[&str] = &["normal", "maximum"];
+pub const VALID_UPDATE_CHANNELS: &[&str] = &["stable", "prerelease"];
+pub const VALID_COLOR_OUTPUTS: &[&str] = &["auto", "always", "never"];
+pub const VALID_LOG_LEVELS: &[&str] = &["error", "warn", "info", "debug"];
 
 fn now_epoch_secs() -> f64 {
     SystemTime::now()
@@ -211,6 +214,32 @@ pub struct SettingsSchema {
     pub lan_discovery_port: u16,
     #[serde(default = "default_lan_tcp_port")]
     pub lan_tcp_port: u16,
+    #[serde(default = "default_true")]
+    pub lan_enabled: bool,
+    #[serde(default = "default_true")]
+    pub ble_enabled: bool,
+    #[serde(default = "default_true")]
+    pub update_auto_check: bool,
+    #[serde(default = "default_true")]
+    pub update_notify: bool,
+    #[serde(default = "default_update_channel")]
+    pub update_channel: String,
+    #[serde(default = "default_color_output")]
+    pub color_output: String,
+    #[serde(default = "default_log_level")]
+    pub log_level: String,
+    #[serde(default = "default_ble_scan_interval_secs")]
+    pub ble_scan_interval_secs: u16,
+    #[serde(default = "default_lan_broadcast_interval_secs")]
+    pub lan_broadcast_interval_secs: u16,
+    #[serde(default = "default_connect_timeout_secs")]
+    pub connect_timeout_secs: u16,
+    #[serde(default = "default_max_retries")]
+    pub max_retries: u8,
+    #[serde(default = "default_max_queue_size")]
+    pub max_queue_size: u16,
+    #[serde(default)]
+    pub preferred_lan_interface: String,
     #[serde(default = "default_keybindings")]
     pub keybindings: BTreeMap<String, String>,
     #[serde(default)]
@@ -253,6 +282,30 @@ fn default_lan_discovery_port() -> u16 {
 fn default_lan_tcp_port() -> u16 {
     DEFAULT_LAN_TCP_PORT
 }
+fn default_update_channel() -> String {
+    "stable".to_string()
+}
+fn default_color_output() -> String {
+    "auto".to_string()
+}
+fn default_log_level() -> String {
+    "info".to_string()
+}
+fn default_ble_scan_interval_secs() -> u16 {
+    15
+}
+fn default_lan_broadcast_interval_secs() -> u16 {
+    3
+}
+fn default_connect_timeout_secs() -> u16 {
+    10
+}
+fn default_max_retries() -> u8 {
+    3
+}
+fn default_max_queue_size() -> u16 {
+    128
+}
 
 impl Default for SettingsSchema {
     fn default() -> Self {
@@ -270,6 +323,19 @@ impl Default for SettingsSchema {
             inter_fragment_delay_ms: default_inter_fragment_delay_ms(),
             lan_discovery_port: DEFAULT_LAN_DISCOVERY_PORT,
             lan_tcp_port: DEFAULT_LAN_TCP_PORT,
+            lan_enabled: true,
+            ble_enabled: true,
+            update_auto_check: true,
+            update_notify: true,
+            update_channel: default_update_channel(),
+            color_output: default_color_output(),
+            log_level: default_log_level(),
+            ble_scan_interval_secs: default_ble_scan_interval_secs(),
+            lan_broadcast_interval_secs: default_lan_broadcast_interval_secs(),
+            connect_timeout_secs: default_connect_timeout_secs(),
+            max_retries: default_max_retries(),
+            max_queue_size: default_max_queue_size(),
+            preferred_lan_interface: String::new(),
             keybindings: default_keybindings(),
             contacts: BTreeMap::new(),
         }
@@ -444,6 +510,55 @@ pub fn migrate_config_value(raw: &Value) -> Result<(SettingsSchema, Vec<String>)
         }
     }
 
+    let lan_enabled = parse_bool_value(obj.get("lan_enabled"), true);
+    let ble_enabled = parse_bool_value(obj.get("ble_enabled"), true);
+    let update_auto_check = parse_bool_value(obj.get("update_auto_check"), true);
+    let update_notify = parse_bool_value(obj.get("update_notify"), true);
+    let update_channel = obj
+        .get("update_channel")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| VALID_UPDATE_CHANNELS.contains(&s.as_str()))
+        .unwrap_or_else(default_update_channel);
+    let color_output = obj
+        .get("color_output")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| VALID_COLOR_OUTPUTS.contains(&s.as_str()))
+        .unwrap_or_else(default_color_output);
+    let log_level = obj
+        .get("log_level")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| VALID_LOG_LEVELS.contains(&s.as_str()))
+        .unwrap_or_else(|| {
+            if debug {
+                "debug".to_string()
+            } else {
+                default_log_level()
+            }
+        });
+    let ble_scan_interval_secs = parse_i64_value(obj.get("ble_scan_interval_secs"))
+        .map(|v| v.clamp(5, 300) as u16)
+        .unwrap_or_else(default_ble_scan_interval_secs);
+    let lan_broadcast_interval_secs = parse_i64_value(obj.get("lan_broadcast_interval_secs"))
+        .map(|v| v.clamp(1, 60) as u16)
+        .unwrap_or_else(default_lan_broadcast_interval_secs);
+    let connect_timeout_secs = parse_i64_value(obj.get("connect_timeout_secs"))
+        .map(|v| v.clamp(2, 120) as u16)
+        .unwrap_or_else(default_connect_timeout_secs);
+    let max_retries = parse_i64_value(obj.get("max_retries"))
+        .map(|v| v.clamp(0, 10) as u8)
+        .unwrap_or_else(default_max_retries);
+    let max_queue_size = parse_i64_value(obj.get("max_queue_size"))
+        .map(|v| v.clamp(16, 1024) as u16)
+        .unwrap_or_else(default_max_queue_size);
+    let preferred_lan_interface = obj
+        .get("preferred_lan_interface")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().chars().take(64).collect::<String>())
+        .unwrap_or_default();
+
     Ok((
         SettingsSchema {
             schema_version: CURRENT_SCHEMA_VERSION,
@@ -459,6 +574,19 @@ pub fn migrate_config_value(raw: &Value) -> Result<(SettingsSchema, Vec<String>)
             inter_fragment_delay_ms,
             lan_discovery_port,
             lan_tcp_port,
+            lan_enabled,
+            ble_enabled,
+            update_auto_check,
+            update_notify,
+            update_channel,
+            color_output,
+            log_level,
+            ble_scan_interval_secs,
+            lan_broadcast_interval_secs,
+            connect_timeout_secs,
+            max_retries,
+            max_queue_size,
+            preferred_lan_interface,
             keybindings,
             contacts,
         },
@@ -546,6 +674,71 @@ pub fn validate_settings(cfg: &SettingsSchema) -> Vec<ValidationIssue> {
         issues.push(ValidationIssue {
             field: "security_mode".to_string(),
             message: format!("Invalid security mode '{}'.", cfg.security_mode),
+        });
+    }
+    if !VALID_UPDATE_CHANNELS.contains(&cfg.update_channel.as_str()) {
+        issues.push(ValidationIssue {
+            field: "update_channel".to_string(),
+            message: format!(
+                "Invalid update_channel '{}'. Expected one of: stable, prerelease.",
+                cfg.update_channel
+            ),
+        });
+    }
+    if !VALID_COLOR_OUTPUTS.contains(&cfg.color_output.as_str()) {
+        issues.push(ValidationIssue {
+            field: "color_output".to_string(),
+            message: format!(
+                "Invalid color_output '{}'. Expected one of: auto, always, never.",
+                cfg.color_output
+            ),
+        });
+    }
+    if !VALID_LOG_LEVELS.contains(&cfg.log_level.as_str()) {
+        issues.push(ValidationIssue {
+            field: "log_level".to_string(),
+            message: format!(
+                "Invalid log_level '{}'. Expected one of: error, warn, info, debug.",
+                cfg.log_level
+            ),
+        });
+    }
+    if !(5..=300).contains(&cfg.ble_scan_interval_secs) {
+        issues.push(ValidationIssue {
+            field: "ble_scan_interval_secs".to_string(),
+            message: "BLE scan interval must be between 5 and 300 seconds.".to_string(),
+        });
+    }
+    if !(1..=60).contains(&cfg.lan_broadcast_interval_secs) {
+        issues.push(ValidationIssue {
+            field: "lan_broadcast_interval_secs".to_string(),
+            message: "LAN broadcast interval must be between 1 and 60 seconds.".to_string(),
+        });
+    }
+    if !(2..=120).contains(&cfg.connect_timeout_secs) {
+        issues.push(ValidationIssue {
+            field: "connect_timeout_secs".to_string(),
+            message: "Connection timeout must be between 2 and 120 seconds.".to_string(),
+        });
+    }
+    if cfg.max_retries > 10 {
+        issues.push(ValidationIssue {
+            field: "max_retries".to_string(),
+            message: "Max retries must be between 0 and 10.".to_string(),
+        });
+    }
+    if !(16..=1024).contains(&cfg.max_queue_size) {
+        issues.push(ValidationIssue {
+            field: "max_queue_size".to_string(),
+            message: "Max queue size must be between 16 and 1024.".to_string(),
+        });
+    }
+    if cfg.preferred_lan_interface.chars().count() > 64
+        || cfg.preferred_lan_interface.chars().any(|c| c.is_control())
+    {
+        issues.push(ValidationIssue {
+            field: "preferred_lan_interface".to_string(),
+            message: "Preferred LAN interface must be <= 64 printable characters.".to_string(),
         });
     }
 
@@ -993,6 +1186,45 @@ impl NativeSettingsManager {
         if self.draft.lan_tcp_port != self.committed.lan_tcp_port {
             fields.push("lan_tcp_port".to_string());
         }
+        if self.draft.lan_enabled != self.committed.lan_enabled {
+            fields.push("lan_enabled".to_string());
+        }
+        if self.draft.ble_enabled != self.committed.ble_enabled {
+            fields.push("ble_enabled".to_string());
+        }
+        if self.draft.update_auto_check != self.committed.update_auto_check {
+            fields.push("update_auto_check".to_string());
+        }
+        if self.draft.update_notify != self.committed.update_notify {
+            fields.push("update_notify".to_string());
+        }
+        if self.draft.update_channel != self.committed.update_channel {
+            fields.push("update_channel".to_string());
+        }
+        if self.draft.color_output != self.committed.color_output {
+            fields.push("color_output".to_string());
+        }
+        if self.draft.log_level != self.committed.log_level {
+            fields.push("log_level".to_string());
+        }
+        if self.draft.ble_scan_interval_secs != self.committed.ble_scan_interval_secs {
+            fields.push("ble_scan_interval_secs".to_string());
+        }
+        if self.draft.lan_broadcast_interval_secs != self.committed.lan_broadcast_interval_secs {
+            fields.push("lan_broadcast_interval_secs".to_string());
+        }
+        if self.draft.connect_timeout_secs != self.committed.connect_timeout_secs {
+            fields.push("connect_timeout_secs".to_string());
+        }
+        if self.draft.max_retries != self.committed.max_retries {
+            fields.push("max_retries".to_string());
+        }
+        if self.draft.max_queue_size != self.committed.max_queue_size {
+            fields.push("max_queue_size".to_string());
+        }
+        if self.draft.preferred_lan_interface != self.committed.preferred_lan_interface {
+            fields.push("preferred_lan_interface".to_string());
+        }
         if self.draft.keybindings != self.committed.keybindings {
             fields.push("keybindings".to_string());
         }
@@ -1119,6 +1351,10 @@ impl NativeSettingsManager {
         self.config_path.as_deref()
     }
 
+    pub fn migration_notes(&self) -> &[String] {
+        &self.migration_notes
+    }
+
     pub fn resolved_theme_tokens(&self, use_draft: bool) -> BTreeMap<String, String> {
         let src = if use_draft {
             &self.draft
@@ -1127,6 +1363,463 @@ impl NativeSettingsManager {
         };
         resolve_theme_tokens_map(&src.base_theme, &src.accent)
     }
+}
+
+/// Categorization of user-facing settings shared across CLI and TUI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SettingTier {
+    Essential,
+    Additional,
+}
+
+impl SettingTier {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Essential => "essential",
+            Self::Additional => "additional",
+        }
+    }
+}
+
+/// Authoritative metadata for a single configurable setting key.
+#[derive(Debug, Clone, Serialize)]
+pub struct SettingKeyMeta {
+    pub key: &'static str,
+    pub tier: SettingTier,
+    pub value_type: &'static str,
+    pub allowed: &'static str,
+    pub default_value: &'static str,
+    pub description: &'static str,
+}
+
+/// Return all user-configurable setting descriptors organized into Essential and Additional tiers.
+pub fn list_setting_descriptors() -> &'static [SettingKeyMeta] {
+    &[
+        // Essential settings
+        SettingKeyMeta {
+            key: "nickname",
+            tier: SettingTier::Essential,
+            value_type: "string",
+            allowed: "1..=32 printable chars",
+            default_value: "Anonymous",
+            description: "Display nickname announced to nearby peers",
+        },
+        SettingKeyMeta {
+            key: "transport",
+            tier: SettingTier::Essential,
+            value_type: "enum",
+            allowed: "bluetooth | lan | offline",
+            default_value: "bluetooth",
+            description: "Default network mode used on startup",
+        },
+        SettingKeyMeta {
+            key: "lan_enabled",
+            tier: SettingTier::Essential,
+            value_type: "bool",
+            allowed: "true | false",
+            default_value: "true",
+            description: "Enable Local Area Network (LAN / Wi-Fi) transport",
+        },
+        SettingKeyMeta {
+            key: "ble_enabled",
+            tier: SettingTier::Essential,
+            value_type: "bool",
+            allowed: "true | false",
+            default_value: "true",
+            description: "Enable Bluetooth Low Energy (BLE) transport",
+        },
+        SettingKeyMeta {
+            key: "security_mode",
+            tier: SettingTier::Essential,
+            value_type: "enum",
+            allowed: "normal | maximum",
+            default_value: "normal",
+            description:
+                "normal = persistent ~/.bitchat identity; maximum = ephemeral in-memory identity",
+        },
+        SettingKeyMeta {
+            key: "log_level",
+            tier: SettingTier::Essential,
+            value_type: "enum",
+            allowed: "error | warn | info | debug",
+            default_value: "info",
+            description: "Redacted diagnostic logging verbosity",
+        },
+        SettingKeyMeta {
+            key: "base_theme",
+            tier: SettingTier::Essential,
+            value_type: "enum",
+            allowed: "midnight | platinum_black",
+            default_value: "midnight",
+            description: "Base surface palette (Midnight Dark or true-black Platinum Black)",
+        },
+        SettingKeyMeta {
+            key: "accent",
+            tier: SettingTier::Essential,
+            value_type: "enum",
+            allowed: "blue | cyan | emerald | purple | platinum",
+            default_value: "blue",
+            description: "Interactive accent color palette",
+        },
+        SettingKeyMeta {
+            key: "color_output",
+            tier: SettingTier::Essential,
+            value_type: "enum",
+            allowed: "auto | always | never",
+            default_value: "auto",
+            description: "CLI color output policy (respects NO_COLOR and --no-color)",
+        },
+        SettingKeyMeta {
+            key: "update_auto_check",
+            tier: SettingTier::Essential,
+            value_type: "bool",
+            allowed: "true | false",
+            default_value: "true",
+            description: "Automatically check GitHub Releases for updates using cached ETag",
+        },
+        SettingKeyMeta {
+            key: "update_notify",
+            tier: SettingTier::Essential,
+            value_type: "bool",
+            allowed: "true | false",
+            default_value: "true",
+            description: "Show non-intrusive notice when a verified update is available",
+        },
+        SettingKeyMeta {
+            key: "update_channel",
+            tier: SettingTier::Essential,
+            value_type: "enum",
+            allowed: "stable | prerelease",
+            default_value: "stable",
+            description: "Release channel tracked by Update Center",
+        },
+        // Additional / Advanced settings
+        SettingKeyMeta {
+            key: "density",
+            tier: SettingTier::Additional,
+            value_type: "enum",
+            allowed: "comfortable | compact",
+            default_value: "comfortable",
+            description: "Terminal information density",
+        },
+        SettingKeyMeta {
+            key: "show_timestamps",
+            tier: SettingTier::Additional,
+            value_type: "bool",
+            allowed: "true | false",
+            default_value: "true",
+            description: "Display local HH:MM timestamps beside chat messages",
+        },
+        SettingKeyMeta {
+            key: "debug",
+            tier: SettingTier::Additional,
+            value_type: "bool",
+            allowed: "true | false",
+            default_value: "false",
+            description: "Enable verbose diagnostic logging (syncs with log_level=debug)",
+        },
+        SettingKeyMeta {
+            key: "max_hops",
+            tier: SettingTier::Additional,
+            value_type: "u8",
+            allowed: "1..=7",
+            default_value: "3",
+            description: "Maximum multi-hop mesh relay TTL",
+        },
+        SettingKeyMeta {
+            key: "inter_fragment_delay_ms",
+            tier: SettingTier::Additional,
+            value_type: "u16",
+            allowed: "5..=500",
+            default_value: "20",
+            description: "Delay in milliseconds between outbound BLE packet fragments",
+        },
+        SettingKeyMeta {
+            key: "ble_scan_interval_secs",
+            tier: SettingTier::Additional,
+            value_type: "u16",
+            allowed: "5..=300",
+            default_value: "15",
+            description: "BLE Central discovery scan cadence in seconds",
+        },
+        SettingKeyMeta {
+            key: "lan_discovery_port",
+            tier: SettingTier::Additional,
+            value_type: "u16",
+            allowed: "1024..=65535 (distinct from lan_tcp_port)",
+            default_value: "41234",
+            description: "UDP port for LAN peer discovery beacons",
+        },
+        SettingKeyMeta {
+            key: "lan_tcp_port",
+            tier: SettingTier::Additional,
+            value_type: "u16",
+            allowed: "1024..=65535 (distinct from lan_discovery_port)",
+            default_value: "41235",
+            description: "TCP port for framed Noise XX LAN peer connections",
+        },
+        SettingKeyMeta {
+            key: "lan_broadcast_interval_secs",
+            tier: SettingTier::Additional,
+            value_type: "u16",
+            allowed: "1..=60",
+            default_value: "3",
+            description: "Interval in seconds between LAN UDP discovery beacons",
+        },
+        SettingKeyMeta {
+            key: "preferred_lan_interface",
+            tier: SettingTier::Additional,
+            value_type: "string",
+            allowed: "empty (auto) or adapter name <= 64 chars",
+            default_value: "",
+            description: "Preferred physical network adapter name (blank = automatic scoring)",
+        },
+        SettingKeyMeta {
+            key: "connect_timeout_secs",
+            tier: SettingTier::Additional,
+            value_type: "u16",
+            allowed: "2..=120",
+            default_value: "10",
+            description: "Peer TCP/BLE connection establishment timeout in seconds",
+        },
+        SettingKeyMeta {
+            key: "max_retries",
+            tier: SettingTier::Additional,
+            value_type: "u8",
+            allowed: "0..=10",
+            default_value: "3",
+            description: "Maximum bounded retry attempts with exponential backoff",
+        },
+        SettingKeyMeta {
+            key: "max_queue_size",
+            tier: SettingTier::Additional,
+            value_type: "u16",
+            allowed: "16..=1024",
+            default_value: "128",
+            description: "Maximum bounded outbound message/event queue capacity",
+        },
+    ]
+}
+
+/// Canonicalize common setting key aliases (e.g. `username` -> `nickname`, `network_mode` -> `transport`).
+pub fn canonical_setting_key(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().replace('-', "_").as_str() {
+        "username" | "display_name" | "name" => "nickname".to_string(),
+        "network_mode" | "mode" => "transport".to_string(),
+        "theme" => "base_theme".to_string(),
+        "channel" | "release_channel" => "update_channel".to_string(),
+        "auto_update_check" | "auto_check" => "update_auto_check".to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// Read any documented setting key as a safe display string.
+pub fn get_setting_value(cfg: &SettingsSchema, key: &str) -> Result<String, CoreError> {
+    let k = canonical_setting_key(key);
+    let val = match k.as_str() {
+        "nickname" => cfg.nickname.clone(),
+        "transport" => cfg.transport.clone(),
+        "lan_enabled" => cfg.lan_enabled.to_string(),
+        "ble_enabled" => cfg.ble_enabled.to_string(),
+        "security_mode" => cfg.security_mode.clone(),
+        "log_level" => cfg.log_level.clone(),
+        "debug" => cfg.debug.to_string(),
+        "density" => cfg.density.clone(),
+        "show_timestamps" => cfg.show_timestamps.to_string(),
+        "base_theme" => cfg.base_theme.clone(),
+        "accent" => cfg.accent.clone(),
+        "color_output" => cfg.color_output.clone(),
+        "update_auto_check" => cfg.update_auto_check.to_string(),
+        "update_notify" => cfg.update_notify.to_string(),
+        "update_channel" => cfg.update_channel.clone(),
+        "max_hops" => cfg.max_hops.to_string(),
+        "inter_fragment_delay_ms" => cfg.inter_fragment_delay_ms.to_string(),
+        "ble_scan_interval_secs" => cfg.ble_scan_interval_secs.to_string(),
+        "lan_discovery_port" => cfg.lan_discovery_port.to_string(),
+        "lan_tcp_port" => cfg.lan_tcp_port.to_string(),
+        "lan_broadcast_interval_secs" => cfg.lan_broadcast_interval_secs.to_string(),
+        "preferred_lan_interface" => cfg.preferred_lan_interface.clone(),
+        "connect_timeout_secs" => cfg.connect_timeout_secs.to_string(),
+        "max_retries" => cfg.max_retries.to_string(),
+        "max_queue_size" => cfg.max_queue_size.to_string(),
+        _ => {
+            return Err(CoreError::validation(format!(
+                "Unknown setting key '{key}'. Run `bitchat settings list` to see available keys."
+            )));
+        }
+    };
+    Ok(val)
+}
+
+fn parse_strict_bool(raw: &str, key: &str) -> Result<bool, CoreError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "true" | "1" | "yes" | "on" => Ok(true),
+        "false" | "0" | "no" | "off" => Ok(false),
+        _ => Err(CoreError::validation(format!(
+            "Invalid boolean value '{raw}' for '{key}'. Expected true or false."
+        ))),
+    }
+}
+
+/// Apply a typed setting update to `cfg`, validating against the full schema before returning.
+pub fn set_setting_value(
+    cfg: &mut SettingsSchema,
+    key: &str,
+    raw_value: &str,
+) -> Result<(String, String), CoreError> {
+    let k = canonical_setting_key(key);
+    let mut candidate = cfg.clone();
+    let val_trim = raw_value.trim();
+
+    match k.as_str() {
+        "nickname" => {
+            if val_trim.chars().any(|c| c.is_control()) {
+                return Err(CoreError::validation(
+                    "Nickname must not contain control characters.",
+                ));
+            }
+            candidate.nickname = val_trim.to_string();
+        }
+        "transport" => candidate.transport = val_trim.to_ascii_lowercase(),
+        "lan_enabled" => candidate.lan_enabled = parse_strict_bool(val_trim, &k)?,
+        "ble_enabled" => candidate.ble_enabled = parse_strict_bool(val_trim, &k)?,
+        "security_mode" => candidate.security_mode = val_trim.to_ascii_lowercase(),
+        "log_level" => {
+            let lvl = val_trim.to_ascii_lowercase();
+            candidate.debug = lvl == "debug";
+            candidate.log_level = lvl;
+        }
+        "debug" => {
+            let b = parse_strict_bool(val_trim, &k)?;
+            candidate.debug = b;
+            if b {
+                candidate.log_level = "debug".to_string();
+            } else if candidate.log_level == "debug" {
+                candidate.log_level = "info".to_string();
+            }
+        }
+        "density" => candidate.density = val_trim.to_ascii_lowercase(),
+        "show_timestamps" => candidate.show_timestamps = parse_strict_bool(val_trim, &k)?,
+        "base_theme" => {
+            let norm = val_trim.to_ascii_lowercase().replace('-', "_");
+            if !VALID_BASE_THEMES.contains(&norm.as_str()) {
+                return Err(CoreError::validation(format!(
+                    "Invalid base_theme '{raw_value}'. Expected one of: midnight, platinum_black."
+                )));
+            }
+            candidate.base_theme = norm;
+        }
+        "accent" => {
+            let norm = val_trim.to_ascii_lowercase();
+            if !VALID_ACCENTS.contains(&norm.as_str()) {
+                return Err(CoreError::validation(format!(
+                    "Invalid accent '{raw_value}'. Expected one of: blue, cyan, emerald, purple, platinum."
+                )));
+            }
+            candidate.accent = norm;
+        }
+        "color_output" => candidate.color_output = val_trim.to_ascii_lowercase(),
+        "update_auto_check" => candidate.update_auto_check = parse_strict_bool(val_trim, &k)?,
+        "update_notify" => candidate.update_notify = parse_strict_bool(val_trim, &k)?,
+        "update_channel" => candidate.update_channel = val_trim.to_ascii_lowercase(),
+        "max_hops" => {
+            candidate.max_hops = val_trim.parse::<u8>().map_err(|_| {
+                CoreError::validation("max_hops must be an integer between 1 and 7.")
+            })?;
+        }
+        "inter_fragment_delay_ms" => {
+            candidate.inter_fragment_delay_ms = val_trim.parse::<u16>().map_err(|_| {
+                CoreError::validation(
+                    "inter_fragment_delay_ms must be an integer between 5 and 500.",
+                )
+            })?;
+        }
+        "ble_scan_interval_secs" => {
+            candidate.ble_scan_interval_secs = val_trim.parse::<u16>().map_err(|_| {
+                CoreError::validation(
+                    "ble_scan_interval_secs must be an integer between 5 and 300.",
+                )
+            })?;
+        }
+        "lan_discovery_port" => {
+            candidate.lan_discovery_port = val_trim.parse::<u16>().map_err(|_| {
+                CoreError::validation(
+                    "lan_discovery_port must be an integer between 1024 and 65535.",
+                )
+            })?;
+        }
+        "lan_tcp_port" => {
+            candidate.lan_tcp_port = val_trim.parse::<u16>().map_err(|_| {
+                CoreError::validation("lan_tcp_port must be an integer between 1024 and 65535.")
+            })?;
+        }
+        "lan_broadcast_interval_secs" => {
+            candidate.lan_broadcast_interval_secs = val_trim.parse::<u16>().map_err(|_| {
+                CoreError::validation(
+                    "lan_broadcast_interval_secs must be an integer between 1 and 60.",
+                )
+            })?;
+        }
+        "preferred_lan_interface" => {
+            if val_trim.eq_ignore_ascii_case("auto") {
+                candidate.preferred_lan_interface.clear();
+            } else {
+                candidate.preferred_lan_interface = val_trim.to_string();
+            }
+        }
+        "connect_timeout_secs" => {
+            candidate.connect_timeout_secs = val_trim.parse::<u16>().map_err(|_| {
+                CoreError::validation("connect_timeout_secs must be an integer between 2 and 120.")
+            })?;
+        }
+        "max_retries" => {
+            candidate.max_retries = val_trim.parse::<u8>().map_err(|_| {
+                CoreError::validation("max_retries must be an integer between 0 and 10.")
+            })?;
+        }
+        "max_queue_size" => {
+            candidate.max_queue_size = val_trim.parse::<u16>().map_err(|_| {
+                CoreError::validation("max_queue_size must be an integer between 16 and 1024.")
+            })?;
+        }
+        _ => {
+            return Err(CoreError::validation(format!(
+                "Unknown setting key '{key}'. Run `bitchat settings list` to see available keys."
+            )));
+        }
+    }
+
+    let issues = validate_settings(&candidate);
+    if !issues.is_empty() {
+        let msg = issues
+            .into_iter()
+            .map(|i| i.message)
+            .collect::<Vec<_>>()
+            .join("; ");
+        return Err(CoreError::validation(msg));
+    }
+
+    *cfg = candidate;
+    let resolved = get_setting_value(cfg, &k)?;
+    Ok((k, resolved))
+}
+
+/// Produce a redacted JSON view of `SettingsSchema` safe for CLI/diagnostic output.
+/// Replaces raw trusted contact fingerprints with short truncated prefixes and count.
+pub fn redacted_config_json(cfg: &SettingsSchema) -> Value {
+    let mut val = serde_json::to_value(cfg).unwrap_or_else(|_| serde_json::json!({}));
+    if let Some(obj) = val.as_object_mut() {
+        let count = cfg.contacts.len();
+        obj.insert(
+            "contacts".to_string(),
+            serde_json::json!({
+                "redacted": true,
+                "trusted_contacts_count": count,
+            }),
+        );
+    }
+    val
 }
 
 #[cfg(test)]
