@@ -464,10 +464,11 @@ function DesktopDocsGlassMenu({ isActive }: { isActive: boolean }) {
             pull={false}
             aria-label="Documentation and pages menu"
             className={`${PRIMARY_GLASS_CLASS} ${isActive ? 'ring-1 ring-white/30' : ''}`.trim()}
-            icon={renderIcon('chevron-down')}
-            iconPosition="end"
+            icon={renderIcon('book')}
+            iconPosition="start"
           >
             Documentation
+            <span className="ml-2 inline-flex h-4 w-4 items-center" aria-hidden="true">{renderIcon('chevron-down')}</span>
           </GlassButton>
         }
       />

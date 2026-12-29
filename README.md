@@ -41,7 +41,7 @@
 <!-- Release, Benchmarks & Community -->
 [![Release](https://img.shields.io/github/v/release/Java-Mx/bitchat-rustpy?display_name=tag&label=Release&color=10B981&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases/latest)
 [![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20v0.7.1-0EA5E9?style=flat-square)](manifests/j/Java-Mx/BitChat/0.7.1/)
-[![Benchmarks](https://img.shields.io/badge/Benchmarks-3.25%20MB%20%7C%205.21M%20ops%2Fs-2563EB?style=flat-square)](https://java-mx.github.io/bitchat-rustpy/performance.html)
+[![Benchmarks](https://img.shields.io/badge/Benchmarks-5.58%20MB%20%7C%205.21M%20ops%2Fs-2563EB?style=flat-square)](https://java-mx.github.io/bitchat-rustpy/performance.html)
 [![Downloads](https://img.shields.io/github/downloads/Java-Mx/bitchat-rustpy/total?label=Downloads&color=0EA5E9&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases)
 [![License](https://img.shields.io/github/license/Java-Mx/bitchat-rustpy?label=License&color=2563EB&style=flat-square)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Java-Mx/bitchat-rustpy?style=flat-square&logo=github&color=EAB308)](https://github.com/Java-Mx/bitchat-rustpy/stargazers)
@@ -100,7 +100,7 @@
 - [Troubleshooting Installation](#troubleshooting-installation)
 - [Commands & Keyboard Shortcuts](#commands--keyboard-shortcuts)
 - [Features](#features)
-- [Measured Performance (`v0.7.0`)](#measured-performance-v070)
+- [Measured Performance (`v0.7.1`)](#measured-performance-v071)
 - [Architecture](#architecture)
 - [Transports](#transports)
 - [Cryptography](#cryptography)
@@ -181,32 +181,47 @@ BitChat `v0.7.1` ships **100% standalone native Rust binaries** — no Python in
 
 #### WinGet
 
-> [!NOTE]
-> **Status:** Published in Microsoft's official WinGet repository (`Java-Mx.BitChat`; historical PRs: `v0.1.0` [#443445](https://github.com/microsoft/winget-pkgs/pull/443445) through `v0.5.0` [#499825](https://github.com/microsoft/winget-pkgs/pull/499825), `v0.5.1` [#506336](https://github.com/microsoft/winget-pkgs/pull/506336), `v0.6.0` [#507284](https://github.com/microsoft/winget-pkgs/pull/507284)).
-> `v0.7.1` WinGet manifests are validated under [`manifests/j/Java-Mx/BitChat/0.7.1/`](manifests/j/Java-Mx/BitChat/0.7.1/) and submitted upstream in [#520565](https://github.com/microsoft/winget-pkgs/pull/520565) (previous `v0.7.0` merged in [#513048](https://github.com/microsoft/winget-pkgs/pull/513048)) (historical: `v0.6.0` merged in [#507284](https://github.com/microsoft/winget-pkgs/pull/507284), `v0.5.1` in [#506336](https://github.com/microsoft/winget-pkgs/pull/506336), `v0.5.0` in [#499825](https://github.com/microsoft/winget-pkgs/pull/499825)).
+Install BitChat on Windows using Microsoft's official WinGet repository (`Java-Mx.BitChat`). The current release (`v0.7.1`) is **submitted and open for upstream review** in PR [#520565](https://github.com/microsoft/winget-pkgs/pull/520565); until it merges, `winget install` resolves the latest merged WinGet release (`v0.7.0`), or you can install `v0.7.1` immediately from this repository's validated local manifest or the [v0.7.1 GitHub Release](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.1).
 
 ```powershell
 winget install bitchat-rustpy
-# Or by exact package identifier:
+```
+
+Or by exact package identifier:
+
+```powershell
 winget install --id Java-Mx.BitChat --exact
 ```
 
-To install directly from this repository's verified local manifest:
+Install `v0.7.1` directly from this repository's validated local manifest:
+
 ```powershell
 winget install --manifest manifests/j/Java-Mx/BitChat/0.7.1/
 ```
 
-**Upgrade & Uninstall:**
+Upgrade or uninstall via WinGet:
+
 ```powershell
 winget upgrade --id Java-Mx.BitChat --exact
 winget uninstall --id Java-Mx.BitChat --exact
 ```
 
+##### WinGet Release History
+
+| Version | Status | Upstream PR | Notes |
+|---|---|---|---|
+| **`v0.7.1`** | Submitted / Open | [#520565](https://github.com/microsoft/winget-pkgs/pull/520565) | Current release · Validated locally in [`manifests/j/Java-Mx/BitChat/0.7.1/`](manifests/j/Java-Mx/BitChat/0.7.1/) |
+| **`v0.7.0`** | Merged | [#513048](https://github.com/microsoft/winget-pkgs/pull/513048) | 100% Rust-only release with embedded Ratatui TUI |
+| **`v0.6.0`** | Merged | [#507284](https://github.com/microsoft/winget-pkgs/pull/507284) | Standalone Rust transition (zero Python runtime) |
+| **`v0.5.1`** | Merged | [#506336](https://github.com/microsoft/winget-pkgs/pull/506336) | Stabilization & Rust LAN fast-path release |
+| **`v0.5.0`** | Merged | [#499825](https://github.com/microsoft/winget-pkgs/pull/499825) | Hybrid stabilization & Win32 DACL identity hardening |
+| **`v0.1.0`** | Merged | [#443445](https://github.com/microsoft/winget-pkgs/pull/443445) | Initial Microsoft WinGet package submission |
+
 #### GitHub Release Installer (`.exe`)
 
-The self-contained Windows executable installer (`BitChat-0.7.1-windows-x64.exe`) packages the 100% native Rust BitChat executable (`bitchat.exe` with embedded Ratatui TUI, `3.25 MB`, zero Python) and opt-in firewall helper (`bitchat-fw-helper.exe`) into a least-privilege setup program. No Python, Git, Rust, or Administrator privileges are required (firewall configuration is strictly opt-in and never triggers automatic UAC).
+The self-contained Windows executable installer (`BitChat-0.7.1-windows-x64.exe`, `4.10 MB`) packages the 100% native Rust BitChat executable (`bitchat.exe` with embedded Ratatui TUI, Update Center, and upgraded CLI, `5.58 MB`, zero Python) and opt-in firewall helper (`bitchat-fw-helper.exe`) into a least-privilege setup program. No Python, Git, Rust, or Administrator privileges are required (firewall configuration is strictly opt-in and never triggers automatic UAC).
 
-1. Download `BitChat-0.7.1-windows-x64.exe` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) (see [`docs/DOWNLOAD.md`](docs/DOWNLOAD.md) and [`docs/platform/WINDOWS.md`](docs/platform/WINDOWS.md)).
+1. Download `BitChat-0.7.1-windows-x64.exe` and `SHA256SUMS.txt` from the [v0.7.1 GitHub Release](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.1) (see [`docs/DOWNLOAD.md`](docs/DOWNLOAD.md) and [`docs/platform/WINDOWS.md`](docs/platform/WINDOWS.md)).
 2. Verify the SHA-256 checksum in PowerShell:
    ```powershell
    Get-FileHash .\BitChat-0.7.1-windows-x64.exe -Algorithm SHA256
@@ -521,14 +536,14 @@ bitchat --cli
 
 ---
 
-## Measured Performance (`v0.7.0`)
+## Measured Performance (`v0.7.1`)
 
-All `v0.7.0` numbers below were measured directly in Cargo `--release` mode (`rustc 1.99.1`, Windows 11 AMD64, Intel Core i7-1250U) using the reproducible harness `cargo run --release -p bitchat-core --example bench_v070`. Full dataset: [`website/assets/data/benchmarks-v0.7.0.json`](website/assets/data/benchmarks-v0.7.0.json) · Methodology: [`docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md`](docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md) · Interactive view: [Performance Dashboard](https://java-mx.github.io/bitchat-rustpy/performance.html).
+Binary size and CLI latency below were measured directly on `v0.7.1` (`rustc 1.99.1`, Windows 11 AMD64, Intel Core i7-1250U, Cargo `--release`), alongside the reproducible core protocol microbenchmarks (`cargo run --release -p bitchat-core --example bench_v070`). Full dataset: [`website/assets/data/benchmarks-v0.7.1.json`](website/assets/data/benchmarks-v0.7.1.json) · Methodology: [`docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md`](docs/release/V0.7.0-PERFORMANCE-METHODOLOGY.md) · Interactive view: [Performance Dashboard](https://java-mx.github.io/bitchat-rustpy/performance.html).
 
-| Metric | `v0.7.0` Native Rust (Measured) | Historical Baseline (`v0.3.3` Python) |
+| Metric | `v0.7.1` Native Rust (Measured) | Historical Baseline (`v0.3.3` Python) |
 |---|---:|---:|
-| **Windows Executable / Bundle Size** | **`3.25 MB`** (`bitchat.exe`, `0` Python DLLs) | `17.76 MB` (`BitChat-0.3.3-windows-x64.exe` PyInstaller bundle) |
-| **Cold CLI Startup (`--version`, 15 runs median)** | **`58.42 ms`** (`55.61 ms` min) | ~`600–1,200 ms` (CPython + PyInstaller unpack; not directly re-measured on this host) |
+| **Windows Executable / Bundle Size** | **`5.58 MB`** (`bitchat.exe` incl. `rustls` Update Center; `4.10 MB` `.exe` installer; `0` Python DLLs) | `17.76 MB` (`BitChat-0.3.3-windows-x64.exe` PyInstaller bundle) |
+| **Cold CLI Startup (`--help` / `--version`, 15 runs median)** | **`82.03 ms`** / **`99.96 ms`** (`67.31 ms` / `70.61 ms` min) | ~`600–1,200 ms` (CPython + PyInstaller unpack; not directly re-measured on this host) |
 | **Peak Working Set RAM (`--configure`)** | **`13.12 MB`** (`13,754,368` B) | Higher (CPython interpreter + Textual; not directly re-measured on this host) |
 | **Packet Decode (256 B wire packet)** | **`0.19 µs`** (`5,211,998 ops/s`) | — |
 | **Packet Encode (256 B wire packet)** | **`0.43 µs`** (`2,313,904 ops/s`) | — |

@@ -51,7 +51,7 @@ function k0(e) {
     "data-indeterminate": e === "indeterminate" ? "" : void 0
   };
 }
-function lr(e) {
+function or(e) {
   return e.replace(/[\s%]/g, encodeURIComponent);
 }
 var iT = [
@@ -2171,7 +2171,7 @@ function W5(e, { apple: t }) {
 }
 var K5 = "\0select-all", dy = (e) => e.startsWith(K5);
 function Q5(e, t) {
-  return t.startsWith("\0") ? `${e}-${t.slice(1).replace(/[^\w-]/g, "-")}` : `${e}-option-${lr(t)}`;
+  return t.startsWith("\0") ? `${e}-${t.slice(1).replace(/[^\w-]/g, "-")}` : `${e}-option-${or(t)}`;
 }
 function Z5() {
   let e;
@@ -3380,19 +3380,19 @@ function $4(e) {
   }
   return t;
 }
-var j2, rr = globalThis[j2 = /* @__PURE__ */ Symbol.for("ui-sdk.modal@2")] ?? (globalThis[j2] = {
+var j2, lr = globalThis[j2 = /* @__PURE__ */ Symbol.for("ui-sdk.modal@2")] ?? (globalThis[j2] = {
   holders: /* @__PURE__ */ new WeakMap(),
   thaw: /* @__PURE__ */ new WeakMap(),
   inert: /* @__PURE__ */ new WeakMap()
 });
 function W4(e = document, t) {
   const i = {};
-  let l = rr.holders.get(e);
-  l || rr.holders.set(e, l = /* @__PURE__ */ new Set()), l.size || rr.thaw.set(e, Q4(e)), l.add(i);
+  let l = lr.holders.get(e);
+  l || lr.holders.set(e, l = /* @__PURE__ */ new Set()), l.size || lr.thaw.set(e, Q4(e)), l.add(i);
   const o = t && WT() ? lA(t) : void 0;
   return () => {
     var u;
-    l.delete(i) && (o == null || o(), !l.size && ((u = rr.thaw.get(e)) == null || u(), rr.thaw.delete(e)));
+    l.delete(i) && (o == null || o(), !l.size && ((u = lr.thaw.get(e)) == null || u(), lr.thaw.delete(e)));
   };
 }
 function K4({
@@ -3511,13 +3511,13 @@ function Ny(e) {
       )) {
         if (o.has(p) || !(p instanceof HTMLElement))
           continue;
-        const v = rr.inert.get(p) ?? (p.inert ? 1 / 0 : 0);
-        v === 0 && (p.inert = !0), v !== 1 / 0 && rr.inert.set(p, v + 1), u.push(p);
+        const v = lr.inert.get(p) ?? (p.inert ? 1 / 0 : 0);
+        v === 0 && (p.inert = !0), v !== 1 / 0 && lr.inert.set(p, v + 1), u.push(p);
       }
   return () => {
     for (const m of u) {
-      const g = rr.inert.get(m);
-      g !== void 0 && (g <= 1 ? (m.inert = !1, rr.inert.delete(m)) : rr.inert.set(m, g - 1));
+      const g = lr.inert.get(m);
+      g !== void 0 && (g <= 1 ? (m.inert = !1, lr.inert.delete(m)) : lr.inert.set(m, g - 1));
     }
   };
 }
@@ -4670,7 +4670,7 @@ function Yw(e) {
   if (e !== null)
     return e === "false" ? !1 : e === "pointer" ? "pointer" : !0;
 }
-var Vw, Iy = () => Vw ?? (Vw = import("./sheet-presentation-CTTlvcBu.js")), Yy = (e) => xi && matchMedia(e).matches;
+var Vw, Iy = () => Vw ?? (Vw = import("./sheet-presentation-ECo2zlo6.js")), Yy = (e) => xi && matchMedia(e).matches;
 function DA(e, t, i, l, o) {
   const u = () => {
     const m = i(), g = m === "auto" && Yy("(max-width: 640px) and (pointer: coarse)");
@@ -5563,7 +5563,7 @@ function aR(e) {
     () => e.get().apple !== fl() && e.set({ apple: fl() })
   );
 }
-var rS = (e, t, i) => e.groupLabels.includes(i) ? `${t}-label-${lr(i)}` : void 0, iR = (e, t) => t || (e.trigger === null ? e.triggers.length > 0 : e.triggers.includes(e.trigger)), X0 = (e, t) => e.triggerElements[t] ?? "button", rR = (e) => ({
+var rS = (e, t, i) => e.groupLabels.includes(i) ? `${t}-label-${or(i)}` : void 0, iR = (e, t) => t || (e.trigger === null ? e.triggers.length > 0 : e.triggers.includes(e.trigger)), X0 = (e, t) => e.triggerElements[t] ?? "button", rR = (e) => ({
   trigger: e({
     props: {
       id: "id",
@@ -5867,7 +5867,7 @@ var rS = (e, t, i) => e.groupLabels.includes(i) ? `${t}-label-${lr(i)}` : void 0
       };
     },
     attrs: (t, { id: i, key: l, props: o }) => ({
-      id: `${i}-item-${lr(l)}`,
+      id: `${i}-item-${or(l)}`,
       tabindex: "-1",
       "aria-disabled": o.disabled || t.pending.includes(l) ? "true" : void 0,
       "aria-busy": t.pending.includes(l) ? "true" : void 0,
@@ -5908,7 +5908,7 @@ var rS = (e, t, i) => e.groupLabels.includes(i) ? `${t}-label-${lr(i)}` : void 0
     props: { group: "string" },
     selects: ui({ values: [] }),
     attrs: (t, { id: i, props: l }) => ({
-      id: `${i}-label-${lr(l.group ?? "")}`
+      id: `${i}-label-${or(l.group ?? "")}`
     }),
     bind: (t, { store: i, props: l }) => qm(i, "groupLabels", l.group)
   }),
@@ -5947,7 +5947,7 @@ var rS = (e, t, i) => e.groupLabels.includes(i) ? `${t}-label-${lr(i)}` : void 0
       attrs: (e, { id: t, key: i, props: l, api: o }) => {
         const u = o.checkboxValue(l);
         return {
-          id: `${t}-item-${lr(i)}`,
+          id: `${t}-item-${or(i)}`,
           tabindex: "-1",
           "aria-checked": String(u),
           "aria-disabled": l.disabled ? "true" : void 0,
@@ -6011,7 +6011,7 @@ var rS = (e, t, i) => e.groupLabels.includes(i) ? `${t}-label-${lr(i)}` : void 0
       attrs: (e, { id: t, key: i, props: l, api: o }) => {
         const u = o.radioValue(l.group) === l.value;
         return {
-          id: `${t}-item-${lr(l.group ?? "")}-${lr(i)}`,
+          id: `${t}-item-${or(l.group ?? "")}-${or(i)}`,
           tabindex: "-1",
           "aria-checked": String(u),
           "aria-disabled": l.disabled ? "true" : void 0,
@@ -6677,7 +6677,7 @@ function zR() {
     })
   };
 }
-var LR = (e, t, i) => e.groupLabels.includes(i) ? `${t}-group-${lr(i)}` : void 0;
+var LR = (e, t, i) => e.groupLabels.includes(i) ? `${t}-group-${or(i)}` : void 0;
 function NR() {
   return {
     role: "none",
@@ -6838,7 +6838,7 @@ function XR() {
       group: { kind: "string", from: "group.id", required: !0 }
     },
     attrs: (e, { id: t, props: i }) => ({
-      id: `${t}-group-${lr(i.group)}`
+      id: `${t}-group-${or(i.group)}`
     }),
     bind: (e, { store: t, props: i }) => qm(t, "groupLabels", i.group)
   };
@@ -7781,7 +7781,7 @@ var uC = {
     attrs: (t, { id: i, key: l, props: o, api: u }) => {
       const { selected: c, disabled: d } = ix(t, l, o, u);
       return {
-        id: `${i}-option-${lr(l)}`,
+        id: `${i}-option-${or(l)}`,
         tabindex: "-1",
         "aria-selected": String(c),
         "aria-disabled": d ? "true" : void 0,
@@ -11423,22 +11423,22 @@ Error generating stack: ` + s.message + `
       stack: Lt(a)
     };
   }
-  var io = [], ro = 0, Wu = null, ms = 0, Mi = [], Ei = 0, Dr = null, Ii = 1, Yi = "";
+  var io = [], ro = 0, Wu = null, ms = 0, Mi = [], Ei = 0, Dr = null, Yi = 1, Vi = "";
   function hr(n, a) {
     io[ro++] = ms, io[ro++] = Wu, Wu = n, ms = a;
   }
   function Sp(n, a, r) {
-    Mi[Ei++] = Ii, Mi[Ei++] = Yi, Mi[Ei++] = Dr, Dr = n;
-    var s = Ii;
-    n = Yi;
+    Mi[Ei++] = Yi, Mi[Ei++] = Vi, Mi[Ei++] = Dr, Dr = n;
+    var s = Yi;
+    n = Vi;
     var f = 32 - zn(s) - 1;
     s &= ~(1 << f), r += 1;
     var h = 32 - zn(a) + f;
     if (30 < h) {
       var y = f - f % 5;
-      h = (s & (1 << y) - 1).toString(32), s >>= y, f -= y, Ii = 1 << 32 - zn(a) + f | r << f | s, Yi = h + n;
+      h = (s & (1 << y) - 1).toString(32), s >>= y, f -= y, Yi = 1 << 32 - zn(a) + f | r << f | s, Vi = h + n;
     } else
-      Ii = 1 << h | r << f | s, Yi = n;
+      Yi = 1 << h | r << f | s, Vi = n;
   }
   function Ku(n) {
     n.return !== null && (hr(n, 1), Sp(n, 1, 0));
@@ -11447,10 +11447,10 @@ Error generating stack: ` + s.message + `
     for (; n === Wu; )
       Wu = io[--ro], io[ro] = null, ms = io[--ro], io[ro] = null;
     for (; n === Dr; )
-      Dr = Mi[--Ei], Mi[Ei] = null, Yi = Mi[--Ei], Mi[Ei] = null, Ii = Mi[--Ei], Mi[Ei] = null;
+      Dr = Mi[--Ei], Mi[Ei] = null, Vi = Mi[--Ei], Mi[Ei] = null, Yi = Mi[--Ei], Mi[Ei] = null;
   }
   function Mp(n, a) {
-    Mi[Ei++] = Ii, Mi[Ei++] = Yi, Mi[Ei++] = Dr, Ii = a.id, Yi = a.overflow, Dr = n;
+    Mi[Ei++] = Yi, Mi[Ei++] = Vi, Mi[Ei++] = Dr, Yi = a.id, Vi = a.overflow, Dr = n;
   }
   var Na = null, aa = null, wn = !1, kr = null, Ti = !1, Ld = Error(l(519));
   function _r(n) {
@@ -13323,7 +13323,7 @@ Error generating stack: ` + s.message + `
     useId: function() {
       var n = Ja(), a = ea.identifierPrefix;
       if (wn) {
-        var r = Yi, s = Ii;
+        var r = Vi, s = Yi;
         r = (s & ~(1 << 32 - zn(s) - 1)).toString(32) + r, a = "_" + a + "R_" + r, r = uc++, 0 < r && (a += "H" + r.toString(32)), a += "_";
       } else
         r = xE++, a = "_" + a + "r_" + r.toString(32) + "_";
@@ -13752,7 +13752,7 @@ Error generating stack: ` + s.message + `
           Ti
         ), n = n !== null && n.data === "&" ? n : null, n !== null && (a.memoizedState = {
           dehydrated: n,
-          treeContext: Dr !== null ? { id: Ii, overflow: Yi } : null,
+          treeContext: Dr !== null ? { id: Yi, overflow: Vi } : null,
           retryLane: 536870912,
           hydrationErrors: null
         }, r = xp(n), r.return = a, a.child = r, Na = a, aa = null)) : n = null, n === null) throw _r(a);
@@ -13925,7 +13925,7 @@ Error generating stack: ` + s.message + `
           Ti
         ), n = n !== null && n.data !== "&" ? n : null, n !== null && (a.memoizedState = {
           dehydrated: n,
-          treeContext: Dr !== null ? { id: Ii, overflow: Yi } : null,
+          treeContext: Dr !== null ? { id: Yi, overflow: Vi } : null,
           retryLane: 536870912,
           hydrationErrors: null
         }, r = xp(n), r.return = a, a.child = r, Na = a, aa = null)) : n = null, n === null) throw _r(a);
@@ -15001,7 +15001,7 @@ Error generating stack: ` + s.message + `
       Kn(n, a, s);
     }
   }
-  function Vi(n, a) {
+  function $i(n, a) {
     try {
       var r = n.ref;
       if (r !== null) {
@@ -15170,10 +15170,10 @@ Error generating stack: ` + s.message + `
   function J1(n) {
     (n.tag === 30 || (n.subtreeFlags & 33554432) !== 0) && (Tc = !0);
   }
-  var $i = null;
+  var Wi = null;
   function ev() {
-    var n = $i;
-    return $i = null, n;
+    var n = Wi;
+    return Wi = null, n;
   }
   var ri = 0;
   function go(n, a, r, s, f) {
@@ -15210,9 +15210,9 @@ Error generating stack: ` + s.message + `
     }
     return h;
   }
-  function Wi(n, a) {
+  function Ki(n, a) {
     for (; n !== null; )
-      n.tag === 5 ? tb(n.stateNode, n.memoizedProps) : (n.tag !== 22 || n.memoizedState === null) && (n.tag === 30 && a || Wi(
+      n.tag === 5 ? tb(n.stateNode, n.memoizedProps) : (n.tag !== 22 || n.memoizedState === null) && (n.tag === 30 && a || Ki(
         n.child,
         a
       )), n = n.sibling;
@@ -15231,7 +15231,7 @@ Error generating stack: ` + s.message + `
             a,
             null,
             !1
-          ) || Wi(n.child, !1));
+          ) || Ki(n.child, !1));
         }
         n = n.sibling;
       }
@@ -15242,7 +15242,7 @@ Error generating stack: ` + s.message + `
         s.default,
         r.paired ? s.share : s.enter
       );
-      h !== "none" ? go(n, f, h, null, !1) ? (Ac(n), r.paired || a || Mo(n, s.onEnter)) : Wi(n.child, !1) : Ac(n);
+      h !== "none" ? go(n, f, h, null, !1) ? (Ac(n), r.paired || a || Mo(n, s.onEnter)) : Ki(n.child, !1) : Ac(n);
     } else if ((n.subtreeFlags & 33554432) !== 0)
       for (n = n.child; n !== null; )
         kh(n, a), n = n.sibling;
@@ -15269,7 +15269,7 @@ Error generating stack: ` + s.message + `
                     h,
                     null,
                     !1
-                  ) ? (h = n.stateNode, f.paired = h, h.paired = f, Mo(n, r.onShare)) : Wi(n.child, !1)), a.delete(s), a.size === 0) break;
+                  ) ? (h = n.stateNode, f.paired = h, h.paired = f, Mo(n, r.onShare)) : Ki(n.child, !1)), a.delete(s), a.size === 0) break;
                 }
               }
             }
@@ -15285,7 +15285,7 @@ Error generating stack: ` + s.message + `
         a.default,
         s !== void 0 ? a.share : a.exit
       );
-      f !== "none" && (go(n, r, f, null, !1) ? s !== void 0 ? (f = n.stateNode, s.paired = f, f.paired = s, gi.delete(r), Mo(n, a.onShare)) : Mo(n, a.onExit) : Wi(n.child, !1)), gi !== null && _h(n);
+      f !== "none" && (go(n, r, f, null, !1) ? s !== void 0 ? (f = n.stateNode, s.paired = f, f.paired = s, gi.delete(r), Mo(n, a.onShare)) : Mo(n, a.onExit) : Ki(n.child, !1)), gi !== null && _h(n);
     } else if ((n.subtreeFlags & 33554432) !== 0)
       for (n = n.child; n !== null; )
         zh(n), n = n.sibling;
@@ -15314,7 +15314,7 @@ Error generating stack: ` + s.message + `
         if (n.tag !== 22 || n.memoizedState === null) {
           if (n.tag === 30 && (n.flags & 18874368) !== 0) {
             var a = n.stateNode;
-            a.paired !== null && (a.paired = null, Wi(n.child, !1));
+            a.paired !== null && (a.paired = null, Ki(n.child, !1));
           }
           Lh(n);
         }
@@ -15323,7 +15323,7 @@ Error generating stack: ` + s.message + `
   }
   function Rc(n) {
     if (n.tag === 30)
-      n.stateNode.paired = null, Wi(n.child, !1), Lh(n);
+      n.stateNode.paired = null, Ki(n.child, !1), Lh(n);
     else if ((n.subtreeFlags & 33554432) !== 0)
       for (n = n.child; n !== null; )
         Rc(n), n = n.sibling;
@@ -15331,7 +15331,7 @@ Error generating stack: ` + s.message + `
   }
   function av(n) {
     for (n = n.child; n !== null; )
-      n.tag === 30 ? Wi(n.child, !1) : (n.subtreeFlags & 33554432) !== 0 && av(n), n = n.sibling;
+      n.tag === 30 ? Ki(n.child, !1) : (n.subtreeFlags & 33554432) !== 0 && av(n), n = n.sibling;
   }
   function Nh(n, a, r, s, f, h, y) {
     for (var C = !1; a !== null; ) {
@@ -15354,7 +15354,7 @@ Error generating stack: ` + s.message + `
           K,
           ri === 0 ? r : r + "_" + ri,
           f
-        ), C && (n.flags & 4) !== 0 || ($i === null && ($i = []), $i.push(
+        ), C && (n.flags & 4) !== 0 || (Wi === null && (Wi = []), Wi.push(
           K,
           ri === 0 ? s : s + "_" + ri,
           a.memoizedProps
@@ -15392,7 +15392,7 @@ Error generating stack: ` + s.message + `
       n = n.sibling;
     }
   }
-  var Ba = !1, Vn = !1, Ki = !1, Bh = !1, rv = typeof WeakSet == "function" ? WeakSet : Set, Fa = null, Qi = !1, ks = !1, Cc = !1, Fh = !1;
+  var Ba = !1, Vn = !1, Qi = !1, Bh = !1, rv = typeof WeakSet == "function" ? WeakSet : Set, Fa = null, Zi = !1, ks = !1, Cc = !1, Fh = !1;
   function NE(n, a, r) {
     if (n = n.containerInfo, s0 = zo, n = up(n), Md(n)) {
       if ("selectionStart" in n)
@@ -15528,10 +15528,10 @@ Error generating stack: ` + s.message + `
       case 0:
       case 11:
       case 15:
-        Zi(n, r), s & 4 && Os(5, r);
+        Ji(n, r), s & 4 && Os(5, r);
         break;
       case 1:
-        if (Zi(n, r), s & 4)
+        if (Ji(n, r), s & 4)
           if (n = r.stateNode, a === null)
             try {
               n.componentDidMount();
@@ -15558,10 +15558,10 @@ Error generating stack: ` + s.message + `
               );
             }
           }
-        s & 64 && $1(r), s & 512 && Vi(r, r.return);
+        s & 64 && $1(r), s & 512 && $i(r, r.return);
         break;
       case 3:
-        if (Zi(n, r), s & 64 && (n = r.updateQueue, n !== null)) {
+        if (Ji(n, r), s & 64 && (n = r.updateQueue, n !== null)) {
           if (a = null, r.child !== null)
             switch (r.child.tag) {
               case 27:
@@ -15582,16 +15582,16 @@ Error generating stack: ` + s.message + `
         a === null && s & 4 && Z1(r);
       case 26:
       case 5:
-        Zi(n, r), a === null && s & 4 && Rh(r), s & 512 && Vi(r, r.return);
+        Ji(n, r), a === null && s & 4 && Rh(r), s & 512 && $i(r, r.return);
         break;
       case 12:
-        Zi(n, r);
+        Ji(n, r);
         break;
       case 31:
-        Zi(n, r), s & 4 && cv(n, r);
+        Ji(n, r), s & 4 && cv(n, r);
         break;
       case 13:
-        Zi(n, r), s & 4 && fv(n, r), s & 64 && (n = r.memoizedState, n !== null && (n = n.dehydrated, n !== null && (r = VE.bind(
+        Ji(n, r), s & 4 && fv(n, r), s & 64 && (n = r.memoizedState, n !== null && (n = n.dehydrated, n !== null && (r = VE.bind(
           null,
           r
         ), C3(n, r))));
@@ -15603,16 +15603,16 @@ Error generating stack: ` + s.message + `
             n,
             r,
             s
-          )) : Zi(n, r), Ba = a, Vn = f;
+          )) : Ji(n, r), Ba = a, Vn = f;
         }
         break;
       case 30:
-        Zi(n, r), s & 512 && Vi(r, r.return);
+        Ji(n, r), s & 512 && $i(r, r.return);
         break;
       case 7:
-        s & 512 && Vi(r, r.return);
+        s & 512 && $i(r, r.return);
       default:
-        Zi(n, r);
+        Ji(n, r);
     }
   }
   function Uh(n, a) {
@@ -15983,7 +15983,7 @@ Error generating stack: ` + s.message + `
         );
         break;
       case 5:
-        if (h = Ki, Ki = !1, ei(a, n, r), Ki = h, ti(n), f & 512 && (Vn || s === null || Pa(s, s.return)), n.flags & 32) {
+        if (h = Qi, Qi = !1, ei(a, n, r), Qi = h, ti(n), f & 512 && (Vn || s === null || Pa(s, s.return)), n.flags & 32) {
           a = n.stateNode;
           try {
             qt(a, ""), ae = !0;
@@ -16019,9 +16019,9 @@ Error generating stack: ` + s.message + `
         Bh && (Bh = !1, hv(n)), ae = !1;
         break;
       case 4:
-        f = Ki, Ki = Ba, s = Ze(), h = Fi, Fi = Hs(
+        f = Qi, Qi = Ba, s = Ze(), h = Fi, Fi = Hs(
           n.stateNode.containerInfo
-        ), ei(a, n, r), ti(n), Fi = h, ae && ks && (Cc = !0), ae = s, Ki = f;
+        ), ei(a, n, r), ti(n), Fi = h, ae && ks && (Cc = !0), ae = s, Qi = f;
         break;
       case 12:
         ei(a, n, r), ti(n);
@@ -16034,8 +16034,8 @@ Error generating stack: ` + s.message + `
         break;
       case 22:
         h = n.memoizedState !== null, y = s !== null && s.memoizedState !== null;
-        var C = Ba, K = Vn, Me = Ki;
-        Ba = C || h, Ki = Me || h, Vn = K || y, ei(a, n, r), Vn = K, Ki = Me, Ba = C, ti(n), f & 8192 && (a = n.stateNode, a._visibility = h ? a._visibility & -2 : a._visibility | 1, !h || s === null || y || Ba || Vn || (a = y || Vn, r = Ba, s = Vn, Ba = h || Ba, Vn = a, Pr(n, 2), Ba = r, Vn = s), !h && Ki || Uh(n, h)), f & 4 && (a = n.updateQueue, a !== null && (r = a.retryQueue, r !== null && (a.retryQueue = null, Dc(n, r))));
+        var C = Ba, K = Vn, Me = Qi;
+        Ba = C || h, Qi = Me || h, Vn = K || y, ei(a, n, r), Vn = K, Qi = Me, Ba = C, ti(n), f & 8192 && (a = n.stateNode, a._visibility = h ? a._visibility & -2 : a._visibility | 1, !h || s === null || y || Ba || Vn || (a = y || Vn, r = Ba, s = Vn, Ba = h || Ba, Vn = a, Pr(n, 2), Ba = r, Vn = s), !h && Qi || Uh(n, h)), f & 4 && (a = n.updateQueue, a !== null && (r = a.retryQueue, r !== null && (a.retryQueue = null, Dc(n, r))));
         break;
       case 19:
         ei(a, n, r), ti(n), f & 4 && (a = n.updateQueue, a !== null && (n.updateQueue = null, Dc(n, a)));
@@ -16136,8 +16136,8 @@ Error generating stack: ` + s.message + `
     else
       switch (n.tag) {
         case 3:
-          if (Fh = Qi = !1, ev(), po(a, n), !Qi && !Cc) {
-            if (n = $i, n !== null)
+          if (Fh = Zi = !1, ev(), po(a, n), !Zi && !Cc) {
+            if (n = Wi, n !== null)
               for (var s = 0; s < n.length; s += 3) {
                 r = n[s];
                 var f = n[s + 1];
@@ -16166,19 +16166,19 @@ Error generating stack: ` + s.message + `
               }
             )), Fh = !0;
           }
-          $i = null;
+          Wi = null;
           break;
         case 5:
           po(a, n);
           break;
         case 4:
-          s = Qi, Qi = !1, po(a, n), Qi && (Cc = !0), Qi = s;
+          s = Zi, Zi = !1, po(a, n), Zi && (Cc = !0), Zi = s;
           break;
         case 22:
           n.memoizedState === null && (r.memoizedState !== null ? kh(n, !1) : po(a, n));
           break;
         case 30:
-          s = Qi, f = ev(), Qi = !1, po(a, n), Qi && (n.flags |= 4);
+          s = Zi, f = ev(), Zi = !1, po(a, n), Zi && (n.flags |= 4);
           var h = n.memoizedProps, y = n.stateNode;
           a = cr(h, y), y = cr(r.memoizedProps, y);
           var C = fr(h.default, h.update);
@@ -16193,13 +16193,13 @@ Error generating stack: ` + s.message + `
           ), ri !== (h === null ? 0 : h.length) && (n.flags |= 32)), (n.flags & 4) !== 0 && a ? (Mo(
             n,
             n.memoizedProps.onUpdate
-          ), $i = f) : f !== null && (f.push.apply(f, $i), $i = f), Qi = (n.flags & 32) !== 0 ? !0 : s;
+          ), Wi = f) : f !== null && (f.push.apply(f, Wi), Wi = f), Zi = (n.flags & 32) !== 0 ? !0 : s;
           break;
         default:
           po(a, n);
       }
   }
-  function Zi(n, a) {
+  function Ji(n, a) {
     if (a.subtreeFlags & 8772)
       for (a = a.child; a !== null; )
         lv(n, a.alternate, a), a = a.sibling;
@@ -16308,7 +16308,7 @@ Error generating stack: ` + s.message + `
               Kn(s, s.return, Oe);
             }
           }
-          C && y & 64 && $1(h), Vi(h, h.return);
+          C && y & 64 && $1(h), $i(h, h.return);
           break;
         case 27:
           (r & 2) !== 0 && Z1(h);
@@ -16317,7 +16317,7 @@ Error generating stack: ` + s.message + `
             f,
             h,
             r
-          ), C && s === null && y & 4 && Rh(h), Vi(h, h.return);
+          ), C && s === null && y & 4 && Rh(h), $i(h, h.return);
           break;
         case 6:
           K1(h);
@@ -16331,7 +16331,7 @@ Error generating stack: ` + s.message + `
             f,
             h,
             r
-          ), C && s === null && y & 4 && Rh(h), Vi(h, h.return);
+          ), C && s === null && y & 4 && Rh(h), $i(h, h.return);
           break;
         case 12:
           Ui(
@@ -16359,17 +16359,17 @@ Error generating stack: ` + s.message + `
             f,
             h,
             r
-          ), Vi(h, h.return);
+          ), $i(h, h.return);
           break;
         case 30:
           Ui(
             f,
             h,
             r
-          ), Vi(h, h.return);
+          ), $i(h, h.return);
           break;
         case 7:
-          Vi(h, h.return);
+          $i(h, h.return);
         default:
           Ui(
             f,
@@ -16506,7 +16506,7 @@ Error generating stack: ` + s.message + `
         ), h & 2048 && qh(a.alternate, a);
         break;
       case 30:
-        f && (h = a.alternate, h !== null && (Wi(h.child, !0), Wi(a.child, !0))), Ai(
+        f && (h = a.alternate, h !== null && (Ki(h.child, !0), Ki(a.child, !0))), Ai(
           n,
           a,
           r,
@@ -16792,7 +16792,7 @@ Error generating stack: ` + s.message + `
     cacheSignal: function() {
       return ja(Ma).controller.signal;
     }
-  }, UE = typeof WeakMap == "function" ? WeakMap : Map, Xn = 0, ea = null, Tn = null, On = 0, Wn = 0, pi = null, Xr = !1, bo = !1, Ph = !1, xr = 0, ga = 0, Gr = 0, _l = 0, _c = 0, vi = 0, yo = 0, Ls = null, oi = null, Xh = !1, zc = 0, xv = 0, Lc = 1 / 0, Nc = null, Ir = null, fa = 0, ji = null, zl = null, Ji = 0, Gh = 0, Ih = null, wv = null, xo = null, wo = null, So = null, Ns = 0, Bc = null;
+  }, UE = typeof WeakMap == "function" ? WeakMap : Map, Xn = 0, ea = null, Tn = null, On = 0, Wn = 0, pi = null, Xr = !1, bo = !1, Ph = !1, xr = 0, ga = 0, Gr = 0, _l = 0, _c = 0, vi = 0, yo = 0, Ls = null, oi = null, Xh = !1, zc = 0, xv = 0, Lc = 1 / 0, Nc = null, Ir = null, fa = 0, ji = null, zl = null, er = 0, Gh = 0, Ih = null, wv = null, xo = null, wo = null, So = null, Ns = 0, Bc = null;
   function bi() {
     return (Xn & 2) !== 0 && On !== 0 ? On & -On : ee.T !== null ? t0() : Ht();
   }
@@ -16823,7 +16823,7 @@ Error generating stack: ` + s.message + `
       On,
       vi,
       !1
-    )), er(n));
+    )), tr(n));
   }
   function Mv(n, a, r) {
     if ((Xn & 6) !== 0) throw Error(l(327));
@@ -16903,7 +16903,7 @@ Error generating stack: ` + s.message + `
               vi,
               !Xr
             ), Rt(s, 0, !0) !== 0) break e;
-            Ji = a, s.timeoutHandle = d0(
+            er = a, s.timeoutHandle = d0(
               Ev.bind(
                 null,
                 s,
@@ -16945,7 +16945,7 @@ Error generating stack: ` + s.message + `
       }
       break;
     } while (!0);
-    er(n);
+    tr(n);
   }
   function Ev(n, a, r, s, f, h, y, C, K, Me, Oe, Xe, be, Ce) {
     n.timeoutHandle = -1;
@@ -16967,7 +16967,7 @@ Error generating stack: ` + s.message + `
       Xe,
       wt
     ), wt !== null)) {
-      Ji = h, n.cancelPendingCommit = wt(
+      er = h, n.cancelPendingCommit = wt(
         _v.bind(
           null,
           n,
@@ -17054,7 +17054,7 @@ Error generating stack: ` + s.message + `
   }
   function Eo(n, a) {
     var r = n.timeoutHandle;
-    return r !== -1 && (n.timeoutHandle = -1, u3(r)), r = n.cancelPendingCommit, r !== null && (n.cancelPendingCommit = null, r()), Ji = 0, Yh(), ea = n, Tn = r = dr(n.current, null), On = a, Wn = 0, pi = null, Xr = !1, bo = Kt(n, a), Ph = !1, yo = vi = _c = _l = Gr = ga = 0, oi = Ls = null, Xh = !1, xr = rn(n, a), Iu(), r;
+    return r !== -1 && (n.timeoutHandle = -1, u3(r)), r = n.cancelPendingCommit, r !== null && (n.cancelPendingCommit = null, r()), er = 0, Yh(), ea = n, Tn = r = dr(n.current, null), On = a, Wn = 0, pi = null, Xr = !1, bo = Kt(n, a), Ph = !1, yo = vi = _c = _l = Gr = ga = 0, oi = Ls = null, Xh = !1, xr = rn(n, a), Iu(), r;
   }
   function Tv(n, a) {
     pn = null, ee.H = pc, a === so || a === nc ? (a = _p(), Wn = 3) : a === qd ? (a = _p(), Wn = 4) : Wn = a === gh ? 8 : a !== null && typeof a == "object" && typeof a.then == "function" ? 6 : 1, pi = a, Tn === null && (ga = 1, vc(
@@ -17146,7 +17146,7 @@ Error generating stack: ` + s.message + `
                 break;
               }
               a = function() {
-                Wn !== 2 && Wn !== 9 || ea !== n || (Wn = 7), er(n);
+                Wn !== 2 && Wn !== 9 || ea !== n || (Wn = 7), tr(n);
               }, h.then(a, a);
               break e;
             case 3:
@@ -17316,7 +17316,7 @@ Error generating stack: ` + s.message + `
     if ((Xn & 6) !== 0) throw Error(l(327));
     if (a !== null) {
       if (a === n.current) throw Error(l(177));
-      n === ea && (Tn = ea = null, On = 0), zl = a, ji = n, Ji = r, Ih = f, wv = s, XE(
+      n === ea && (Tn = ea = null, On = 0), zl = a, ji = n, er = r, Ih = f, wv = s, XE(
         n,
         a,
         r,
@@ -17370,7 +17370,7 @@ Error generating stack: ` + s.message + `
   function $h() {
     if (fa === 1) {
       fa = 0;
-      var n = ji, a = zl, r = Ji, s = (a.flags & 13878) !== 0;
+      var n = ji, a = zl, r = er, s = (a.flags & 13878) !== 0;
       if ((a.subtreeFlags & 13878) !== 0 || s) {
         s = ee.T, ee.T = null;
         var f = ge.p;
@@ -17453,7 +17453,7 @@ Error generating stack: ` + s.message + `
       fa = 0;
       var n = xo;
       xo = null, Ie();
-      var a = ji, r = zl, s = Ji, f = wv, h = (s & 335544064) === s ? 10262 : 10256;
+      var a = ji, r = zl, s = er, f = wv, h = (s & 335544064) === s ? 10262 : 10256;
       if ((r.subtreeFlags & h) !== 0 || (r.flags & h) !== 0 ? fa = 5 : (fa = 0, zl = ji = null, zv(a, a.pendingLanes)), h = a.pendingLanes, h === 0 && (Ir = null), ft(s), r = r.stateNode, kn && typeof kn.onCommitFiberRoot == "function")
         try {
           kn.onCommitFiberRoot(
@@ -17482,7 +17482,7 @@ Error generating stack: ` + s.message + `
           r = (0, f[K])(
             y
           ), r !== void 0 && n.finished.finally(r);
-      (Ji & 3) !== 0 && Hc(), er(a), h = a.pendingLanes, (s & 261930) !== 0 && (h & 42) !== 0 ? a === Bc ? Ns++ : (Ns = 0, Bc = a) : (Ns = 0, Bc = null), Bs(0);
+      (er & 3) !== 0 && Hc(), tr(a), h = a.pendingLanes, (s & 261930) !== 0 && (h & 42) !== 0 ? a === Bc ? Ns++ : (Ns = 0, Bc = a) : (Ns = 0, Bc = null), Bs(0);
     }
   }
   function zv(n, a) {
@@ -17495,11 +17495,11 @@ Error generating stack: ` + s.message + `
     if (fa !== 5) return !1;
     var n = ji, a = Gh;
     Gh = 0;
-    var r = ft(Ji), s = ee.T, f = ge.p;
+    var r = ft(er), s = ee.T, f = ge.p;
     try {
       ge.p = 32 > r ? 32 : r, ee.T = null, r = Ih, Ih = null;
-      var h = ji, y = Ji;
-      if (fa = 0, zl = ji = null, Ji = 0, (Xn & 6) !== 0) throw Error(l(331));
+      var h = ji, y = er;
+      if (fa = 0, zl = ji = null, er = 0, (Xn & 6) !== 0) throw Error(l(331));
       var C = Xn;
       if (Xn |= 4, bv(h.current), gv(
         h,
@@ -17517,7 +17517,7 @@ Error generating stack: ` + s.message + `
     }
   }
   function Lv(n, a, r) {
-    a = Si(r, a), a = mh(n.stateNode, a, 2), n = Fr(n, a, 2), n !== null && (Z(n, 2), er(n));
+    a = Si(r, a), a = mh(n.stateNode, a, 2), n = Fr(n, a, 2), n !== null && (Z(n, 2), tr(n));
   }
   function Kn(n, a, r) {
     if (n.tag === 3)
@@ -17539,7 +17539,7 @@ Error generating stack: ` + s.message + `
               s,
               a,
               n
-            ), Z(s, 2), er(s));
+            ), Z(s, 2), tr(s));
             break;
           }
         }
@@ -17558,10 +17558,10 @@ Error generating stack: ` + s.message + `
   }
   function YE(n, a, r) {
     var s = n.pingCache;
-    s !== null && s.delete(a), n.pingedLanes |= n.suspendedLanes & r, n.warmLanes &= ~r, ea === n && (On & r) === r && ((ga === 4 || ga === 3 && (On & 62914560) === On && 300 > gt() - zc) && (Xn & 2) === 0 ? Eo(n, 0) : _c |= r, yo === On && (yo = 0)), er(n);
+    s !== null && s.delete(a), n.pingedLanes |= n.suspendedLanes & r, n.warmLanes &= ~r, ea === n && (On & r) === r && ((ga === 4 || ga === 3 && (On & 62914560) === On && 300 > gt() - zc) && (Xn & 2) === 0 ? Eo(n, 0) : _c |= r, yo === On && (yo = 0)), tr(n);
   }
   function Nv(n, a) {
-    a === 0 && (a = Fe()), n = vl(n, a), n !== null && (Z(n, a), er(n));
+    a === 0 && (a = Fe()), n = vl(n, a), n !== null && (Z(n, a), tr(n));
   }
   function VE(n) {
     var a = n.memoizedState, r = 0;
@@ -17590,7 +17590,7 @@ Error generating stack: ` + s.message + `
     return Mt(n, a);
   }
   var Ao = null, Ro = null, Jh = !1, qc = !1, e0 = !1, Vr = 0;
-  function er(n) {
+  function tr(n) {
     n !== Ro && n.next === null && (Ro === null ? Ao = Ro = n : Ro = Ro.next = n), qc = !0, Jh || (Jh = !0, QE());
   }
   function Bs(n, a) {
@@ -20372,7 +20372,7 @@ Error generating stack: ` + s.message + `
                       var K = 1 << 31 - zn(y);
                       C.entanglements[1] |= K, y &= ~K;
                     }
-                    er(h), (Xn & 6) === 0 && (Lc = gt() + 500, Bs(0));
+                    tr(h), (Xn & 6) === 0 && (Lc = gt() + 500, Bs(0));
                   }
                 }
                 break;
@@ -20847,7 +20847,7 @@ Error generating stack: ` + s.message + `
       y,
       C,
       Bb
-    ), a.context = Ab(null), r = a.current, s = bi(), s = je(s), f = Br(s), f.callback = null, Fr(r, f, s), r = s, a.current.lanes = r, Z(a, r), er(a), n[st] = a.current, r0(n), new Jc(a);
+    ), a.context = Ab(null), r = a.current, s = bi(), s = je(s), f = Br(s), f.callback = null, Fr(r, f, s), r = s, a.current.lanes = r, Z(a, r), tr(a), n[st] = a.current, r0(n), new Jc(a);
   }, Qs.version = "19.3.1", Qs;
 }
 var xx;
@@ -23494,14 +23494,14 @@ void main() {
   color += color * grain * uGrain * 2.0;
   color = clamp(color + (hash(gl_FragCoord.xy * 1.37) - 0.5) / 255.0, 0.0, 1.0);
   fragColor = vec4(color, max(color.r, max(color.g, color.b)));
-}`, PO = 1900, ir = (e, t, i) => Math.min(i, Math.max(t, e)), XO = (e) => {
+}`, PO = 1900, rr = (e, t, i) => Math.min(i, Math.max(t, e)), XO = (e) => {
   const t = String(e || "").trim(), i = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(t);
   if (i) {
     const o = i[1].length === 3 ? i[1].replace(/./g, (u) => u + u) : i[1];
     return [0, 2, 4].map((u) => parseInt(o.slice(u, u + 2), 16) / 255);
   }
   const l = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(t);
-  return l ? [l[1], l[2], l[3]].map((o) => ir(parseFloat(o) / 255, 0, 1)) : [0.706, 0.592, 0.812];
+  return l ? [l[1], l[2], l[3]].map((o) => rr(parseFloat(o) / 255, 0, 1)) : [0.706, 0.592, 0.812];
 }, nM = (e, t, i) => {
   const l = e.createShader(t);
   return l ? (e.shaderSource(l, i), e.compileShader(l), l) : null;
@@ -23553,22 +23553,22 @@ void main() {
     color: XO(e).map((he) => Math.pow(he, 2.2)),
     brightness: Math.max(0, t),
     size: Math.max(8, i),
-    trail: ir(l, 1, 200),
-    inertia: ir(o, 0, 0.99),
-    turbulence: ir(u, 0, 2),
+    trail: rr(l, 1, 200),
+    inertia: rr(o, 0, 0.99),
+    turbulence: rr(u, 0, 2),
     drift: c,
-    detail: ir(d, 0, 1),
-    grain: ir(m, 0, 1),
+    detail: rr(d, 0, 1),
+    grain: rr(m, 0, 1),
     bloom: Math.max(0, g),
-    bloomRadius: ir(p, 0, 3),
+    bloomRadius: rr(p, 0, 3),
     threshold: Math.max(0, v),
-    edge: ir(b, 0, 1),
+    edge: rr(b, 0, 1),
     clickPuff: x,
     intro: M,
     theme: ie ? 1 : 0,
     fadeDelay: Math.max(0, E ?? (V ? 500 : 1e3)),
     fadeDuration: Math.max(1, O ?? (V ? 1e3 : 1500)),
-    maxRatio: ir(N, 0.25, 3),
+    maxRatio: rr(N, 0.25, 3),
     budget: Math.max(5e4, U ?? (V ? 3e5 : 6e5))
   }, Q = pe.useRef(te);
   Q.current = te, pe.useEffect(() => {
@@ -23686,7 +23686,7 @@ void main() {
           return;
         }
       }
-      const L = ir((Fe - Ie) / 1e3 || 0, 0, 0.05);
+      const L = rr((Fe - Ie) / 1e3 || 0, 0, 0.05);
       Ie = Math.max(Ie, Fe), gt += L;
       const Z = Q.current;
       if (Nt && xn(), Nt = !1, tt) {
@@ -23771,7 +23771,7 @@ void main() {
   }, [Y]);
   const I = w ?? (ie ? "normal" : "screen");
   return /* @__PURE__ */ A.jsx("div", { ref: se, className: `ghost-cursor ${j}`.trim(), style: { zIndex: k, ...G }, children: /* @__PURE__ */ A.jsx("canvas", { ref: ce, className: "ghost-cursor__canvas", style: { mixBlendMode: I }, "aria-hidden": "true" }) });
-}, YO = /^(currentcolor|inherit)$/i, tr = 12, uu = 8, VO = 36, $O = 3, Xx = Math.PI * 2, Gx = -Math.PI / 4, Ix = 7.5, Yx = [0, 0.12, 0.42, 0.78, 1, 0.78, 0.42, 0.12, 0], WO = { gather: 0, rain: 0.55, spiral: 0.45, scan: 0.35 }, Nl = (e, t, i) => Math.min(Math.max(e, t), i), KO = (e) => 1 - Math.pow(1 - e, 3), QO = (e) => Math.pow(e, 1.7), ZO = (e) => e < 0.5 ? 4 * e * e * e : 1 - Math.pow(-2 * e + 2, 3) / 2, Vx = (e) => 0.35 + 0.65 * e / (uu - 1), JO = (e) => (e % Math.PI + Math.PI * 1.5) % Math.PI - Math.PI / 2, eD = (e, t, i, l) => {
+}, YO = /^(currentcolor|inherit)$/i, nr = 12, uu = 8, VO = 36, $O = 3, Xx = Math.PI * 2, Gx = -Math.PI / 4, Ix = 7.5, Yx = [0, 0.12, 0.42, 0.78, 1, 0.78, 0.42, 0.12, 0], WO = { gather: 0, rain: 0.55, spiral: 0.45, scan: 0.35 }, Nl = (e, t, i) => Math.min(Math.max(e, t), i), KO = (e) => 1 - Math.pow(1 - e, 3), QO = (e) => Math.pow(e, 1.7), ZO = (e) => e < 0.5 ? 4 * e * e * e : 1 - Math.pow(-2 * e + 2, 3) / 2, Vx = (e) => 0.35 + 0.65 * e / (uu - 1), JO = (e) => (e % Math.PI + Math.PI * 1.5) % Math.PI - Math.PI / 2, eD = (e, t, i, l) => {
   if (typeof e == "number") return e;
   const o = document.createElement("span");
   o.textContent = "M", o.style.position = "absolute", o.style.visibility = "hidden", o.style.pointerEvents = "none", o.style.fontSize = e, o.style.fontWeight = String(i), o.style.fontFamily = l, t.appendChild(o);
@@ -23844,7 +23844,7 @@ void main() {
     if (!J || !Y || !ne || !ie || !Q) return;
     const I = ($t = window.matchMedia) == null ? void 0 : $t.call(window, "(prefers-reduced-motion: reduce)");
     let he = !!(I != null && I.matches), ke = [], Ve = 0, fe = 0, Ee = 0, z = !0, D = "", S = "", _ = "", q = !1, B = 0, W = "gather", ee = !1, ge = 0, Ne = 0, de = 1, Ge = 0, Be = !0, H = !0, $ = "", X = [], Ae = "#000000", le = { r: 0, g: 0, b: 0 };
-    const De = { left: 0, right: 0, top: 0, bottom: 0 }, _e = { x: 0, y: 0, aspect: 1 }, ze = { from: 0, to: 0, top: 0, bottom: 0, duration: 1 }, ct = Array.from({ length: tr * uu }, () => []), He = { active: !1, x: 0, y: 0, smoothX: 0, smoothY: 0 }, lt = (et) => !et.fontFamily || et.fontFamily === "inherit" ? window.getComputedStyle(J).fontFamily || "sans-serif" : et.fontFamily, St = (et) => [et.text, et.fontSize, et.fontWeight, lt(et), et.density].join("|"), ot = () => {
+    const De = { left: 0, right: 0, top: 0, bottom: 0 }, _e = { x: 0, y: 0, aspect: 1 }, ze = { from: 0, to: 0, top: 0, bottom: 0, duration: 1 }, ct = Array.from({ length: nr * uu }, () => []), He = { active: !1, x: 0, y: 0, smoothX: 0, smoothY: 0 }, lt = (et) => !et.fontFamily || et.fontFamily === "inherit" ? window.getComputedStyle(J).fontFamily || "sans-serif" : et.fontFamily, St = (et) => [et.text, et.fontSize, et.fontWeight, lt(et), et.density].join("|"), ot = () => {
       const et = J.getBoundingClientRect();
       return `${Math.floor(et.width)}x${Math.floor(et.height)}@${Math.min(window.devicePixelRatio || 1, 2)}`;
     }, we = (et) => {
@@ -23856,8 +23856,8 @@ void main() {
       if (mt === $) return;
       $ = mt;
       const Fe = we(Kt);
-      le = we(rn), Ae = `rgb(${le.r}, ${le.g}, ${le.b})`, X = Array.from({ length: tr }, (L, Z) => {
-        const oe = Z / (tr - 1), Te = Math.round(Fe.r + (le.r - Fe.r) * oe), qe = Math.round(Fe.g + (le.g - Fe.g) * oe), $e = Math.round(Fe.b + (le.b - Fe.b) * oe);
+      le = we(rn), Ae = `rgb(${le.r}, ${le.g}, ${le.b})`, X = Array.from({ length: nr }, (L, Z) => {
+        const oe = Z / (nr - 1), Te = Math.round(Fe.r + (le.r - Fe.r) * oe), qe = Math.round(Fe.g + (le.g - Fe.g) * oe), $e = Math.round(Fe.b + (le.b - Fe.b) * oe);
         return `rgb(${Te}, ${qe}, ${$e})`;
       });
     }, nt = (et, it) => he ? 1 : W === "scan" ? et.gatherDuration * 0.4 : W === "rain" ? et.gatherDuration * (0.45 + it.depth * 0.3) : et.gatherDuration, Lt = (et) => {
@@ -23965,8 +23965,8 @@ void main() {
           (Math.hypot(st.x - st.targetX, st.y - st.targetY) - $O) / VO,
           0,
           1
-        ) : st.tone, Ye = Math.round(Wt * (tr - 1)), Ke = Math.round((qe + (1 - qe) * We) * (uu - 1));
-        ct[Ke * tr + Ye].push(st);
+        ) : st.tone, Ye = Math.round(Wt * (nr - 1)), Ke = Math.round((qe + (1 - qe) * We) * (uu - 1));
+        ct[Ke * nr + Ye].push(st);
       }
       q && Ht && (q = !1), ee && !Ut && (ee = !1), ne.setTransform(1, 0, 0, 1, 0, 0), ne.globalAlpha = 1, ne.clearRect(0, 0, Y.width, Y.height), ne.setTransform(de, 0, 0, de, 0, 0);
       const bt = Math.max(1, je * 0.65);
@@ -23974,16 +23974,16 @@ void main() {
         ie.setTransform(1, 0, 0, 1, 0, 0), ie.clearRect(0, 0, V.width, V.height), ie.setTransform(de, 0, 0, de, 0, 0), ie.fillStyle = Ae, ie.strokeStyle = Ae, ie.lineWidth = bt, ie.lineCap = "round";
         let st = !1;
         for (let nn = 0; nn < uu; nn++)
-          for (let zt = 1; zt < tr; zt++) {
-            const We = ct[nn * tr + zt];
-            We.length && (ie.globalAlpha = zt / (tr - 1) * Vx(nn), Mt(ie, We, je, it.shape), st = !0);
+          for (let zt = 1; zt < nr; zt++) {
+            const We = ct[nn * nr + zt];
+            We.length && (ie.globalAlpha = zt / (nr - 1) * Vx(nn), Mt(ie, We, je, it.shape), st = !0);
           }
         ie.globalAlpha = 1, st && (ne.shadowColor = Ae, ne.shadowBlur = (3 + je * 1.5) * de, ne.drawImage(V, 0, 0, ge, Ne), ne.shadowBlur = 0, ne.shadowColor = "transparent");
       }
       for (let st = 0; st < uu; st++) {
         ne.globalAlpha = Vx(st);
-        for (let nn = 0; nn < tr; nn++) {
-          const zt = ct[st * tr + nn];
+        for (let nn = 0; nn < nr; nn++) {
+          const zt = ct[st * nr + nn];
           zt.length && (Te ? ne.strokeStyle = X[nn] : ne.fillStyle = X[nn], Mt(ne, zt, je, it.shape));
         }
       }
@@ -25009,7 +25009,7 @@ const Wo = {
    * last one showed starts nothing.
    */
   fade: 600
-}, Zf = { ...Wo, reach: 0.7, spread: 0.7, riseSpeed: 24, coverUntil: 0.5 }, TD = { hold: 0.05, riseSpeed: 90, fadeSpeed: 11, spreadSpeed: 10 }, Qm = { ...Wo, stack: 3.5, hold: 0.5 }, AD = { ...Zf, stack: Qm.stack, hold: Qm.hold }, nr = {
+}, Zf = { ...Wo, reach: 0.7, spread: 0.7, riseSpeed: 24, coverUntil: 0.5 }, TD = { hold: 0.05, riseSpeed: 90, fadeSpeed: 11, spreadSpeed: 10 }, Qm = { ...Wo, stack: 3.5, hold: 0.5 }, AD = { ...Zf, stack: Qm.stack, hold: Qm.hold }, ar = {
   /** How white the glass is under the pointer at full light (0–1): on a light page, and on a dark one. */
   strength: 0.3,
   strengthDark: 0.16,
@@ -25096,7 +25096,7 @@ const Wo = {
 function oM(e) {
   return Math.min(Math.max(ll.reach * e, ll.reachMin), Math.max(ll.reachMin, ll.reachMax));
 }
-const ar = {
+const ir = {
   /**
    * The body has pulled back for this long (seconds) before the first droplet shows. The others
    * follow it together, `lead` later, each of them `stagger` after the one before: the first is
@@ -26187,12 +26187,12 @@ function ND() {
   }, gt = (R, F, re) => {
     const xe = Lt.get(R);
     if (!xe) return !1;
-    const Ue = xe.press || xe.key, ye = Ue ? nr.press : 0;
+    const Ue = xe.press || xe.key, ye = Ue ? ar.press : 0;
     if (re) {
       const P = xe.glow.x !== ye;
       return xe.glow.x = ye, xe.glow.v = 0, P;
     }
-    return Rn(xe.glow, ye, Ue ? { omega: 2 * Math.PI / Math.max(nr.rise, 0.01), zeta: Qe(1 - nr.riseBounce, 0.05, 1) } : { omega: 2 * Math.PI / Math.max(nr.fade, 0.01), zeta: 1 }, F);
+    return Rn(xe.glow, ye, Ue ? { omega: 2 * Math.PI / Math.max(ar.rise, 0.01), zeta: Qe(1 - ar.riseBounce, 0.05, 1) } : { omega: 2 * Math.PI / Math.max(ar.fade, 0.01), zeta: 1 }, F);
   }, ht = ":is([role=option],[role=menuitem],[data-glass-item],[data-glass-pick])", kt = /* @__PURE__ */ new Map(), Pt = (R, F = !1) => {
     if (F) return { ...Pt(R), ...TD };
     if (R <= 0) return Wo;
@@ -26265,8 +26265,8 @@ function ND() {
   }, bn = (R, F) => {
     const re = F.pointerLight !== !1 ? Qe(R.glow.x) : 0;
     if (re <= 0) return null;
-    const xe = 0.2126 * F.surface[0] + 0.7152 * F.surface[1] + 0.0722 * F.surface[2], Ue = R.onBlob && R.blob ? Math.max(R.blob.hx, R.blob.hy) : Math.max(F.hx, F.hy), ye = Qe(nr.size * 2 * Ue, nr.sizeMin, Math.max(nr.sizeMin, nr.sizeMax));
-    return [R.x, R.y, ye, re * Qe(Dt(nr.strengthDark, nr.strength, Un(0.25, 0.6, xe)))];
+    const xe = 0.2126 * F.surface[0] + 0.7152 * F.surface[1] + 0.0722 * F.surface[2], Ue = R.onBlob && R.blob ? Math.max(R.blob.hx, R.blob.hy) : Math.max(F.hx, F.hy), ye = Qe(ar.size * 2 * Ue, ar.sizeMin, Math.max(ar.sizeMin, ar.sizeMax));
+    return [R.x, R.y, ye, re * Qe(Dt(ar.strengthDark, ar.strength, Un(0.25, 0.6, xe)))];
   }, $t = 4, jn = Array.from(
     { length: $t },
     (R, F) => ["uNear", "uNearShape", "uNearTint", "uNearLine", "uNearLook", "uNearShade", "uNearMirror", "uNearGlow", "uNearLight"].map((re) => `${re}[${F}]`)
@@ -27000,7 +27000,7 @@ function gd({
         let oe = he ? Rn(X, L ? 1 : 0, Z ? L ? Ua.budBody : Ua.budIn : L ? Ua.dropletOut : Ua.dropletIn, $t) : !1;
         He = Z && L ? He + $t : 0;
         for (let $e = 0; $e < Ae.length; $e++) {
-          const je = L && He >= ar.wait + ($e ? ar.lead + ($e - 1) * ar.stagger : 0);
+          const je = L && He >= ir.wait + ($e ? ir.lead + ($e - 1) * ir.stagger : 0);
           (Rn(lt[$e] ?? (lt[$e] = { x: 0, v: 0 }), je ? 1 : 0, je ? Ua.budOut : Ua.budIn, $t) || L && !je) && (oe = !0);
         }
         St = Qe(St + (L ? -1 : 1) * $t * 12), ve && (L || X.x < u2) && nt(), Lt = Qe(Lt + ((_n ? 1 : 0) - Lt) * Math.min(1, $t * (_n ? au.in : au.out))), !_n && Lt < 4e-3 && (Lt = 0), Yt = Qe(Yt + (et - Yt) * Math.min(1, $t * (et > Yt ? au.even : au.back)));
@@ -27043,13 +27043,13 @@ function gd({
         if (Q < 2 || I < 2) return null;
         if (B)
           return Ne && (Ne = !1, delete ne.dataset.glassReady), null;
-        const jn = Qe(Ge.x, -0.12, 1.15), _n = Math.max(0.5, $.x), fn = Dt(1, Math.min(r2, gt()), jn) / _n, et = I * l2 / _n, it = Ae.length > 0, Rt = he ? Qe(X.x, 0, it ? 1.2 : 1.06) : 0, Kt = it ? _e * Rt : I * (1 + UD) * Rt, rn = ze * (1 - Rt), mt = Math.abs(ct) * (1 - Rt), Fe = Math.sign(ct), L = Math.max(1, k.current.restHeight ?? I), Z = I / 2 * fn + et * H.x, oe = (Q / 2 - I / 2) * fn + et * Dt(Be.x - H.x, Be.x * 0.5, Un(0, 0.15, Rt)), Te = it ? Math.ceil((Ae[Ae.length - 1].x - (Q / 2 - _e)) * ar.overshoot) + 2 : 0, qe = Math.max(Q / 2 * fn + et * Be.x, !it && Rt > 1e-3 ? oe + Z : 0), $e = ((at = ht.pulled) == null ? void 0 : at.sx) ?? 1, je = ((At = ht.pulled) == null ? void 0 : At.sy) ?? 1, ft = $e === 1 && je === 1 ? 0 : Math.max(Q, I) <= ua.smallUntil ? ua.smallStretchMax : ua.stretchMax, Ht = p ? Math.ceil(oM(I) / 4) + 3 : 0, dt = k.current.optics, Ut = ((dt == null ? void 0 : dt.shadow) ?? 1) > 0, bt = (p ? 34 : 34 * 0.6) * Math.max(0.05, (dt == null ? void 0 : dt.shadowSoftness) ?? 1) * 1.5, Ct = ((p ? 22 : 22 * 0.5) * Math.max(0, (dt == null ? void 0 : dt.shadowOffset) ?? 1) * 1.6 + bt) / cu, st = Ut && ((dt == null ? void 0 : dt.shadowSoftness) ?? 1) > 1 ? Math.ceil(L * bt / cu) + 8 : 0, nn = (dt == null ? void 0 : dt.bendMode) !== "bezel" ? 0 : dt.bendDepth === void 0 ? Math.min(0.3 * Math.min(Q, I), 36) : Qe(dt.bendDepth) * Math.min(Q, I) / 2, zt = nn > 0 ? { depth: nn, bend: ((dt == null ? void 0 : dt.refraction) ?? 2) * 0.5 * nn, zoom: dt == null ? void 0 : dt.zoom, split: 0.2 * Math.max(0, (dt == null ? void 0 : dt.dispersion) ?? 0.6), shine: dt == null ? void 0 : dt.rimShine } : void 0, We = zt && zt.bend < 0 ? Math.ceil(-zt.bend) + 2 : 0, pt = (Ot) => Math.max(8, Math.ceil(qe * (1 + Ot) - Q / 2 + 2), Ht, Te, st, We, ct ? Math.ceil(Math.abs(ct)) + 10 : 0), yt = (Ot) => Math.max(10, Math.ceil(Z * (1 + Ot) - I / 2 + 2), Ht, Math.ceil(st / 3), We, ze ? Math.ceil(ze) + 10 : 0), Tt = pt(ft), Wt = yt(ft), Ye = Math.max(Ut ? Math.round(L * Math.max(0.8, Ct + 0.08) + 4) + (st ? 8 : 0) : Wt, We), Ke = Wt + (O > 0 || N > 0 ? (pm - (Math.ceil(I) + Wt + Ye) % pm) % pm : 0), Je = ft ? { x: Tt - pt(0), top: Wt - yt(0) } : void 0, Qt = O > 0 && !U ? (vm - (Math.ceil(Q) + 2 * Tt) % vm) % vm : 0, It = `${Tt + Q / 2}px ${Ke + I / 2}px`, Pn = $e === 1 && je === 1 ? "" : `${(1 / $e).toFixed(6)} ${(1 / je).toFixed(6)}`;
+        const jn = Qe(Ge.x, -0.12, 1.15), _n = Math.max(0.5, $.x), fn = Dt(1, Math.min(r2, gt()), jn) / _n, et = I * l2 / _n, it = Ae.length > 0, Rt = he ? Qe(X.x, 0, it ? 1.2 : 1.06) : 0, Kt = it ? _e * Rt : I * (1 + UD) * Rt, rn = ze * (1 - Rt), mt = Math.abs(ct) * (1 - Rt), Fe = Math.sign(ct), L = Math.max(1, k.current.restHeight ?? I), Z = I / 2 * fn + et * H.x, oe = (Q / 2 - I / 2) * fn + et * Dt(Be.x - H.x, Be.x * 0.5, Un(0, 0.15, Rt)), Te = it ? Math.ceil((Ae[Ae.length - 1].x - (Q / 2 - _e)) * ir.overshoot) + 2 : 0, qe = Math.max(Q / 2 * fn + et * Be.x, !it && Rt > 1e-3 ? oe + Z : 0), $e = ((at = ht.pulled) == null ? void 0 : at.sx) ?? 1, je = ((At = ht.pulled) == null ? void 0 : At.sy) ?? 1, ft = $e === 1 && je === 1 ? 0 : Math.max(Q, I) <= ua.smallUntil ? ua.smallStretchMax : ua.stretchMax, Ht = p ? Math.ceil(oM(I) / 4) + 3 : 0, dt = k.current.optics, Ut = ((dt == null ? void 0 : dt.shadow) ?? 1) > 0, bt = (p ? 34 : 34 * 0.6) * Math.max(0.05, (dt == null ? void 0 : dt.shadowSoftness) ?? 1) * 1.5, Ct = ((p ? 22 : 22 * 0.5) * Math.max(0, (dt == null ? void 0 : dt.shadowOffset) ?? 1) * 1.6 + bt) / cu, st = Ut && ((dt == null ? void 0 : dt.shadowSoftness) ?? 1) > 1 ? Math.ceil(L * bt / cu) + 8 : 0, nn = (dt == null ? void 0 : dt.bendMode) !== "bezel" ? 0 : dt.bendDepth === void 0 ? Math.min(0.3 * Math.min(Q, I), 36) : Qe(dt.bendDepth) * Math.min(Q, I) / 2, zt = nn > 0 ? { depth: nn, bend: ((dt == null ? void 0 : dt.refraction) ?? 2) * 0.5 * nn, zoom: dt == null ? void 0 : dt.zoom, split: 0.2 * Math.max(0, (dt == null ? void 0 : dt.dispersion) ?? 0.6), shine: dt == null ? void 0 : dt.rimShine } : void 0, We = zt && zt.bend < 0 ? Math.ceil(-zt.bend) + 2 : 0, pt = (Ot) => Math.max(8, Math.ceil(qe * (1 + Ot) - Q / 2 + 2), Ht, Te, st, We, ct ? Math.ceil(Math.abs(ct)) + 10 : 0), yt = (Ot) => Math.max(10, Math.ceil(Z * (1 + Ot) - I / 2 + 2), Ht, Math.ceil(st / 3), We, ze ? Math.ceil(ze) + 10 : 0), Tt = pt(ft), Wt = yt(ft), Ye = Math.max(Ut ? Math.round(L * Math.max(0.8, Ct + 0.08) + 4) + (st ? 8 : 0) : Wt, We), Ke = Wt + (O > 0 || N > 0 ? (pm - (Math.ceil(I) + Wt + Ye) % pm) % pm : 0), Je = ft ? { x: Tt - pt(0), top: Wt - yt(0) } : void 0, Qt = O > 0 && !U ? (vm - (Math.ceil(Q) + 2 * Tt) % vm) % vm : 0, It = `${Tt + Q / 2}px ${Ke + I / 2}px`, Pn = $e === 1 && je === 1 ? "" : `${(1 / $e).toFixed(6)} ${(1 / je).toFixed(6)}`;
         (Pn !== cn || Pn && It !== sn) && (Y.style.transformOrigin = sn = It, Y.style.scale = cn = Pn);
         const Zt = ne.getBoundingClientRect(), R = Qe(Ge.x), F = L / cu, re = Dt(cu * 0.42, 62, R), xe = ke === null ? 999 : ke * (Z / (I / 2)), Ue = Ve ? Ve.map((Ot) => Ot * (Z / (I / 2))) : void 0, { tint: ye, blur: P, optics: ae } = k.current, Ze = Math.max(Qe((ae == null ? void 0 : ae.light) ?? 1, 0, 3), 1e-4), vt = I * 0.34 * je * Un(0, 0.15, Rt) * (1 - Un(0.8, 1, Rt)), Bt = Math.hypot(Z * je, Kt * fn * $e / 2) - Z * je, ut = it ? Ae.flatMap((Ot, en) => {
           var ln;
-          const Ft = Math.min(((ln = lt[en]) == null ? void 0 : ln.x) ?? 0, 1 + ar.overshoot), Mn = Dt(ar.seed, 1, Un(0, Math.min(1, ar.grown + en * ar.grownStep), Ft)), dn = Dt(Dt(Ae[0].x, Ot.x, Qe(ar.from)), Ot.x, Ft);
+          const Ft = Math.min(((ln = lt[en]) == null ? void 0 : ln.x) ?? 0, 1 + ir.overshoot), Mn = Dt(ir.seed, 1, Un(0, Math.min(1, ir.grown + en * ir.grownStep), Ft)), dn = Dt(Dt(Ae[0].x, Ot.x, Qe(ir.from)), Ot.x, Ft);
           if (De(en, dn - Ot.x, Mn, Qe(Ft)), Ft <= 1e-3) return [];
-          const hn = L * ar.softness * Un(0, 0.15, Ft) * (1 - Un(0.8, 1, Ft));
+          const hn = L * ir.softness * Un(0, 0.15, Ft) * (1 - Un(0.8, 1, Ft));
           return [{ x: dn, y: Ot.y + rn / 2, r: Ot.r * Mn, k: hn * (1 - 0.6 * St) }];
         }) : void 0;
         return {
@@ -32082,7 +32082,7 @@ function ng(e) {
   const t = tL[e];
   return /* @__PURE__ */ A.jsx(t, {});
 }
-function or(e) {
+function Ii(e) {
   switch (e) {
     case "github":
       return /* @__PURE__ */ A.jsx("svg", { viewBox: "0 0 24 24", fill: "currentColor", "aria-hidden": "true", children: /* @__PURE__ */ A.jsx("path", { d: "M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" }) });
@@ -32187,7 +32187,7 @@ function iL({ payload: e, label: t }) {
       size: "sm",
       material: "tinted",
       className: Vl,
-      icon: or("copy"),
+      icon: Ii("copy"),
       pendingLabel: "Copying",
       successLabel: "Copied",
       errorLabel: "Retry",
@@ -32262,7 +32262,7 @@ function oL({ placeholder: e }) {
       placeholder: e,
       "aria-label": "Filter packages by filename, format, or SHA-256",
       clearLabel: "Clear package filter",
-      start: or("search"),
+      start: Ii("search"),
       className: "w-full sm:w-80 bg-[#061022]/85 text-white border border-[#B7C7E6]/24",
       inputClassName: "border-0 bg-transparent text-white placeholder:text-[#8BA3CC] outline-none"
     }
@@ -32277,7 +32277,7 @@ function sL({ isActive: e }) {
     /* @__PURE__ */ A.jsx(
       md,
       {
-        render: /* @__PURE__ */ A.jsx(
+        render: /* @__PURE__ */ A.jsxs(
           Gi,
           {
             size: "md",
@@ -32285,9 +32285,12 @@ function sL({ isActive: e }) {
             pull: !1,
             "aria-label": "Documentation and pages menu",
             className: `${Yl} ${e ? "ring-1 ring-white/30" : ""}`.trim(),
-            icon: or("chevron-down"),
-            iconPosition: "end",
-            children: "Documentation"
+            icon: Ii("book"),
+            iconPosition: "start",
+            children: [
+              "Documentation",
+              /* @__PURE__ */ A.jsx("span", { className: "ml-2 inline-flex h-4 w-4 items-center", "aria-hidden": "true", children: Ii("chevron-down") })
+            ]
           }
         )
       }
@@ -32364,11 +32367,11 @@ function uL({ label: e }) {
             pull: !1,
             "aria-label": "Download BitChat packages menu",
             className: Yl,
-            icon: or("download"),
+            icon: Ii("download"),
             iconPosition: "start",
             children: [
               e,
-              /* @__PURE__ */ A.jsx("span", { className: "ml-2 inline-flex h-4 w-4 items-center", "aria-hidden": "true", children: or("chevron-down") })
+              /* @__PURE__ */ A.jsx("span", { className: "ml-2 inline-flex h-4 w-4 items-center", "aria-hidden": "true", children: Ii("chevron-down") })
             ]
           }
         )
@@ -32417,7 +32420,7 @@ function cL() {
             pull: !1,
             "aria-label": "Open navigation menu",
             className: `${Vl} !h-9 !w-9 !px-0`,
-            icon: or("menu")
+            icon: Ii("menu")
           }
         )
       }
@@ -32524,7 +32527,7 @@ function fL({
             iconPosition: "start",
             children: [
               "Download for Windows (x64)",
-              /* @__PURE__ */ A.jsx("span", { className: "ml-2 inline-flex h-4 w-4 items-center", "aria-hidden": "true", children: or("chevron-down") })
+              /* @__PURE__ */ A.jsx("span", { className: "ml-2 inline-flex h-4 w-4 items-center", "aria-hidden": "true", children: Ii("chevron-down") })
             ]
           }
         )
@@ -32606,7 +32609,7 @@ function dL() {
             material: "tinted",
             pull: !1,
             className: `${Vl} download-secondary-btn shrink-0`,
-            icon: or("arrow-up-right"),
+            icon: Ii("arrow-up-right"),
             iconPosition: "end",
             children: /* @__PURE__ */ A.jsx("a", { href: Su, target: "_blank", rel: "noopener noreferrer", children: "All GitHub Releases" })
           }
@@ -32643,7 +32646,7 @@ function hL() {
       pull: !1,
       className: `${Vl} !px-3 shadow-lg`,
       "aria-label": "Back to top",
-      icon: or("chevron-up"),
+      icon: Ii("chevron-up"),
       onClick: i
     }
   ) : null;
@@ -32709,7 +32712,7 @@ function vL() {
           material: "tinted",
           pull: d === "lg",
           className: `${w ? Yl : Vl} ${b}`.trim(),
-          icon: or(m),
+          icon: Ii(m),
           iconPosition: p,
           children: /* @__PURE__ */ A.jsx("a", { href: i, target: l, rel: o, "aria-label": v, children: u })
         }
