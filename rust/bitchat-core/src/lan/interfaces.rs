@@ -49,7 +49,7 @@ const VIRTUAL_INTERFACE_KEYWORDS: &[&str] = &[
 ];
 
 /// Detailed native representation of a single IPv4 interface address.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct NativeLanInterface {
     pub name: String,
     pub description: String,

@@ -9,7 +9,7 @@ use crate::lan::interfaces::{enumerate_lan_interfaces_native, NativeLanInterface
 use crate::platform::windows_firewall::{inspect_windows_firewall, WindowsFirewallStatus};
 use crate::settings::SettingsSchema;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct SystemConfigureReport {
     pub version: String,
     pub os: String,

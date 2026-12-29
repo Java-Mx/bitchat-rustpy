@@ -37,7 +37,7 @@ pub fn now_unix_seconds() -> f64 {
 }
 
 /// Truthful Bluetooth hardware adapter & radio diagnostic snapshot.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct BleAdapterSnapshot {
     pub platform_backend: String,
     pub adapter_present: bool,
