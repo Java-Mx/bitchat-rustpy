@@ -1371,8 +1371,10 @@ fn run_status_command(
         style.kv(
             "LAN Ports:",
             &format!(
-                "UDP :{} • TCP :{}",
-                cfg.lan_discovery_port, cfg.lan_tcp_port
+                "UDP :{} {} TCP :{}",
+                cfg.lan_discovery_port,
+                style.sep(),
+                cfg.lan_tcp_port
             ),
             20,
             Tone::Secondary
@@ -1542,7 +1544,7 @@ async fn run_interactive_session(opts: CliOptions, style: CliStyle, err_style: C
 
     println!(
         "{} BitChat v{} (Native Rust Runtime) — Peer ID: {}",
-        style.paint("●", Tone::Accent, true),
+        style.paint(style.bullet(), Tone::Accent, true),
         core_version(),
         style.paint(actor.peer_id(), Tone::Accent, true)
     );

@@ -224,9 +224,27 @@ impl CliStyle {
         self.paint(&format!("[{}]", label.to_ascii_uppercase()), tone, true)
     }
 
+    /// Bullet symbol: Unicode `●` on color terminals, ASCII `*` when piped/plain (cp1252-safe).
+    pub fn bullet(&self) -> &'static str {
+        if self.color_enabled() {
+            "●"
+        } else {
+            "*"
+        }
+    }
+
+    /// Inline separator: Unicode `•` on color terminals, ASCII `|` when piped/plain.
+    pub fn sep(&self) -> &'static str {
+        if self.color_enabled() {
+            "•"
+        } else {
+            "|"
+        }
+    }
+
     /// Render the branded BitChat header line.
     pub fn brand_header(&self, title: &str, subtitle: &str) -> String {
-        let bullet = self.paint("●", Tone::Accent, true);
+        let bullet = self.paint(self.bullet(), Tone::Accent, true);
         let brand = self.paint(title, Tone::Primary, true);
         let sub = self.paint(subtitle, Tone::Muted, false);
         let div = self.divider(68);
@@ -301,7 +319,7 @@ impl CliStyle {
                 .map(|(i, (val, tone))| {
                     let clean = Self::safe(val);
                     let w = widths[i];
-                    let fitted = truncate_chars(&clean, w);
+                    let fitted = truncate_chars(&clean, w, self.color_enabled());
                     let padded = format!("{fitted:<w$}");
                     self.paint(&padded, *tone, false)
                 })
@@ -313,7 +331,7 @@ impl CliStyle {
     }
 }
 
-fn truncate_chars(s: &str, max_chars: usize) -> String {
+fn truncate_chars(s: &str, max_chars: usize, unicode: bool) -> String {
     let count = s.chars().count();
     if count <= max_chars {
         return s.to_string();
@@ -321,9 +339,15 @@ fn truncate_chars(s: &str, max_chars: usize) -> String {
     if max_chars <= 3 {
         return s.chars().take(max_chars).collect();
     }
-    let mut out: String = s.chars().take(max_chars - 1).collect();
-    out.push('…');
-    out
+    if unicode {
+        let mut out: String = s.chars().take(max_chars - 1).collect();
+        out.push('…');
+        out
+    } else {
+        let mut out: String = s.chars().take(max_chars - 3).collect();
+        out.push_str("...");
+        out
+    }
 }
 
 /// Detect effective color capability honoring `NO_COLOR`, `CLICOLOR_FORCE`, `COLORTERM`, `TERM`, and TTY state.
@@ -405,6 +429,11 @@ mod tests {
         assert!(!painted.contains('\x07'));
         assert!(painted.contains("hello"));
         assert!(painted.contains("world"));
+        let hdr = st.brand_header("BitChat v0.7.1", "Native Rust");
+        assert!(
+            hdr.is_ascii(),
+            "plain brand_header must be ASCII-safe for Windows cp1252 pipes"
+        );
     }
 
     #[test]

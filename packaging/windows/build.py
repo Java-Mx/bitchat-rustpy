@@ -475,6 +475,8 @@ def verify_executable(exe_path: Path, expected_version: str) -> None:
         [str(exe_path), "--version"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=30,
         check=False,
     )
@@ -482,16 +484,18 @@ def verify_executable(exe_path: Path, expected_version: str) -> None:
         raise RuntimeError(
             f"Executable failed --version (exit {res_ver.returncode}): {res_ver.stderr}"
         )
-    if expected_version not in res_ver.stdout:
+    if expected_version not in (res_ver.stdout or ""):
         raise ValueError(
             f"Expected version {expected_version} not in output: {res_ver.stdout}"
         )
-    print(f"[+] Executable --version verified: {res_ver.stdout.strip()}")
+    print(f"[+] Executable --version verified: {(res_ver.stdout or '').strip()}")
 
     res_help = subprocess.run(
         [str(exe_path), "--help"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=30,
         check=False,
     )
@@ -499,7 +503,7 @@ def verify_executable(exe_path: Path, expected_version: str) -> None:
         raise RuntimeError(
             f"Executable failed --help (exit {res_help.returncode}): {res_help.stderr}"
         )
-    if "BitChat" not in res_help.stdout:
+    if "BitChat" not in (res_help.stdout or ""):
         raise ValueError(f"'BitChat' not found in help: {res_help.stdout}")
     print("[+] Executable --help verified.")
 
@@ -507,6 +511,8 @@ def verify_executable(exe_path: Path, expected_version: str) -> None:
         [str(exe_path), "--configure"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=30,
         check=False,
     )
@@ -516,8 +522,8 @@ def verify_executable(exe_path: Path, expected_version: str) -> None:
             f"{res_conf.stderr}"
         )
     if (
-        "System Configuration" not in res_conf.stdout
-        and "BitChat Configuration" not in res_conf.stdout
+        "System Configuration" not in (res_conf.stdout or "")
+        and "BitChat Configuration" not in (res_conf.stdout or "")
     ):
         raise ValueError(f"Unexpected --configure output: {res_conf.stdout}")
     print("[+] Executable --configure verified.")
@@ -526,6 +532,8 @@ def verify_executable(exe_path: Path, expected_version: str) -> None:
         [str(exe_path), "--startup", "status"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=30,
         check=False,
     )

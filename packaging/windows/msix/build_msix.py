@@ -450,7 +450,14 @@ def sign_msix_if_configured(msix_path: Path) -> bool:
         if cert_pass:
             cmd.extend(["/p", cert_pass])
         cmd.append(str(msix_path))
-        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        res = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
         if res.returncode != 0:
             raise RuntimeError(
                 f"signtool sign failed for MSIX (exit {res.returncode}): "
@@ -474,7 +481,14 @@ def pack_msix(staging_dir: Path, output_path: Path, makeappx_exe: Path) -> Path:
         str(output_path),
         "/o",
     ]
-    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    res = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if res.returncode != 0 or not output_path.is_file():
         raise RuntimeError(
             f"makeappx pack failed (exit {res.returncode}): {res.stderr or res.stdout}"
