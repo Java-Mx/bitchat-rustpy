@@ -37,7 +37,7 @@
 </a>
 
 <p align="center">
-  <sub><a href="https://java-mx.github.io/bitchat-rustpy/"><b>Official Website</b></a> &bull; <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.2"><b>v0.7.2 Release</b></a> &bull; <a href="https://java-mx.github.io/bitchat-rustpy/performance.html"><b>Performance Dashboard</b></a> &bull; <a href="docs/INDEX.md"><b>Documentation</b></a></sub>
+  <sub><a href="https://java-mx.github.io/bitchat-rustpy/"><b>Official Website</b></a> &bull; <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.2"><b>v0.7.2 Release</b></a> &bull; <a href="https://rustyard.store/#apps"><b>Rustyard Store</b></a> &bull; <a href="https://java-mx.github.io/bitchat-rustpy/performance.html"><b>Performance Dashboard</b></a> &bull; <a href="docs/INDEX.md"><b>Documentation</b></a></sub>
 </p>
 
 </div>
@@ -227,8 +227,8 @@ tar -xzf BitChat-0.7.2-macos-arm64.tar.gz
 
 - **GitHub Releases (Primary):** [`https://github.com/Java-Mx/bitchat-rustpy/releases`](https://github.com/Java-Mx/bitchat-rustpy/releases) — all binaries, `SHA256SUMS.txt`, and SLSA build-provenance attestations.
 - **Official Website:** [`https://java-mx.github.io/bitchat-rustpy/`](https://java-mx.github.io/bitchat-rustpy/)
-- **Microsoft WinGet:** `Java-Mx.BitChat` (`winget install bitchat-rustpy`, live at `v0.7.0`; `v0.7.1` in PR [#520565](https://github.com/microsoft/winget-pkgs/pull/520565)).
-- **Rustyard Store:** Submitted to [`rustyardorg/rustyard#947`](https://github.com/rustyardorg/rustyard/pull/947) (*pending upstream review and merge*; tracks official GitHub Releases via `BitChat-*-windows-x64.zip`, `BitChat-*-x86_64.AppImage`, and `BitChat-*-macos-arm64.tar.gz`).
+- **Microsoft WinGet:** `Java-Mx.BitChat` (`winget install bitchat-rustpy`, live at `v0.7.0`; `v0.7.2` submitted in PR [#524910](https://github.com/microsoft/winget-pkgs/pull/524910), superseding `v0.7.1` PR [#520565](https://github.com/microsoft/winget-pkgs/pull/520565)).
+- **Rustyard Store:** [`https://rustyard.store/#apps`](https://rustyard.store/#apps) — submitted in [`rustyardorg/rustyard#947`](https://github.com/rustyardorg/rustyard/pull/947) (*pending upstream review and merge*; tracks official GitHub Releases via `BitChat-*-windows-x64.zip`, `BitChat-*-x86_64.AppImage`, and `BitChat-*-macos-arm64.tar.gz`).
 
 ---
 
