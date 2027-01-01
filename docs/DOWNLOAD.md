@@ -9,15 +9,16 @@
 | Field | Value |
 |---|---|
 | **Application** | BitChat (`Java-Mx.BitChat`) |
-| **Version** | `0.7.1` |
+| **Version** | `0.7.2` |
 | **Publisher** | `Java-Mx` |
 | **Platform / Architecture** | Windows 10 (1809+) & Windows 11 (`x64`) |
-| **Installer Filename** | `BitChat-0.7.1-windows-x64.exe` |
-| **Installer File Size** | 4.10 MB (4,300,620 bytes) |
-| **Release Date** | `2026-12-29` |
-| **SHA-256 Checksum** | `32EFDA7AE7308CC795871CD08C90DAD3D9A0021DD8A9D6D8EAF430429B487454` |
-| **Digital Signature Status** | NotSigned — No commercial code-signing certificate configured yet. Do not treat as a Microsoft-verified publisher until a real certificate signature is verified. Always verify the SHA-256 checksum below. |
-| **Official Download URL** | [https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-windows-x64.exe](https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-windows-x64.exe) |
+| **Installer Filename** | `BitChat-0.7.2-windows-x64.exe` |
+| **Portable Archive Filename** | `BitChat-0.7.2-windows-x64.zip` |
+| **Installer File Size** | Published in `v0.7.2` release |
+| **Release Date** | `2027-01-01` |
+| **SHA-256 Checksum** | `Published in v0.7.2 SHA256SUMS.txt upon release` |
+| **Digital Signature Status** | NotSigned — No commercial code-signing certificate configured yet. GitHub SLSA build-provenance attestations (`actions/attest-build-provenance@v4`) and `SHA256SUMS.txt` are published with every release. Always verify the SHA-256 checksum below. |
+| **Official Download URL** | [https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/BitChat-0.7.2-windows-x64.exe](https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/BitChat-0.7.2-windows-x64.exe) |
 | **All Releases** | [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) |
 
 ---
@@ -44,34 +45,35 @@ Before downloading or installing BitChat, please review:
 
 ---
 
-## All Official `v0.7.1` Release Assets & SHA-256 Checksums
+## All Official `v0.7.2` Release Assets & SHA-256 Checksums
 
-All official release artifacts are available on the [Official GitHub Release (`v0.7.1`)](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.1):
+All official release artifacts are available on the [Official GitHub Release (`v0.7.2`)](https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.2):
 
 | Platform / Format | Asset Filename | SHA-256 Checksum |
 |---|---|---|
-| **Windows x64 Installer** | `BitChat-0.7.1-windows-x64.exe` | `32EFDA7AE7308CC795871CD08C90DAD3D9A0021DD8A9D6D8EAF430429B487454` |
-| **Windows x64 MSIX** | `BitChat-0.7.1-windows-x64.msix` | `1D6A91BB653D558AEB7753CE761EF3340A410D5C1B8F0A3D0B68AD40950B410E` |
-| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.7.1_amd64.deb` | `9313B502F477EB3C57DCFEE42D7D7F067EB30B0AAE232A8C7BC414241C99F393` |
-| **Linux AppImage (`x86_64`)** | `BitChat-0.7.1-x86_64.AppImage` | `FAFE6671B26718D5D2F851E19D4F13C9CAE6AB1889BC7C1C2BC195E07029EB22` |
-| **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `BB0F6FD57F1FE48153A85C9128E7E886A1C201643682321C37ABCA0366272AB2` |
-| **macOS Apple Silicon (`arm64`)** | `BitChat-0.7.1-macos-arm64.tar.gz` | `71C7C2260D3EA51170E99C6D2395B2B967794167CBE108FB7CD6B8E5ABD9B517` |
+| **Windows x64 Installer** | `BitChat-0.7.2-windows-x64.exe` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
+| **Windows x64 Portable ZIP** | `BitChat-0.7.2-windows-x64.zip` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
+| **Windows x64 MSIX** | `BitChat-0.7.2-windows-x64.msix` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
+| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.7.2_amd64.deb` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
+| **Linux ELF Type 2 AppImage (`x86_64`)** | `BitChat-0.7.2-x86_64.AppImage` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
+| **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
+| **macOS Apple Silicon (`arm64`)** | `BitChat-0.7.2-macos-arm64.tar.gz` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
 
-> **Additional Distribution Channel — Rustyard Store:** BitChat has been submitted to the official [Rustyard Store](https://rustyard.store/#apps) external registry (`rustyardorg/rustyard`). Rustyard installs directly from the official GitHub Release assets above (`BitChat-*-windows-x64.exe`, `BitChat-*-x86_64.AppImage`, and `BitChat-*-macos-arm64.tar.gz`) with SHA-256 verification. Once the upstream listing PR merges, BitChat will also be installable via `rustyard install bitchat`.
+> **Additional Distribution Channel — Rustyard Store:** BitChat has been submitted to the official [Rustyard Store](https://rustyard.store/#apps) external registry (`rustyardorg/rustyard#947`, pending upstream approval). Rustyard installs directly from official GitHub Release assets (`BitChat-*-windows-x64.zip`, `BitChat-*-x86_64.AppImage`, and `BitChat-*-macos-arm64.tar.gz`) with SHA-256 verification and SLSA build-provenance checks.
 
 ---
 
-## Checksum & Signature Verification
+## Checksum & Provenance Verification
 
-After downloading `BitChat-0.7.1-windows-x64.exe`, verify its integrity in PowerShell before running Setup:
+After downloading `BitChat-0.7.2-windows-x64.exe` (or `BitChat-0.7.2-windows-x64.zip`), verify its integrity in PowerShell before running:
 
 ```powershell
-# 1. Verify SHA-256 Checksum
-Get-FileHash .\BitChat-0.7.1-windows-x64.exe -Algorithm SHA256
-# Expected: 32EFDA7AE7308CC795871CD08C90DAD3D9A0021DD8A9D6D8EAF430429B487454
+# 1. Verify SHA-256 Checksum against SHA256SUMS.txt
+Get-FileHash .\BitChat-0.7.2-windows-x64.exe -Algorithm SHA256
+Get-Content .\BitChat-0.7.2-windows-x64.exe.sha256
 
-# 2. Inspect Authenticode Signature
-Get-AuthenticodeSignature .\BitChat-0.7.1-windows-x64.exe | Format-List *
+# 2. Verify GitHub SLSA Build Provenance (requires GitHub CLI `gh`)
+gh attestation verify .\BitChat-0.7.2-windows-x64.exe --repo Java-Mx/bitchat-rustpy
 ```
 
 ---
@@ -79,8 +81,8 @@ Get-AuthenticodeSignature .\BitChat-0.7.1-windows-x64.exe | Format-List *
 ## Installation, Startup, Upgrade & Uninstallation
 
 ### Interactive Setup Wizard
-Run `BitChat-0.7.1-windows-x64.exe` to step through the 7-screen setup wizard:
-1. **Welcome** — BitChat branding, version `0.7.1`, and publisher (`Java-Mx`).
+Run `BitChat-0.7.2-windows-x64.exe` to step through the 7-screen setup wizard:
+1. **Welcome** — BitChat branding, version `0.7.2`, and publisher (`Java-Mx`).
 2. **Terms of Use** — Scrollable Terms of Use with required acceptance checkbox.
 3. **Privacy Policy** — Scrollable Privacy Policy with required acknowledgment checkbox.
 4. **Installation Location** — Defaults to `%LOCALAPPDATA%\Programs\BitChat` with permission, disk-space, and conflict validation.

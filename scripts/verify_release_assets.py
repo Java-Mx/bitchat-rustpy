@@ -32,7 +32,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # Authoritative wildcard patterns consumed by Rustyard Store's registry manifest
 # (`registry/apps/bitchat.toml` in `rustyardorg/rustyard`).
 RUSTYARD_ASSET_PATTERNS: dict[str, str] = {
-    "windows-x86_64": "BitChat-*-windows-x64.exe",
+    "windows-x86_64": "BitChat-*-windows-x64.zip",
     "linux-x86_64": "BitChat-*-x86_64.AppImage",
     "macos-aarch64": "BitChat-*-macos-arm64.tar.gz",
 }
@@ -40,6 +40,7 @@ RUSTYARD_ASSET_PATTERNS: dict[str, str] = {
 # Full set of official binary artifacts expected in every BitChat release.
 ALL_RELEASE_PATTERNS: dict[str, str] = {
     **RUSTYARD_ASSET_PATTERNS,
+    "windows-exe": "BitChat-*-windows-x64.exe",
     "windows-msix": "BitChat-*-windows-x64.msix",
     "linux-deb": "bitchat_*_amd64.deb",
     "linux-flatpak": "io.github.java_mx.bitchat.flatpak",
@@ -168,14 +169,16 @@ def verify_releases_json(json_path: Path, expected_version: str) -> list[str]:
         if label in RUSTYARD_ASSET_PATTERNS:
             matched_rustyard.append(fname)
 
-    # Verify every listed binary package has a valid 64-hex SHA-256
+    # Verify every listed binary package has either a valid 64-hex SHA-256 or
+    # the canonical pre-tag placeholder before release.yml publishes the tag.
+    pre_release_marker = f"Published in v{expected_version} SHA256SUMS.txt upon release"
     for pkg in packages:
         if not isinstance(pkg, dict):
             continue
         if pkg.get("platform") == "source":
             continue
         sha = str(pkg.get("sha256", "")).strip()
-        if not HEX64_RE.match(sha):
+        if not HEX64_RE.match(sha) and sha != pre_release_marker:
             raise AssertionError(
                 f"{json_path}: package {pkg.get('filename')!r} has invalid SHA-256: {sha!r}"
             )

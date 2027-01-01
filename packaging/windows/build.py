@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -849,6 +850,30 @@ def main() -> int:
         if helper_path.is_file():
             sign_binary(helper_path)
             verify_authenticode_signature(helper_path, require_valid=True)
+
+    # 1c. Build standalone portable Windows ZIP archive (standard-user, zero elevated helpers)
+    if exe_path.is_file():
+        zip_path = DIST_DIR / f"BitChat-{version}-windows-x64.zip"
+        with zipfile.ZipFile(
+            zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
+        ) as zf:
+            zf.write(exe_path, arcname="bitchat.exe")
+            for doc in (
+                "LICENSE",
+                "README.md",
+                "PRIVACY_POLICY.md",
+                "TERMS_OF_USE.md",
+                "SECURITY.md",
+            ):
+                doc_src = REPO_ROOT / doc
+                if doc_src.is_file():
+                    zf.write(doc_src, arcname=doc)
+        zip_sha = calculate_sha256(zip_path)
+        zip_sha_file = DIST_DIR / f"{zip_path.name}.sha256"
+        zip_sha_file.write_text(
+            f"{zip_sha} *{zip_path.name}\n", encoding="utf-8"
+        )
+        print(f"[+] Portable Windows ZIP ready: {zip_path} (SHA-256: {zip_sha})")
 
     # 2. Inno Setup
     installer_path = DIST_DIR / f"BitChat-{version}-windows-x64.exe"

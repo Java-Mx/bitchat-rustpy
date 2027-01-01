@@ -163,7 +163,7 @@ dependencies = [
 
 [[package]]
 name = "bitchat-cli"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "bitchat-core",
  "bitchat-tui",
@@ -173,7 +173,7 @@ dependencies = [
 
 [[package]]
 name = "bitchat-core"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "aes-gcm",
  "chacha20poly1305",
@@ -202,14 +202,14 @@ dependencies = [
 
 [[package]]
 name = "bitchat-fw-helper"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "windows",
 ]
 
 [[package]]
 name = "bitchat-tui"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "bitchat-core",
  "crossterm",

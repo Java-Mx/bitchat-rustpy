@@ -1,13 +1,13 @@
-# BitChat — System Requirements & Feature Status (`v0.7.1`)
+# BitChat — System Requirements & Feature Status (`v0.7.2`)
 
 ## 1. System Overview & Architectural Philosophy
 
-**BitChat** (`bitchat-rustpy` `v0.7.1`) is a **100% native Rust** decentralized, end-to-end encrypted peer-to-peer terminal messenger operating over **Bluetooth Low Energy (BLE)** and **Local Area Network (LAN)** transports. Every production release ships a standalone native Rust executable (`rust/bitchat-cli` embedding `rust/bitchat-tui` and `rust/bitchat-core`, with zero Python runtime, zero PyO3, and zero PyInstaller).
+**BitChat** (`bitchat-rustpy` `v0.7.2`) is a **100% native Rust** decentralized, end-to-end encrypted peer-to-peer terminal messenger operating over **Bluetooth Low Energy (BLE)** and **Local Area Network (LAN)** transports. Every production release ships a standalone native Rust executable (`rust/bitchat-cli` embedding `rust/bitchat-tui` and `rust/bitchat-core`, with zero Python runtime, zero PyO3, and zero PyInstaller).
 
 ### Core Architectural Principles
 
 1. **Decentralized, Zero-Server Operation:** No central messaging servers, cloud relays, user accounts, or analytics telemetry. The optional Update Center queries only the public GitHub Releases HTTPS API and can be disabled via `update_auto_check = false`.
-2. **100% Native Rust Architecture (`v0.7.1`):** Wire codec, MTU fragmentation, bounded reassembly, SHA-256 packet deduplication, multi-hop mesh routing, Noise XX encryption, WinRT/BlueZ BLE engines, Tokio LAN transport, Update Center, Settings/Storage, Ratatui TUI, and unified CLI execute exclusively in compiled Rust (see [`docs/ROADMAP.md`](ROADMAP.md)).
+2. **100% Native Rust Architecture (`v0.7.2`):** Wire codec, MTU fragmentation, bounded reassembly, SHA-256 packet deduplication, multi-hop mesh routing, Noise XX encryption, WinRT/BlueZ BLE engines, Tokio LAN transport, Update Center, Settings/Storage, Ratatui TUI, and unified CLI execute exclusively in compiled Rust (see [`docs/ROADMAP.md`](ROADMAP.md)).
 3. **Strict Layer Isolation:** `bitchat-tui` and `bitchat-cli` communicate with `bitchat-core` over typed in-process interfaces (`AsyncSessionRuntime`, `NativeSettingsManager`, `UpdateService`) without duplicating cryptography or networking logic.
 4. **Defensive Resource Bounds:** Network buffers, TCP stream framing (2× max frame ceiling), fragment reassembly, deduplication caches, store-and-forward queues, CLI stdin (16 KiB line cap), and update downloads (100 MiB cap) enforce strict bounds.
 
@@ -26,7 +26,7 @@
 
 ## 3. Functional Requirements (`FR`)
 
-| ID | Category | Requirement Description | Target Module(s) | Status (`v0.7.1`) |
+| ID | Category | Requirement Description | Target Module(s) | Status (`v0.7.2`) |
 | :--- | :--- | :--- | :--- | :--- |
 | **FR-01** | Protocol | Encode and decode big-endian `BitchatPacket` frames (`FIXED_HEADER_SIZE = 14`, `MINIMUM_PACKET_SIZE = 22`) and block padding. | `rust/bitchat-core/src/protocol.rs` | ✅ Implemented |
 | **FR-02** | Protocol | Support BitChat `MessageType` codes (`0x01` Announce through `0x25` HandshakeRequest). | `rust/bitchat-core/src/protocol.rs` | ✅ Implemented |
@@ -51,7 +51,7 @@
 
 ## 4. Non-Functional Requirements (`NFR`)
 
-| ID | Category | Requirement Description | Verification Method | Status (`v0.7.1`) |
+| ID | Category | Requirement Description | Verification Method | Status (`v0.7.2`) |
 | :--- | :--- | :--- | :--- | :--- |
 | **NFR-01** | Security | Cryptographic operations rely exclusively on audited Rust primitives verified against independent oracles (`snow`, `proptest`, golden vectors) with `cargo audit` clean of known vulnerabilities. | `cargo test --workspace`, `cargo audit` | ✅ Verified |
 | **NFR-02** | Security | Private keys (`LocalIdentity`) never appear in `Debug`, `Display`, CLI output, or `bitchat.log` (`RedactedFileLogger`), and CLI/TUI output strips untrusted terminal escape sequences (`CWE-150`). | `bitchat-core`, `bitchat-tui`, `bitchat-cli` tests | ✅ Verified |

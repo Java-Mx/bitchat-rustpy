@@ -1,4 +1,4 @@
-# BitChat Development Guide (`v0.7.1`)
+# BitChat Development Guide (`v0.7.2`)
 
 BitChat is a **100% native Rust** Cargo workspace (`bitchat-core`, `bitchat-tui`, `bitchat-cli`, `bitchat-fw-helper`) with zero Python production runtime dependency.
 
@@ -110,7 +110,7 @@ npm run build
 
 | Path | Role |
 |---|---|
-| `Cargo.toml` | Authoritative workspace version (`0.7.1`) and shared release profile |
+| `Cargo.toml` | Authoritative workspace version (`0.7.2`) and shared release profile |
 | `rust/bitchat-core/` | Protocol codec, Noise XX, mesh router, WinRT/BlueZ BLE, Tokio LAN, Settings, Storage, Host Platform Services, Update Center |
 | `rust/bitchat-tui/` | Official Ratatui + Crossterm TUI (Home, Chat, Peers, 9-Category Settings + Updates, Commands, System Telemetry) |
 | `rust/bitchat-cli/` | Standalone `bitchat` executable (TUI launcher, unified styled CLI, `settings`/`update`/`status`/`peers`/`diagnostics`, hardened REPL) |

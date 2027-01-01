@@ -56,15 +56,29 @@ jobs:
           $version = (Get-Content Cargo.toml | Select-String '^version = "(.*)"' | Select-Object -First 1).Matches.Groups[1].Value
           $installer = "dist/BitChat-$version-windows-x64.exe"
           $shaFile = "dist/BitChat-$version-windows-x64.exe.sha256"
+          $portableZip = "dist/BitChat-$version-windows-x64.zip"
+          $portableZipSha = "dist/BitChat-$version-windows-x64.zip.sha256"
           $msix = "dist/BitChat-$version-windows-x64.msix"
           $msixShaFile = "dist/BitChat-$version-windows-x64.msix.sha256"
           if (-not (Test-Path $installer)) { throw "Expected installer $installer was not created!" }
           if (-not (Test-Path $shaFile)) { throw "Expected checksum file $shaFile was not created!" }
+          if (-not (Test-Path $portableZip)) { throw "Expected portable ZIP $portableZip was not created!" }
+          if (-not (Test-Path $portableZipSha)) { throw "Expected portable ZIP checksum $portableZipSha was not created!" }
           if (-not (Test-Path $msix)) { throw "Expected MSIX package $msix was not created!" }
           if (-not (Test-Path $msixShaFile)) { throw "Expected MSIX checksum $msixShaFile was not created!" }
           $hash = (Get-FileHash -Path $installer -Algorithm SHA256).Hash
           $recordedHash = (Get-Content $shaFile).Split(' ')[0].Trim()
           if ($hash -ne $recordedHash) { throw "Installer SHA-256 mismatch: $hash vs $recordedHash" }
+          $zipHash = (Get-FileHash -Path $portableZip -Algorithm SHA256).Hash
+          $recordedZipHash = (Get-Content $portableZipSha).Split(' ')[0].Trim()
+          if ($zipHash -ne $recordedZipHash) { throw "Portable ZIP SHA-256 mismatch: $zipHash vs $recordedZipHash" }
+          $zipTestDir = Join-Path $env:RUNNER_TEMP "BitChat-CI-Zip"
+          if (Test-Path $zipTestDir) { Remove-Item -Recurse -Force $zipTestDir }
+          Expand-Archive -Path $portableZip -DestinationPath $zipTestDir -Force
+          if (-not (Test-Path (Join-Path $zipTestDir "bitchat.exe"))) { throw "bitchat.exe missing from portable ZIP" }
+          if (Test-Path (Join-Path $zipTestDir "bitchat-fw-helper.exe")) { throw "Portable ZIP must not bundle elevated firewall helper" }
+          & (Join-Path $zipTestDir "bitchat.exe") --version
+          & (Join-Path $zipTestDir "bitchat.exe") --help | Out-Null
           $testInstallDir = Join-Path $env:RUNNER_TEMP "BitChat-CI-Verify"
           $env:BITCHAT_STARTUP_DIR = Join-Path $env:RUNNER_TEMP "BitChat-CI-Startup"
           Start-Process -FilePath (Resolve-Path $installer).Path -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$testInstallDir`" /TASKS=`"!desktopicon,!startmenuicon,!envPath,!launchapp`"" -Wait -NoNewWindow
@@ -88,6 +102,8 @@ jobs:
           path: |
             dist/BitChat-*-windows-x64.exe
             dist/BitChat-*-windows-x64.exe.sha256
+            dist/BitChat-*-windows-x64.zip
+            dist/BitChat-*-windows-x64.zip.sha256
             dist/BitChat-*-windows-x64.msix
             dist/BitChat-*-windows-x64.msix.sha256
             dist/BitChat-*-windows-x64.metadata.json

@@ -5,6 +5,34 @@ All notable changes to this project will be documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] - 2027-01-01
+
+### Added
+- **Portable Windows x64 ZIP Archive (`BitChat-0.7.2-windows-x64.zip`):** Added standalone standard-user Windows ZIP packaging (`bitchat.exe` + license/legal docs, zero installer, zero elevated firewall helpers) with `.sha256` sidecar, `SHA256SUMS.txt` entry, and CI extraction verification.
+- **GitHub SLSA Build-Provenance Attestations:** Added `actions/attest-build-provenance@v4` (scoped to minimal `id-token: write` and `attestations: write` on the `publish` job in `.github/workflows/release.yml`) attesting every published binary and `SHA256SUMS.txt`.
+- **Automated Release Asset & Website CI Validation:** Added `scripts/verify_release_assets.py` (enforcing unique Rustyard/release wildcard matches, SHA-256 verification, and zero Python artifacts) and added `Website TypeScript & Production Build` to `.github/workflows/ci.yml`.
+
+### Improved
+- **Linux BlueZ D-Bus Backend (`rust/bitchat-core/src/ble/linux_bluez.rs`):** Upgraded `zbus` from `5.19.1` to `6.12.0` (with explicit `tokio`, `proxy`, `service`, `object-manager` features) and migrated from deprecated `zbus::zvariant` aliases to non-deprecated `zbus::{ObjectPath, OwnedObjectPath, OwnedVariant, Variant}`.
+- **Native Rust TUI & Crypto Dependencies:** Upgraded `ratatui` `0.29.0 → 0.30.2`, `crossterm` `0.28.1 → 0.29.0`, `aes-gcm` `0.10.3 → 0.11.1` (migrated `rust/bitchat-core/src/crypto.rs` to `AesNonce::from` / `try_from`), `tokio` `1.54.2 → 1.55.1`, and `libc` `0.2.191 → 0.2.192`.
+- **Website Build Stack (`website-src/`):** Upgraded to `vite 8.4.6`, `@vitejs/plugin-react 6.4.0`, `@tailwindcss/vite 4.3.5`, `tailwindcss 4.3.5`, and `@types/node 26.6.12` (`0` `npm audit` vulnerabilities; reduced gzipped bundle size from `342.64 kB` to `304.40 kB`).
+
+### Fixed
+- **Genuine ELF 64-bit Type 2 Linux AppImage (`packaging/linux/appimage/build_appimage.py`):** Installed official `appimagetool` in CI/release workflows, set `APPIMAGE_EXTRACT_AND_RUN=1` and `--no-appstream`, added `--require-appimagetool` fail-closed verification of `\x7fELF` magic bytes, and verified execution without FUSE.
+- **CI Concurrency & macOS Verification (`.github/workflows/{ci,build,release}.yml`):** Restricted `cancel-in-progress` to non-`main` refs so pushes to `main` are never cancelled mid-queue, added explicit job timeouts, and verified macOS archive layout, `test -x`, `file`, `--version`, `--help`, and `--configure`.
+- **Broken Website Report Links (`website/docs.html`, `website/performance.html`):** Fixed 404 links pointing to non-existent `V0.7.1-*` report paths and removed stale `3.25 MB` binary size copy.
+
+### Security
+- **Zero `cargo audit` Vulnerabilities & Zero Warnings (316 Crates):** Patched `RUSTSEC-2026-0740` & `RUSTSEC-2026-0752` (`zbus 6.12.0`), `RUSTSEC-2026-0741` (eliminated `zvariant`), `RUSTSEC-2026-0002` & `RUSTSEC-2026-0253` (`lru 0.18.5` via `ratatui 0.30.2`), and eliminated all unmaintained `paste`/`zbus_names`/`zvariant`/`zvariant_derive` warnings.
+- **Repository Branch Protection:** Enabled active GitHub ruleset protecting `main` against deletion and force-pushes.
+
+### Platform and Packaging
+- Synchronized `v0.7.2` across Cargo workspace, Inno Setup, MSIX, Windows portable ZIP, WinGet manifests (`manifests/j/Java-Mx/BitChat/0.7.2/`), Debian `.deb`, ELF Type 2 `.AppImage`, Flatpak AppStream metainfo, Fedora RPM spec, Arch `PKGBUILD`, Snapcraft, and macOS Homebrew formula.
+- Prepared Rustyard Store integration (`rustyardorg/rustyard#947`) tracking official GitHub Releases via version-agnostic patterns.
+
+### Documentation
+- Overhauled `README.md`, `docs/ARCHITECTURE.md`, `docs/platform/{WINDOWS,LINUX,MACOS}.md`, `docs/DOWNLOAD.md`, `docs/RELEASE_PROCESS.md`, `docs/DEVELOPMENT.md`, and `docs/UNINSTALLATION.md` to reflect the 100% pure-Rust `v0.7.2` architecture and remove remaining legacy Python/Textual/Bleak/`dbus-fast`/`pip` references.
+
 ## [0.7.1] - 2026-12-29
 
 ### Application Update Center (`rust/bitchat-core/src/updates/`, `rust/bitchat-tui/`)

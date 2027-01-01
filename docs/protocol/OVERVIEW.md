@@ -1,6 +1,6 @@
-# BitChat Protocol Overview (`v0.7.1`)
+# BitChat Protocol Overview (`v0.7.2`)
 
-This document provides a technical overview of the BitChat binary wire protocol (Version 1), defining its packet flow, constants, and the actual standalone Rust (`rust/bitchat-core` + `rust/bitchat-cli`) and legacy Python (`src/bitchat/`) implementation structure in `v0.7.1`.
+This document provides a technical overview of the BitChat binary wire protocol (Version 1), defining its packet flow, constants, and the authoritative 100% native Rust (`rust/bitchat-core`, `rust/bitchat-tui`, `rust/bitchat-cli`) implementation in `v0.7.2`.
 
 ## Key Protocol Constants
 
@@ -21,45 +21,45 @@ The flow for processing inbound BitChat packets over BLE or LAN is as follows:
 
 ```mermaid
 flowchart TD
-    Transport["BLE GATT / LAN Framed TCP"] -->|Raw wire bytes| Unpad["Unpad & Decode Packet\n(rust/bitchat-core + protocol/decoder.py)"]
+    Transport["BLE GATT (WinRT / BlueZ zbus 6.12) / LAN Framed TCP"] -->|Raw wire bytes| Unpad["Unpad & Decode Packet\n(rust/bitchat-core/src/protocol.rs)"]
     Unpad -->|Validates version = 1 & bounds| Header["Header & Optional Recipient/Signature Extraction"]
     Header --> Dedup["SHA-256[:16] Deduplication & Rate Limit\n(NativePacketDeduplicator / NativePeerRateLimiter)"]
     Dedup --> FragCheck{"Fragment Packet?\n(0x05, 0x06, 0x07)"}
     FragCheck -->|Yes| Reassemble["NativeFragmentReassembler\n(Sender-isolated bounded buffer)"]
-    FragCheck -->|No| Dispatch["SessionCoordinator Dispatch"]
+    FragCheck -->|No| Dispatch["NativeProtocolEngine & AsyncSessionRuntime"]
     Reassemble -->|Complete| Dispatch
-    Dispatch -->|Noise Handshake / AEAD Decrypt / Relay| App["Application / Textual TUI"]
+    Dispatch -->|Noise Handshake / AEAD Decrypt / Relay| App["Native Rust Ratatui TUI / Unified CLI"]
 ```
 
 ### Packet Processing Pipeline
 
-1. **Packet Unpadding & Decoding (`rust/bitchat-core/src/protocol.rs` & `src/bitchat/protocol/decoder.py`)**:
+1. **Packet Unpadding & Decoding (`rust/bitchat-core/src/protocol.rs`)**:
    - Strips validated PKCS#7-style block padding (`unpad_packet_data`).
    - Validates the version byte (`1`) and 14-byte fixed header (`version`, `message_type`, `ttl`, `timestamp`, `flags`, `payload_len`) plus 8-byte `sender_id`.
    - Conditionally reads the 8-byte `recipient_id` (`FLAG_HAS_RECIPIENT = 0x01`), `payload_len` bytes of `payload`, and 64-byte `signature` (`FLAG_HAS_SIGNATURE = 0x02`).
 
-2. **Fragment Reassembly (`rust/bitchat-core/src/fragmentation.rs` & `src/bitchat/protocol/reassembly.py`)**:
+2. **Fragment Reassembly (`rust/bitchat-core/src/fragmentation.rs`)**:
    - Reassembles multi-part packets (`FragmentStart`, `FragmentContinue`, `FragmentEnd`) keyed by `(sender_id, fragment_id)` with strict bounds (`MAX_FRAGMENTS_PER_ASSEMBLY = 1000`, `MAX_ACTIVE_ASSEMBLIES = 100`, `MAX_REASSEMBLED_BYTES = 150_000`).
 
-3. **Mesh Deduplication, Rate Limiting & Relay (`rust/bitchat-core/src/mesh.rs` & `src/bitchat/mesh/`)**:
+3. **Mesh Deduplication, Rate Limiting & Relay (`rust/bitchat-core/src/mesh.rs`)**:
    - Computes TTL-invariant 16-byte SHA-256 packet digests (`compute_packet_id_raw`) and drops duplicates via `NativePacketDeduplicator` (1,000-entry LRU with 300s TTL).
    - Enforces per-peer rate limits (`NativePeerRateLimiter`, 50 packets/sec).
-   - Relays eligible broadcast or non-local unicast packets when `TTL > 1` with 10–50 ms collision jitter, or queues packets in `StoreAndForwardQueue` for disconnected peers.
+   - Relays eligible broadcast or non-local unicast packets when `TTL > 1` with 10–50 ms collision jitter, or queues packets in `NativeStoreAndForwardQueue` for disconnected peers.
 
-4. **Session Coordination & Cryptography (`src/bitchat/app/session_coordinator.py` & `src/bitchat/crypto/`)**:
-   - Processes `Noise_XX_25519_ChaChaPoly_SHA256` handshake messages (`0x10`, `0x11`), verifies post-handshake `peer_id == SHA-256(x25519_pub)[:8]` binding and TOFU contact fingerprints, and decrypts `NoiseEncrypted` (`0x12`) transport frames.
+4. **Session Coordination & Cryptography (`rust/bitchat-core/src/{application,noise,crypto}.rs`)**:
+   - Processes `Noise_XX_25519_ChaChaPoly_SHA256` handshake messages (`0x10`, `0x11`), verifies post-handshake `peer_id == SHA-256(x25519_pub)[:8]` binding and fail-closed TOFU contact fingerprints, and decrypts `NoiseEncrypted` (`0x12`) transport frames.
 
-## Actual Module Architecture Mapping (`v0.7.1`)
+## Actual Module Architecture Mapping (`v0.7.2`)
 
-| Subsystem | Rust Core (`rust/bitchat-core/src/`) | Python Module (`src/bitchat/`) | Responsibility |
-|---|---|---|---|
-| **Constants & Wire Types** | `protocol.rs` | `protocol/constants.py`, `protocol/packet.py` | `MessageType` enum (`0x01`–`0x25`), BLE UUIDs, header flags, peer-ID classification, `BitchatPacket` model |
-| **Binary Codec & Padding** | `protocol.rs` | `protocol/encoder.py`, `protocol/decoder.py` | Big-endian packet serialization, deserialization, and block padding (`256`–`2048` B) |
-| **Fragmentation & Reassembly** | `fragmentation.rs` (`NativeFragmentReassembler`) | `protocol/fragmentation.py`, `protocol/reassembly.py` | Splitting packets `> 500` B (or negotiated ATT MTU) into chunks with 13 B headers and bounded reassembly |
-| **TCP Stream Framing** | `framing.rs` (`NativeStreamFramer`) | `network/framing.py` | 8-byte `BC\x01\x00` + length-prefixed stream framing for LAN TCP connections |
-| **Mesh Routing, Dedup & Peer State** | `mesh.rs` (`NativeMeshRouter`, `NativePacketDeduplicator`, `NativePeerRateLimiter`, `NativeStoreAndForwardQueue`, `NativeAckTracker`), `engine.rs` (`NativePeerStateEngine`, `NativeProtocolEngine`) | `mesh/dedup.py`, `mesh/router.py`, `mesh/store_forward.py` | Authoritative single-pass routing, SHA-256 `[:16]` deduplication, peer rate limiting, TTL relay, Store-and-Forward, collision-safe identity/trust state, and single-FFI inbound pipeline |
-| **Noise XX & Crypto** | `crypto.rs`, `noise.rs` (`NativeNoiseSession`, `NativeHandshakeStateMachine`, `NativeNoiseCipherState`, `NativeLocalIdentity`) | `crypto/noise.py`, `sessions.py`, `identity.py`, `aes_gcm.py`, `ed25519.py`, `x25519.py`, `hkdf.py`, `pbkdf2.py` | Authoritative `Noise_XX_25519_ChaChaPoly_SHA256` (zeroize-on-drop, strict nonce-0 replay window, nonce exhaustion fail-closed), `AES-256-GCM`, `Ed25519`, `X25519`, `HKDF`, `PBKDF2` |
-| **Session & App Logic Backend** | `application/` (`NativeApplicationBackend`, `NativeSessionRuntime`), `connect/`, `settings/`, `peers/`, `commands/`, `telemetry/` | `app/session_coordinator.py`, `app/application.py` | Authoritative Connect, Settings (schema v2 JSON), Peers, Commands, Telemetry, Shutdown logic; event-driven handshake orchestration, FIFO DM flush, `0x13 NoiseIdentityAnnounce`, `0x0A DeliveryAck` |
-| **BLE & LAN Transports** | `lan/` (`NativeLanTransportManager`, Tokio UDP/TCP, `try_send_payload`), `ble/` (`NativeBleTransportManager`: WinRT, BlueZ `zbus`, CoreBT probe) | `network/transport.py`, `transport/bluetooth.py` | Authoritative Rust/Tokio LAN UDP (`41234`) & TCP (`41235`) with deterministic peer task cleanup; native Rust BLE on Windows/Linux + CoreBT probe & Bleak Central bridge on macOS |
-| **Local Storage & Logging** | `storage/` (`identity.rs`, `logging.rs`, `config.rs` — Stage 6 core library active) | `storage/config.py`, `logging/__init__.py` | `~/.bitchat/config.json`, `~/.bitchat/identity.json` (POSIX `0600` / pre-write protected Win32 DACL + hardened corrupt backups), redacted `bitchat.log` |
-| **TUI & CLI** | *(Future Stage 7: Ratatui + Crossterm)* | `tui/`, `commands/parser.py`, `__main__.py` | Production Textual terminal UI (`HomeScreen`, `ChatScreen`, `PeersScreen`, `SettingsScreen`, `CommandsScreen`, `TelemetryScreen`) and CLI entry point |
+| Subsystem | Rust Crate / Module | Responsibility |
+|---|---|---|
+| **Constants & Wire Types** | `rust/bitchat-core/src/protocol.rs` | `MessageType` enum (`0x01`–`0x25`), BLE UUIDs, header flags, peer-ID classification, `BitchatPacket` model |
+| **Binary Codec & Padding** | `rust/bitchat-core/src/protocol.rs` | Big-endian packet serialization, deserialization, and block padding (`256`–`2048` B) |
+| **Fragmentation & Reassembly** | `rust/bitchat-core/src/fragmentation.rs` | Splitting packets `> 500` B (or negotiated ATT MTU minus 35 B overhead) into chunks with 13 B headers and bounded reassembly |
+| **TCP Stream Framing** | `rust/bitchat-core/src/framing.rs` | 8-byte `BC\x01\x00` + length-prefixed stream framing with 2× frame memory cap and clear-on-error recovery |
+| **Mesh Routing, Dedup & Peer State** | `rust/bitchat-core/src/{mesh.rs,engine.rs}` | Authoritative single-pass routing, SHA-256 `[:16]` deduplication, peer rate limiting, TTL relay, Store-and-Forward, collision-safe identity/trust state, and single-pass inbound pipeline |
+| **Noise XX & Crypto** | `rust/bitchat-core/src/{crypto.rs,noise.rs}` | Authoritative `Noise_XX_25519_ChaChaPoly_SHA256` (zeroize-on-drop, strict nonce-0 replay window, nonce exhaustion fail-closed), `AES-256-GCM` (`aes-gcm 0.11`), `Ed25519`, `X25519`, `HKDF`, `PBKDF2` |
+| **Session, Settings & Updates** | `rust/bitchat-core/src/{application,connect,settings,peers,commands,telemetry,updates}/` | `AsyncSessionRuntime`, `NativeSessionRuntime`, Connect, 25-key Settings schema, Peers, Commands, Telemetry, Shutdown, and Application Update Center (`UpdateService`) |
+| **BLE & LAN Transports** | `rust/bitchat-core/src/{lan,ble}/` | Native Rust/Tokio LAN UDP (`41234`) & TCP (`41235`) with `LanTransportPhase` FSM; native Rust BLE on Windows (`WinRT`) and Linux (`BlueZ zbus 6.12`) + macOS capability probe |
+| **Local Storage & Host Services** | `rust/bitchat-core/src/{storage,platform}/` | `~/.bitchat/config.json`, `~/.bitchat/identity.json` (POSIX `0600` / pre-write protected Win32 DACL + advisory locks), redacted `bitchat.log`, startup/PATH/uninstaller services |
+| **Native Rust TUI & Unified CLI** | `rust/bitchat-tui/`, `rust/bitchat-cli/` | Official Ratatui 0.30 + Crossterm 0.29 TUI (`Home`, `Chat`, `Peers`, 9-category `Settings`, `Commands`, `Telemetry`) and unified `bitchat` CLI (`settings`, `update`, `status`, `peers`, `diagnostics`, `--cli`) |

@@ -5,7 +5,7 @@
 </p>
 
 > **BLE LOGIC VERIFIED VIA MOCKS — PHYSICAL TWO-MACHINE HARDWARE TESTING PENDING**
-> **WINDOWS INSTALLER 2.0 (`BitChat-0.7.1-windows-x64.exe`) — LEAST-PRIVILEGE USER-SCOPE INSTALLER FOR WINDOWS 10/11 x64 (RELEASE CANDIDATE; CI CHECKSUM GENERATED ON TAG `v0.7.1`)**
+> **WINDOWS INSTALLER 2.0 (`BitChat-0.7.2-windows-x64.exe`) — LEAST-PRIVILEGE USER-SCOPE INSTALLER + PORTABLE ZIP (`BitChat-0.7.2-windows-x64.zip`) FOR WINDOWS 10/11 x64**
 
 ---
 
@@ -44,13 +44,13 @@ Official Windows installers are distributed through [GitHub Releases](https://gi
 
 - **Package Identifier:** `Java-Mx.BitChat`
 - **Publisher:** `Java-Mx`
-- **Current Installer:** `BitChat-0.7.1-windows-x64.exe`
+- **Current Installer:** `BitChat-0.7.2-windows-x64.exe` (plus standalone portable archive `BitChat-0.7.2-windows-x64.zip` and direct MSIX `BitChat-0.7.2-windows-x64.msix`)
 
-Before running the installer, verify its cryptographic SHA-256 checksum in PowerShell against the published `BitChat-0.7.1-windows-x64.exe.sha256` release asset:
+Before running the installer, verify its cryptographic SHA-256 checksum in PowerShell against the published `BitChat-0.7.2-windows-x64.exe.sha256` release asset:
 
 ```powershell
-Get-FileHash .\BitChat-0.7.1-windows-x64.exe -Algorithm SHA256
-Get-Content .\BitChat-0.7.1-windows-x64.exe.sha256
+Get-FileHash .\BitChat-0.7.2-windows-x64.exe -Algorithm SHA256
+Get-Content .\BitChat-0.7.2-windows-x64.exe.sha256
 ```
 
 ---
@@ -63,7 +63,7 @@ It is critical to distinguish between four separate Windows security concepts:
 
 | Mechanism | What It Proves | How It Is Verified |
 |---|---|---|
-| **1. Authenticode Signature Validity** | The binary has not been modified or tampered with since it was signed, and the signing certificate chain is valid (plus an RFC3161 timestamp proving when it was signed). | `Get-AuthenticodeSignature .\BitChat-0.7.1-windows-x64.exe` (`Status: Valid`, `TimeStamperCertificate` present). |
+| **1. Authenticode Signature Validity** | The binary has not been modified or tampered with since it was signed, and the signing certificate chain is valid (plus an RFC3161 timestamp proving when it was signed). | `Get-AuthenticodeSignature .\BitChat-0.7.2-windows-x64.exe` (`Status: Valid`, `TimeStamperCertificate` present). |
 | **2. Publisher Identity** | Identifies the legal entity or developer (`SignerCertificate.Subject`) holding the code-signing certificate issued by a trusted Certificate Authority (CA). | Inspecting `SignerCertificate.Subject` and `SignerCertificate.Issuer` in `Get-AuthenticodeSignature` or File Properties → Digital Signatures. |
 | **3. Windows Defender SmartScreen Reputation** | Microsoft's cloud reputation scoring for downloaded executables based on aggregate download volume, certificate history, and telemetry across Windows devices. | A valid Authenticode signature provides publisher identity and integrity, **not** immediate SmartScreen reputation. Newly signed certificates (and unsigned open-source binaries) may still display a SmartScreen prompt until download reputation is established. |
 | **4. WinGet / Microsoft Store Distribution Trust** | Package manifest validation and automated malware scanning performed by Microsoft's `winget-pkgs` pipeline or Microsoft Store certification. | `winget validate` and upstream PR review in [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs). |
@@ -83,7 +83,7 @@ It is critical to distinguish between four separate Windows security concepts:
 ### Verifying a Signed Installer
 
 ```powershell
-$sig = Get-AuthenticodeSignature .\BitChat-0.7.1-windows-x64.exe
+$sig = Get-AuthenticodeSignature .\BitChat-0.7.2-windows-x64.exe
 $sig | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 ```
 
@@ -93,9 +93,9 @@ $sig | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertific
 
 ### Interactive Setup Wizard (7 Screens)
 
-Running `BitChat-0.7.1-windows-x64.exe` launches the BitChat Setup Wizard:
+Running `BitChat-0.7.2-windows-x64.exe` launches the BitChat Setup Wizard:
 
-1. **Screen 1 — Welcome:** Displays official BitChat branding, version (`0.7.1`), publisher (`Java-Mx`), application summary, and official repository links.
+1. **Screen 1 — Welcome:** Displays official BitChat branding, version (`0.7.2`), publisher (`Java-Mx`), application summary, and official repository links.
 2. **Screen 2 — Terms of Use:** Displays the [`TERMS_OF_USE.md`](../../TERMS_OF_USE.md) draft with a clickable link to the online document and a required, initially unchecked checkbox (`I have read and agree to the BitChat Terms of Use.`). The **Next** button stays disabled until checked.
 3. **Screen 3 — Privacy Policy:** Displays the [`PRIVACY_POLICY.md`](../../PRIVACY_POLICY.md) draft with a clickable link and required acknowledgment checkbox (`I have read the BitChat Privacy Policy.`). Clarifies that BitChat collects zero telemetry or account data and that acknowledgment is never consent to tracking or marketing.
 4. **Screen 4 — Installation Location:** Defaults to `%LOCALAPPDATA%\Programs\BitChat` (user scope, no admin elevation required). Validates write permissions, free disk space (≥ 80 MB), existing installations, and blocks conflicting paths (drive roots, Windows system folders, or `~/.bitchat` user data directory).
@@ -125,8 +125,16 @@ winget install --id Java-Mx.BitChat --exact
 # Upgrade an existing WinGet installation:
 winget upgrade --id Java-Mx.BitChat --exact
 
-# Or install directly using the local manifest in this repository (once v0.7.1 CI SHA-256 is populated):
-winget install --manifest manifests/j/Java-Mx/BitChat/0.7.1/
+# Or install directly using the local manifest in this repository:
+winget install --manifest manifests/j/Java-Mx/BitChat/0.7.2/
+```
+
+### Portable ZIP Archive (Zero Installer, Standard User)
+
+```powershell
+Get-FileHash .\BitChat-0.7.2-windows-x64.zip -Algorithm SHA256
+Expand-Archive .\BitChat-0.7.2-windows-x64.zip -DestinationPath .\BitChat
+.\BitChat\bitchat.exe
 ```
 
 ### Read-Only Windows LAN Diagnostics (No Admin Required)
@@ -143,10 +151,10 @@ winget install --manifest manifests/j/Java-Mx/BitChat/0.7.1/
 
 ```powershell
 # Silent install to default user directory (%LOCALAPPDATA%\Programs\BitChat) — zero UAC prompts:
-.\BitChat-0.7.1-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+.\BitChat-0.7.2-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 
 # Silent install to a custom directory with Windows sign-in startup enabled:
-.\BitChat-0.7.1-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Apps\BitChat" /TASKS="desktopicon,startmenuicon,envPath,startupicon,uninstallentry,!launchapp"
+.\BitChat-0.7.2-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Apps\BitChat" /TASKS="desktopicon,startmenuicon,envPath,startupicon,uninstallentry,!launchapp"
 ```
 
 ---
@@ -184,7 +192,7 @@ bitchat --configure
      bitchat --startup enable
      bitchat --startup disable
      ```
-  2. **From Installer Maintenance Mode:** Re-run `BitChat-0.7.1-windows-x64.exe` and check or uncheck **Start BitChat automatically when Windows starts**.
+  2. **From Installer Maintenance Mode:** Re-run `BitChat-0.7.2-windows-x64.exe` and check or uncheck **Start BitChat automatically when Windows starts**.
   3. **From Windows Settings:** Toggle or remove `BitChat.lnk` in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`.
 
 ---
@@ -284,17 +292,12 @@ Test-NetConnection -ComputerName <PEER_LAN_IP> -Port 41235
 
 ## 11. BLE & WinRT Architecture on Windows
 
-### BLE Considerations
-- Requires Windows 10 (version 1809+) or Windows 11.
-- Requires Bluetooth 4.0+ BLE-capable adapter with WinRT support.
-- Backed by the `bleak` library using Windows WinRT Bluetooth APIs.
-- The `bitchat.ble` transport pipeline (scanning, connection state machine, GATT discovery, 20ms pacing, queueing, and reassembly) has been verified using simulated Bleak adapters. Physical hardware validation is pending Phase 8.
-
-### Platform Selection and BLE Roles
-- Windows is selected centrally by `bitchat.platform.detection.detect_platform()` (`sys.platform == "win32"`); no Linux-only module or command is imported or run.
-- WinRT (installed automatically by `bleak` through environment markers) provides adapter discovery, radio state events, the GATT server, and advertising. `BLEAdapterManager` reports the adapter and its roles from WinRT at runtime; a missing `winrt` backend is reported as an unavailable adapter, not as working hardware.
-- Advertising can be aborted by the OS (GATT status 3) even with the radio on. BitChat then keeps BLE central scanning, records the failure, and offers **Retry Adapter**, **Continue Wi-Fi/LAN**, or **Continue Offline**. Each retry releases the failed provider, publisher, and event handlers before starting again.
-- Windows behaviour is covered by tests against an in-memory fake of the WinRT API (`tests/ble/fake_winrt.py`); it has not been validated on physical Windows hardware in this change.
+### Native Rust WinRT BLE Stack
+- Requires Windows 10 (version 1809+) or Windows 11 (`x64`) with a Bluetooth 4.0+ BLE adapter supporting Windows WinRT APIs.
+- Implemented directly in Rust (`rust/bitchat-core/src/ble/windows_winrt.rs`) using the official `windows` crate — **zero Python and zero `bleak` dependency**.
+- Provides native WinRT adapter discovery, Bluetooth radio state monitoring, BLE Central scanning & GATT client connections, ATT PDU stream reassembly (`BlePduStreamReassembler`), and a GATT Peripheral server (`GattServiceProvider`) with companion LE advertising.
+- **GATT Status 3 (`Aborted`) Handling:** Some Windows Bluetooth drivers abort `GattServiceProvider.StartAdvertising()` even while the radio is powered on. BitChat keeps BLE Central scanning operational, reports the exact WinRT status honestly in Telemetry and Settings, and offers one-click fallback to **LAN / Wi-Fi** or **Offline Mode**.
+- **Verification Scope:** Deterministic BLE/Noise integration harnesses and single-host WinRT hardware probes pass in automated testing; physical two-device over-the-air Windows BLE testing remains manual QA.
 
 ---
 
@@ -302,7 +305,7 @@ Test-NetConnection -ComputerName <PEER_LAN_IP> -Port 41235
 
 1. **Windows SmartScreen Warning ("Windows protected your PC"):**
    - Because community builds are compiled without a commercial EV/OV certificate (`Status: NotSigned`), Windows Defender SmartScreen displays an unknown publisher prompt.
-   - Verify the SHA-256 hash using `Get-FileHash .\BitChat-0.7.1-windows-x64.exe -Algorithm SHA256` against `BitChat-0.7.1-windows-x64.exe.sha256`. If it matches, click **More info → Run anyway**. Never disable SmartScreen or Microsoft Defender system-wide.
+   - Verify the SHA-256 hash using `Get-FileHash .\BitChat-0.7.2-windows-x64.exe -Algorithm SHA256` against `BitChat-0.7.2-windows-x64.exe.sha256`. If it matches, click **More info → Run anyway**. Never disable SmartScreen or Microsoft Defender system-wide.
 2. **`bitchat` is not recognized in PowerShell:**
    - Close and reopen your terminal window so the updated user `PATH` is loaded, or refresh it in your current session:
      ```powershell
@@ -312,5 +315,5 @@ Test-NetConnection -ComputerName <PEER_LAN_IP> -Port 41235
    - Ensure you selected a user-writable directory such as `%LOCALAPPDATA%\Programs\BitChat`, or run the installer as Administrator if installing to `C:\Program Files\BitChat`.
    - Generate a diagnostic setup log with:
      ```powershell
-     .\BitChat-0.7.1-windows-x64.exe /LOG="bitchat-install.log"
+     .\BitChat-0.7.2-windows-x64.exe /LOG="bitchat-install.log"
      ```

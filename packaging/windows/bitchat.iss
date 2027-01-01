@@ -5,11 +5,11 @@
 ; =============================================================================
 
 #ifndef MyAppVersion
-#define MyAppVersion "0.7.1"
+#define MyAppVersion "0.7.2"
 #endif
 
 #ifndef MyOutputBaseFilename
-#define MyOutputBaseFilename "BitChat-0.7.1-windows-x64"
+#define MyOutputBaseFilename "BitChat-0.7.2-windows-x64"
 #endif
 
 #define MyAppName "BitChat"

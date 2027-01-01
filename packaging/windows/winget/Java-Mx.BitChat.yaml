@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.28.0.schema.json
 
 PackageIdentifier: Java-Mx.BitChat
-PackageVersion: 0.7.1
+PackageVersion: 0.7.2
 PackageLocale: en-US
 Publisher: Java-Mx
 PublisherUrl: https://github.com/Java-Mx
@@ -13,8 +13,8 @@ LicenseUrl: https://github.com/Java-Mx/bitchat-rustpy/blob/main/LICENSE
 Copyright: Copyright (c) BitChat Contributors
 ShortDescription: Decentralized encrypted peer-to-peer mesh terminal chat client built in native Rust (zero Python runtime)
 Description: |-
-  BitChat v0.7.1 is a 100% native Rust decentralized, end-to-end encrypted peer-to-peer mesh terminal chat application operating over Bluetooth Low Energy (BLE) and local area networks (LAN).
-  Powered by Rust (Ratatui/Crossterm TUI, built-in Update Center, unified CLI with settings management, WinRT BLE, Tokio LAN, Noise XX, multi-hop mesh routing, Win32 protected DACL identity storage), it requires no Python runtime, servers, or accounts.
+  BitChat v0.7.2 is a 100% native Rust decentralized, end-to-end encrypted peer-to-peer mesh terminal chat application operating over Bluetooth Low Energy (BLE) and local area networks (LAN).
+  Powered by Rust (Ratatui 0.30 / Crossterm 0.29 TUI, built-in Update Center, unified CLI with settings management, WinRT BLE, Tokio LAN, Noise XX, multi-hop mesh routing, Win32 protected DACL identity storage, and SLSA build-provenance attestations), it requires no Python runtime, servers, or accounts.
 Moniker: bitchat-rustpy
 Tags:
   - bitchat
@@ -29,13 +29,13 @@ Tags:
   - terminal
   - tui
   - cli
-ReleaseNotesUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.1
+ReleaseNotesUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.2
 Installers:
   - Architecture: x64
     InstallerType: inno
     Scope: user
-    InstallerUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-windows-x64.exe
-    InstallerSha256: 32EFDA7AE7308CC795871CD08C90DAD3D9A0021DD8A9D6D8EAF430429B487454
+    InstallerUrl: https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/BitChat-0.7.2-windows-x64.exe
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
     UpgradeBehavior: install
     InstallerSwitches:
       Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART

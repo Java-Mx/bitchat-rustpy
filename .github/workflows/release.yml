@@ -211,6 +211,8 @@ jobs:
           path: |
             dist/BitChat-*-windows-x64.exe
             dist/BitChat-*-windows-x64.exe.sha256
+            dist/BitChat-*-windows-x64.zip
+            dist/BitChat-*-windows-x64.zip.sha256
             dist/BitChat-*-windows-x64.msix
             dist/BitChat-*-windows-x64.msix.sha256
             dist/BitChat-*-windows-x64.metadata.json
@@ -303,7 +305,7 @@ jobs:
           (
             cd dist
             rm -f SHA256SUMS.txt
-            for f in BitChat-*-windows-x64.exe BitChat-*-windows-x64.msix *.deb *-x86_64.AppImage *.flatpak BitChat-*-macos-*.tar.gz; do
+            for f in BitChat-*-windows-x64.exe BitChat-*-windows-x64.zip BitChat-*-windows-x64.msix *.deb *-x86_64.AppImage *.flatpak BitChat-*-macos-*.tar.gz; do
               if [ -f "$f" ]; then
                 sha=$(sha256sum "$f" | awk '{print toupper($1)}')
                 echo "$sha  $f" >> SHA256SUMS.txt
@@ -319,6 +321,7 @@ jobs:
           ls -la dist/
           ls dist/SHA256SUMS.txt || { echo "ERROR: Missing SHA256SUMS.txt!"; exit 1; }
           ls dist/BitChat-*-windows-x64.exe || { echo "ERROR: Missing Windows .exe!"; exit 1; }
+          ls dist/BitChat-*-windows-x64.zip || { echo "ERROR: Missing Windows portable .zip!"; exit 1; }
           ls dist/BitChat-*-windows-x64.msix || { echo "ERROR: Missing Windows .msix!"; exit 1; }
           ls dist/*.deb || { echo "ERROR: Missing Debian .deb!"; exit 1; }
           ls dist/*-x86_64.AppImage || { echo "ERROR: Missing Linux AppImage!"; exit 1; }
@@ -372,6 +375,7 @@ jobs:
         with:
           subject-path: |
             dist/BitChat-*-windows-x64.exe
+            dist/BitChat-*-windows-x64.zip
             dist/BitChat-*-windows-x64.msix
             dist/*.deb
             dist/*-x86_64.AppImage
@@ -391,6 +395,8 @@ jobs:
             dist/SHA256SUMS.txt
             dist/BitChat-*-windows-x64.exe
             dist/BitChat-*-windows-x64.exe.sha256
+            dist/BitChat-*-windows-x64.zip
+            dist/BitChat-*-windows-x64.zip.sha256
             dist/BitChat-*-windows-x64.msix
             dist/BitChat-*-windows-x64.msix.sha256
             dist/*.deb

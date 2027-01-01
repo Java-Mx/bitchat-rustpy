@@ -1,5 +1,5 @@
 Name:           bitchat
-Version:        0.7.1
+Version:        0.7.2
 Release:        1%{?dist}
 Summary:        Decentralized encrypted peer-to-peer BLE and LAN mesh terminal chat
 
@@ -74,6 +74,8 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/bitchat.svg
 
 %changelog
+* Fri Jan 01 2027 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.7.2-1
+- Release Engineering, Supply-Chain Hardening & Cross-Platform Distribution Update (v0.7.2): Upgraded zbus 6.12 (native zbus wire types, zero unmaintained zvariant/zbus_names), ratatui 0.30.2 + crossterm 0.29.0 (lru 0.18.5, zero unsound warnings), aes-gcm 0.11.1, tokio 1.55.1, and libc 0.2.192 achieving zero cargo audit vulnerabilities and zero warnings; upgraded Linux AppImage pipeline to genuine ELF 64-bit Type 2 AppImages via appimagetool; added standard-user Windows x64 portable ZIP distribution (BitChat-0.7.2-windows-x64.zip); added GitHub SLSA build-provenance attestations (actions/attest-build-provenance@v4) and automated release asset verification; synchronized website (Vite 8.4.6), README, and all documentation
 * Tue Dec 29 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.7.1-1
 - Update Center, CLI Overhaul & Security Hardening (v0.7.1): Added native Rust Update Center in Settings and CLI with HTTPS-only official GitHub Releases discovery, SemVer channel filtering, SHA-256 + optional Ed25519 verification, offline ETag cache, and install-method guidance; upgraded bitchat-cli with shared TUI design tokens, Essential/Additional settings CRUD, update/status/peers/diagnostics subcommands, --json/--no-color/NO_COLOR support, terminal escape-sequence sanitization, and 16 KiB bounded stdin; hardened TCP stream framing and startup path escaping; resolved RUSTSEC-2026-0724 (zbus 5.19.1), yanked serde, and removed unmaintained chrono
 * Mon Dec 21 2026 Java-Mx <96059233+Java-Mx@users.noreply.github.com> - 0.7.0-1

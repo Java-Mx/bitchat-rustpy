@@ -218,7 +218,7 @@
       code: 'LAYER 01 / NATIVE RUST TUI FRONTEND',
       title: 'Rust Ratatui + Crossterm TUI',
       summary:
-        'In v0.7.1, BitChat ships as a 100% Rust-only application with an embedded Ratatui + Crossterm terminal UI (rust/bitchat-tui), full mouse and keyboard parity, Midnight & Platinum Black themes, and zero Python runtime dependency.',
+        'In v0.7.2, BitChat ships as a 100% Rust-only application with an embedded Ratatui + Crossterm terminal UI (rust/bitchat-tui), full mouse and keyboard parity, Midnight & Platinum Black themes, and zero Python runtime dependency.',
       modules: [
         [
           'rust/bitchat-tui/src/app/{state,actions}.rs',
@@ -238,11 +238,11 @@
       code: 'LAYER 02 / ASYNC SESSION BOUNDARY',
       title: 'Zero-FFI AsyncSessionRuntime (Tokio)',
       summary:
-        'Python and PyO3 are completely retired from production in v0.7.1. The native TUI and CLI communicate directly with rust/bitchat-core over bounded in-process Tokio channels with zero CPython or FFI overhead.',
+        'Python and PyO3 are completely retired from production in v0.7.2. The native TUI and CLI communicate directly with rust/bitchat-core over bounded in-process Tokio channels with zero CPython or FFI overhead.',
       modules: [
         [
           'rust/bitchat-core/src/application/session.rs',
-          'Unified NativeSessionRuntime + AsyncSessionRuntime (bitchat 0.7.1 linked directly to bitchat-core 0.7.1)',
+          'Unified NativeSessionRuntime + AsyncSessionRuntime (bitchat 0.7.2 linked directly to bitchat-core 0.7.2)',
         ],
         [
           'rust/bitchat-core/Cargo.toml',

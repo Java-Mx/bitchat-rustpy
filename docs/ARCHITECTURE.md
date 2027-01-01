@@ -1,225 +1,85 @@
-# Architecture
+# BitChat Architecture (`v0.7.2` — 100% Native Rust)
 
-BitChat RustPy follows a strict layered architecture to maintain separation of concerns and testability.
+BitChat follows a strict layered Rust workspace architecture with clear boundaries between wire protocol, cryptography, transport drivers, session orchestration, platform services, and terminal presentation.
 
-## Layered Architecture (`v0.7.1` — 100% Native Rust)
+---
 
-```
-Native Rust TUI (Ratatui + Crossterm — rust/bitchat-tui) / Unified CLI (rust/bitchat-cli)
- ↓  (bounded in-process Tokio mpsc channels & typed core services — zero Python)
-AsyncSessionRuntime, NativeSessionRuntime & UpdateService (rust/bitchat-core/src/{application,updates}/)
- ↓
-Application Domains & Mesh Protocol Engine (rust/bitchat-core/src/{engine,mesh,noise,crypto,protocol,fragmentation,framing,settings,peers,commands,connect,telemetry,storage,platform}.rs)
- ↓
-Independent Native Transport Drivers (Shared Tokio Runtime — rust/bitchat-core/src/runtime.rs)
- ├── Bluetooth Low Energy (Windows WinRT GATT Central+Peripheral / Linux BlueZ D-Bus / macOS capability probe)
- ├── LAN / Wi-Fi (Tokio UDP Discovery 41234 + Framed TCP Streaming 41235 + LanTransportPhase FSM)
- └── Offline Mode (Zero-radio / zero-socket local state)
-```
+## 1. Layered System Diagram
 
-## Native Rust Workspace (`Cargo.toml` — Zero Python Runtime)
-
-In `v0.7.1`, **BitChat is a 100% pure-Rust application** composed of four workspace crates (`bitchat-core`, `bitchat-tui`, `bitchat-cli`, and `bitchat-fw-helper`). The legacy Python runtime (`src/bitchat/`), `pyproject.toml`, `uv.lock`, PyO3 bindings, PyInstaller bundles, and experimental prototypes were retired in `v0.7.0`. User data in `~/.bitchat/` (`identity.json`, `config.json`, `updates/cache.json`) remains 100% compatible across upgrades.
-
-- **`protocol.rs`**: `encode_packet_raw`, `decode_packet_raw`, `pad_packet_data`, `unpad_packet_data`, `get_optimal_block_size`, `peer_id_to_hex`, `peer_id_from_hex`, `classify_peer_id_raw`, `normalize_peer_id_raw`.
-- **`fragmentation.rs`**: `should_fragment_bytes`, `split_chunks`, `create_fragment_payload`, `parse_fragment_payload`, `fragment_encoded_packet_raw`, and `NativeFragmentReassembler`.
-- **`framing.rs`**: `encode_frame_bytes` and `NativeStreamFramer` (8-byte `BC\x01\x00` + length-prefixed TCP stream assembly).
-- **`crypto.rs`**: `ed25519_*`, `x25519_*` (with low-order Curve25519 point rejection), `aes_gcm_encrypt` / `aes_gcm_decrypt`, `noise_hkdf_raw`, `legacy_hkdf_raw`, `pbkdf2_derive_channel_key`, `calculate_fingerprint_raw`, and `derive_identity_from_private`.
-- **`noise.rs`**: `determine_handshake_role_raw`, `parse_noise_identity_announce_raw`, `NativeNoiseCipherState` (with nonce-0 replay protection and `u32::MAX` nonce-exhaustion fail-closed enforcement), `NativeNoiseSymmetricState`, `NativeNoiseHandshakeState`, authoritative `NativeNoiseSession` (embedding `NativeHandshakeStateMachine` and controlled legacy `bitchat-tui` peer-ID support with collision-safe fingerprint pinning and zeroize-on-drop memory scrubbing).
-- **`engine.rs`**: `NativePeerStateEngine` (bounded peer table, anti-spoofing nicknames, bounded pending DM queues, collision-safe identity bindings distinguishing `observed`, `authenticated`, and `verified`) and cohesive single-FFI-crossing `NativeProtocolEngine` (decode -> reassemble -> route -> Noise XX dispatch -> encode in one native transition).
-- **`mesh.rs`**: `compute_packet_id_raw`, `NativePacketDeduplicator` (SHA-256 `[:16]` LRU/TTL cache), `NativePeerRateLimiter`, authoritative single-pass `NativeMeshRouter`, authoritative `NativeStoreAndForwardQueue`, and `NativeAckTracker` (integrated into `SessionCoordinator`).
-- **`lan.rs`**: `encode_discovery_packet_raw`, `decode_discovery_packet_raw`, `decode_discovery_packet_full_raw`, `select_best_lan_ip`, `compute_subnet_broadcast`, `compute_broadcast_targets`, `arbitrate_simultaneous_connection`, `NativeIpRateLimiter` (integrated into `LANDiscovery`), and Tokio async TCP/UDP helpers (`tokio_send_framed_packet`, `tokio_udp_broadcast_beacon`).
-- **`ble.rs`**: `encode_ble_manufacturer_payload`, `decode_ble_manufacturer_payload`, `compute_ble_write_chunk_size` (integrated with negotiated ATT MTU in `BLEConnection`/`BLETransport`), and `NativeBleConnectionEngine` (with pre-ready notification buffering during `SUBSCRIBING`).
-- **Single Authoritative State & Differential Reference**: Active native sessions, mesh routers, and store-and-forward queues never duplicate runtime execution in Python. Pure-Python reference classes (`PyNoiseSession`, `PyMeshRouter`, `PyStoreAndForwardQueue`, etc.) are retained strictly for differential verification (`tests/unit/test_native_core.py`, `tests/interoperability/test_tui_interop.py`) and non-native fallback. See [`docs/ROADMAP.md`](ROADMAP.md) for the 7-stage migration roadmap.
-
-## Crate & Module Responsibilities
-
-- **`rust/bitchat-tui/`**: Official full-screen native Rust terminal user interface built with **Ratatui + Crossterm**. Consumes `rust/bitchat-core` over non-blocking Tokio channels (`TuiBackendClient` ↔ `AsyncSessionRuntime`) and renders Midnight Dark & Platinum Black base themes × 5 accents with full mouse + keyboard parity, unified buttons, Home pixel wordmark, Chat + PeerSidebar + AutocompletePalette + 3×2 StatusBar, Peers, Commands, System Telemetry, and the 9-category modal Settings dialog (including **Updates**).
-- **`rust/bitchat-cli/`**: Standalone `bitchat` executable sharing the TUI color tokens (`style.rs`), honoring `NO_COLOR`/`--no-color`/non-TTY piping, providing `--json`/`--quiet`/`--verbose` and structured subcommands (`settings`, `update`, `status`, `peers`, `diagnostics`), plus the hardened interactive REPL (`--cli`) with escape-sequence sanitization and 16 KiB bounded stdin.
-- **`rust/bitchat-core/src/updates/`**: Native Rust Application Update Center (`UpdateService`) using `ureq 3` + `rustls` (`ring` + `webpki-roots`), strict SemVer 2.0.0 ordering, ETag offline caching, HTTPS-only official GitHub hosts, streaming SHA-256 verification (+ Ed25519 signature verifier support), symlink/zip-slip guards, and install-method-aware upgrade guidance.
-- **`rust/bitchat-core/src/platform/`**: Pure-Rust OS integration: `capabilities.rs` (`--configure`), `path_integration.rs` (HKCU PATH + MSIX App Execution Alias + Unix `~/.local/bin/bitchat`), `single_instance.rs` (Win32 mutex / POSIX flock), `startup.rs` (Windows `.lnk`, macOS `.plist`, Linux XDG `.desktop`), `uninstaller.rs`, and `windows_firewall.rs`.
-- **`mesh/`**: Multi-hop mesh routing, deduplication, and store-and-forward (depends on `protocol`).
-  - `dedup.py`: `PacketDeduplicator` utilizing TTL-invariant SHA-256 hashing `[:16]` over `(sender_id + timestamp + message_type + recipient_id + payload)`, bounded LRU cache (capped at 1,000 entries), and 300s TTL cache.
-  - `store_forward.py`: `StoreAndForwardQueue` with per-peer limits (20 packets), global cap (100 packets), aggregate byte budget (256 KB), and automatic flushing upon peer announce/connect.
-  - `router.py`: `MeshRouter` handling origin loop prevention, peer rate-limiting (50 pkts/s), deduplication, strict TTL boundary verification (drop TTL <= 0, clamp oversized TTL to `max_relay_ttl`, enforce monotonic decrement with forward >= 1), 10–50ms randomized collision-mitigation jitter, and destination evaluation.
-- **`app/`**: Application logic, command handling, state (depends on `protocol`, `crypto`, `storage`, `mesh`, `ble`).
-  - `session_coordinator.py`: `SessionCoordinator` orchestrating `dict[str, NoiseSession]`, peer address resolution, deterministic Noise XX handshake progression, encrypted direct messages, presence announcements, mesh routing/relaying with collision jitter, store-and-forward queueing/flushing, and fragmentation pacing.
-  - `application.py`: `Application` core controller managing startup/shutdown, command dispatching, and background task lifecycle.
-- **`protocol/`**: Packet encoding/decoding, wire models, message types, fragmentation (independent). Must remain independent from presentation.
-  - `constants.py`: Wire format sizes, UUIDs, bitmask flags, block sizes, fragmentation limits, and `MessageType` enum.
-  - `packet.py`: Immutable `BitchatPacket` dataclass with normalized immutable `bytes` fields, property accessors, flags, and hex conversion.
-  - `encoder.py`: Binary big-endian packet serialization (`encode_packet`) and BitChat random block padding (`pad_packet_data`).
-  - `decoder.py`: Strict wire packet deserialization (`decode_packet`) and padding removal (`unpad_packet_data`) with defensive bounds validation.
-  - `fragmentation.py`: Packet fragmentation splitting wire-encoded packets exceeding 500 bytes into <=150-byte chunks with 13-byte headers (`FragmentStart`, `FragmentContinue`, `FragmentEnd`).
-  - `reassembly.py`: Out-of-order `FragmentReassembler` with sender isolation (`(sender_id, fragment_id)` key), LRU assembly eviction, bounded buffer limits, and strict full-range validation.
-- **`crypto/`**: Cryptographic primitives, Noise protocol, key management, and identity (independent). Must NOT depend on TUI or BLE.
-  - `identity.py`: `LocalIdentity` dataclass managing Ed25519 & X25519 key pairs with safe string representation and 64-char hex fingerprint calculation.
-  - `ed25519.py`: Ed25519 digital signature signing and verification with strict size checks.
-  - `x25519.py`: X25519 Diffie-Hellman key exchange with Curve25519 low-order point validation.
-  - `aes_gcm.py`: AES-256-GCM encryption with 96-bit OS CSPRNG nonces matching the Rust legacy wire layout (`nonce || ciphertext+tag`).
-  - `hkdf.py`: Noise custom HMAC-SHA256 multi-output expansion and standard HKDF-SHA256 for legacy exchange.
-  - `pbkdf2.py`: PBKDF2-HMAC-SHA256 (100k iterations) for channel password key derivation.
-  - `noise.py`: `Noise_XX_25519_ChaChaPoly_SHA256` handshake state machine, symmetric transcript hashing, extracted wire nonces, and 1024-entry replay window.
-  - `sessions.py`: `NoiseSession` orchestrating per-peer handshake progression, role assignment, and transport encryption.
-- **`storage/`**: Message persistence, identity storage (independent).
-- **`ble/`**: BLE scanning, connection lifecycle, GATT discovery, fragment pacing, and packet routing via Bleak (depends on `protocol`). Must NOT depend on TUI.
-  - `models.py`: `BLEConnectionState` lifecycle enum and `DiscoveredPeer` metadata dataclass.
-  - `scanner.py`: `BLEScanner` filtering for BitChat Service UUID (`F47B5E2D-4A9E-4C5A-9B3F-8E1D2C3A4B5C`), duplicate normalization, and peer tracking.
-  - `gatt.py`: `GATTManager` resolving service and characteristic (`A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D`) with property validation (`write-without-response`, `notify`).
-  - `connection.py`: `BLEConnection` state machine managing peer connection, GATT discovery, notification subscription, and disconnect callbacks.
-  - `transport.py`: `BLETransport` integrating packet serialization, conditional fragmentation (>500B), 20ms pacing, bounded reception queue, and fragment reassembly.
-  - `server.py`: `BLEServer` GATT peripheral server advertising BitChat service UUID, receiving write-without-response frames, and sending notifications.
-  - `manager.py`: `BLEManager` high-level coordinator managing scanner lifecycle, multiple active peer connections, direct sending, and broadcast.
-- **`transport/`**: Common transport abstraction (`BaseTransport`, `TransportType`, `TransportState`, `TransportPeer`). Establishes a uniform interface for all network backends, enabling zero-duplication protocol handling and seamless runtime transport switching.
-  - `base.py`: Abstract `BaseTransport` contract defining discovery, messaging, telemetry, and connection lifecycles.
-  - `bluetooth.py`: `BluetoothTransport` bridging existing `BLEManager` and `BLEServer` to `BaseTransport`.
-- **`network/`**: High-performance Local Area Network (LAN / Wi-Fi) transport backend.
-  - `discovery.py`: `LANDiscovery` UDP broadcast daemon on port 41234 transmitting and receiving `BC_DISCOVER_V1` beacons with per-IP rate limiting and TTL pruning.
-  - `framing.py`: Length-prefixed stream framer (`StreamFramer`, `encode_frame`) with 8-byte header (`BC\x01\x00` magic + 4-byte payload length) and chunk assembly.
-  - `connection.py`: `LANConnection` handling async TCP peer connections, dedicated send queues, reader loops, and graceful teardown.
-  - `server.py`: `LANServer` asynchronous TCP listener supporting up to 32 concurrent links with dynamic port fallback.
-  - `adapter.py`: `NetworkAdapterManager` detecting active Windows interfaces, local IPv4 addresses, and Wi-Fi SSIDs (`netsh wlan show interfaces`).
-  - `transport.py`: `LANTransport` unifying discovery, server listening, and connection management into a single `BaseTransport` implementation.
-- **`models/`**: Shared data types (independent, leaf dependency).
-- **`utils/`**: Shared utilities (independent, leaf dependency).
-- **`commands/`**: CLI command definitions (depends on `app`).
-
-## BLE Transport Architecture
-
-The `bitchat.ble` package bridges the high-level application and the underlying Bluetooth Low Energy hardware using Bleak:
-
-```
-Application Layer
-       │  ▲
-       ▼  │ (Packets / Events)
-   BLEManager
-   ├── BLEScanner (Filters BitChat UUID F47B5E2D-4A9E-4C5A-9B3F-8E1D2C3A4B5C)
-   └── dict[address, BLETransport]
-            │
-            ├── BLEConnection (Lifecycle: Disconnected -> Connecting -> Connected
-            │                  -> Discovering GATT -> Subscribing -> Ready)
-            ├── GATTManager (Characteristic A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D)
-            ├── Outbound Transmission:
-            │     - If wire size <= 500B: direct write (response=False)
-            │     - If wire size > 500B: fragment into 150B chunks, pace at 20ms interval
-            └── Inbound Reception:
-                  - Bounded asyncio.Queue (backpressure / drop-on-full protection)
-                  - Background worker pulls raw notification bytes
-                  - Decodes packet & routes fragments to FragmentReassembler
-                  - Delivers reassembled BitchatPacket to application callback
+```text
+Native Rust TUI (Ratatui 0.30 + Crossterm 0.29 — rust/bitchat-tui)  |  Unified CLI (rust/bitchat-cli)
+                             │
+                             ▼  (bounded in-process Tokio mpsc channels & typed core APIs)
+  AsyncSessionRuntime / NativeSessionRuntime / UpdateService (rust/bitchat-core/src/{application,updates}/)
+                             │
+                             ▼
+  Core Protocol, Crypto & Domain Engine (rust/bitchat-core/src/)
+   ├── protocol.rs / fragmentation.rs / framing.rs (wire encoding, padding, MTU chunks, TCP framing)
+   ├── crypto.rs / noise.rs (Ed25519, X25519, Noise_XX_25519_ChaChaPoly_SHA256, AES-256-GCM, HKDF, PBKDF2)
+   ├── engine.rs / mesh.rs (peer state, deduplication, rate limiting, multi-hop relay, store-and-forward)
+   └── settings/ / peers/ / commands/ / connect/ / telemetry/ / storage/ / platform/
+                             │
+                             ▼
+  Independent Native Transport Drivers (Shared Tokio Runtime — rust/bitchat-core/src/runtime.rs)
+   ├── Bluetooth LE: Windows WinRT GATT Central+Peripheral | Linux BlueZ D-Bus (zbus 6.12) | macOS probe
+   ├── LAN / Wi-Fi:  Tokio UDP Discovery (41234) + Framed TCP Streaming (41235) + LanTransportPhase FSM
+   └── Offline Mode: Zero-radio / zero-socket local state
 ```
 
-### Connection State Machine
+---
 
-1. **`DISCONNECTED`**: No active BLE link.
-2. **`CONNECTING`**: Bleak client connecting to peer peripheral.
-3. **`CONNECTED`**: Link established; preparing for service discovery.
-4. **`DISCOVERING_GATT`**: Validating BitChat Service and Characteristic UUIDs with required properties.
-5. **`SUBSCRIBING`**: Subscribing to GATT notifications via `start_notify`.
-6. **`READY`**: Fully initialized and bidirectional packet transmission enabled.
-7. **`DISCONNECTING`**: Teardown in progress (unsubscribing and disconnecting client).
+## 2. Cargo Workspace Crates (`Cargo.toml`)
 
-## Protocol Wire Architecture
+BitChat is a **100% pure-Rust application** composed of four workspace crates with **zero Python runtime, zero PyO3, and zero PyInstaller dependencies**:
 
-The `bitchat.protocol` layer provides a decoupled wire encoding and decoding pipeline accelerated by `rust/bitchat-core` (`bitchat._bitchat_core`) with automatic pure-Python fallback:
+| Crate | Path | Responsibility |
+|---|---|---|
+| **`bitchat-core`** | `rust/bitchat-core/` | Authoritative protocol codec, Noise XX handshake/cipher states, mesh router, BLE & LAN transports, persistent identity/settings storage, host OS services, and Application Update Center (`UpdateService`). |
+| **`bitchat-tui`** | `rust/bitchat-tui/` | Official full-screen terminal interface (`Ratatui 0.30` + `Crossterm 0.29`): Home screen with theme-adaptable pixel wordmark, Chat + Peer Sidebar + Autocomplete + 3×2 Footer action buttons, Peers, Commands, System Telemetry, and 9-category modal Settings (including Updates). |
+| **`bitchat-cli`** | `rust/bitchat-cli/` | Single standalone `bitchat` executable launching the TUI by default on TTYs or styled CLI subcommands (`settings`, `update`, `status`, `peers`, `diagnostics`, `--cli` REPL, `--configure`, `--startup`, `--repair-firewall`, `--uninstall`). |
+| **`bitchat-fw-helper`** | `rust/bitchat-fw-helper/` | Narrowly scoped, opt-in elevated Windows Defender Firewall helper configuring LocalSubnet rules for UDP `41234` and TCP `41235` (never bundled in MSIX or portable ZIP, never invoked automatically). |
 
-```
-BitchatPacket (Data Model)
-  │
-  ▼ [encode_packet]
-Raw Unpadded Wire Bytes (Fixed Header 14B + Sender 8B [+ Recipient 8B] + Payload [+ Signature 64B])
-  │
-  ▼ [pad_packet_data]
-Padded Packet Buffer (Padded to 256 / 512 / 1024 / 2048 bytes with trailing padding count)
-  │
-  ▼ (If wire size > 500 bytes)
-[fragment_encoded_packet]
-  │
-  ▼
-N Fragment Packets (<=150B data chunks + 13B headers; Start/Continue/End)
-  │
-  ▼ [encode_packet + pad_packet_data per fragment]
-Serialized Wire Fragments for BLE transmission
-```
+User data stored in `~/.bitchat/` (`identity.json`, `config.json`, `updates/cache.json`) remains backward-compatible across upgrades.
 
-The reverse flow decodes wire bytes, handling both single packets and fragmented packets:
+---
 
-```
-Wire Bytes Received
-  │
-  ▼ [unpad_packet_data + decode_packet]
-Fragment Packet (0x05, 0x06, 0x07) or Regular BitchatPacket
-  │
-  ├─► Regular Packet: Process directly
-  │
-  └─► Fragment Packet:
-        │
-        ▼ [reassembler.add_fragment(packet)]
-      Accumulate chunk by index under (sender_id, fragment_id)
-        │
-        ▼ (When all 0..total-1 indices present)
-      Reassembled Wire Bytes
-        │
-        ▼ [unpad_packet_data + decode_packet]
-      Original BitchatPacket (Validated Data Model)
-```
+## 3. Core Engine Modules (`rust/bitchat-core/src/`)
 
-## Storage & Configuration Architecture
+- **`protocol.rs`:** Big-endian binary packet encoding/decoding, BitChat block padding (`256 / 512 / 1024 / 2048` bytes), and peer ID normalization.
+- **`fragmentation.rs`:** MTU-aware BLE packet fragmentation (`FragmentStart`, `FragmentContinue`, `FragmentEnd`, 35-byte overhead accounting) and sender-isolated bounded reassembly (`NativeFragmentReassembler`).
+- **`framing.rs`:** Length-prefixed TCP stream framing (`BC\x01\x00` 4-byte magic + 4-byte big-endian length) with a bounded 2× max-frame memory cap and clear-on-error recovery (`NativeStreamFramer`).
+- **`crypto.rs`:** Ed25519 signing/verification, X25519 Diffie-Hellman with low-order Curve25519 point rejection, AES-256-GCM (`aes-gcm 0.11`), ChaCha20-Poly1305, HKDF-SHA256, PBKDF2-HMAC-SHA256, and SHA-256 identity fingerprints.
+- **`noise.rs`:** Authoritative `Noise_XX_25519_ChaChaPoly_SHA256` handshake state machine, nonce-0 replay rejection, 1024-window replay defense, `u32::MAX` nonce-exhaustion fail-closed enforcement, established-session DoS protection, TOFU fail-closed identity pinning, and zeroize-on-drop key scrubbing.
+- **`engine.rs` & `mesh.rs`:** `NativePeerStateEngine` (bounded peer table, anti-spoofing nicknames, bounded pending DM queues, trust states `observed` / `authenticated` / `verified`), `NativeProtocolEngine`, SHA-256 `[:16]` TTL-invariant packet deduplication (`NativePacketDeduplicator`), per-peer rate limiting, single-pass `NativeMeshRouter`, `NativeStoreAndForwardQueue`, and `NativeAckTracker`.
+- **`updates/mod.rs`:** `UpdateService` over `ureq 3` + `rustls` (`ring` + `webpki-roots`) with strict SemVer 2.0.0 comparison, `stable` vs. `prerelease` filtering, offline ETag cache, HTTPS-only official GitHub host validation, streaming `.part` downloads, mandatory SHA-256 verification against `SHA256SUMS.txt`, optional detached Ed25519 signature verification, symlink/zip-slip guards, and sanitized release-note rendering.
+- **`platform/`:** Cross-platform OS services (`capabilities.rs` for `--configure`, `path_integration.rs` for Windows HKCU PATH / MSIX / Unix `~/.local/bin`, `single_instance.rs` for Win32 mutex / POSIX `flock`, `startup.rs` for per-user sign-in launch, `uninstaller.rs`, and `windows_firewall.rs`).
 
-Persistent node configuration and user preferences are decoupled into `bitchat.storage`:
-- **`AppConfig`**: Strongly typed data model with strict invariant validation and defensive deserialization (graceful fallback on corrupted keys or unexpected types).
-- **`StorageInterface` / `FileConfigStorage`**: Atomic JSON persistence under `~/.bitchat/config.json`.
-- **Decoupled Appearance Settings**: Appearance parameters (`density: "comfortable" | "compact"`, `show_timestamps: bool`, `accent: "blue" | "cyan" | "emerald" | "purple"`) and node operational parameters (`nickname`, `max_hops`, `inter_fragment_delay_ms`) are saved to storage without storing sensitive keys.
-- **TUI Synchronization**: TUI screens (`EditThemeModal`, `SettingsModal`) post typed messages to the application root, which updates reactive CSS classes, triggers structured history re-rendering in `ChatView`, and updates persistent storage.
+---
 
-## Transport Abstraction & Dual-Transport Architecture
+## 4. Dual-Transport Runtime Architecture
 
-BitChat decouples high-level messaging, routing, and cryptography from network transport media through `BaseTransport`:
+### 4.1 Bluetooth Low Energy (`rust/bitchat-core/src/ble/`)
+- **Windows (`windows_winrt.rs`):** Native Rust WinRT Bluetooth LE Central + GATT Peripheral server (`windows` crate), ATT PDU stream reassembly (`BlePduStreamReassembler`), per-peer unicast notifications, unauthenticated GATT read blocking, and graceful handling of Windows GATT Status 3 (`Aborted`) with automatic LAN fallback guidance.
+- **Linux (`linux_bluez.rs`):** Pure-Rust BlueZ D-Bus backend powered by `zbus 6.12` (`org.bluez.Adapter1`, `GattManager1`, `LEAdvertisingManager1`, `ObjectManager`) with runtime adapter capability inspection.
+- **macOS:** Capability probe accurately detects absent/powered-off/powered-on controllers; native Rust CoreBluetooth Central/Peripheral transport is not yet implemented in `v0.7.2`.
 
-```
-                           SessionCoordinator
-                                   │
-              ┌────────────────────┴────────────────────┐
-              ▼                                         ▼
-      BluetoothTransport                           LANTransport
-      (BLEManager + BLEServer)             (Discovery + TCP Server)
-              │                                         │
-        Bleak / WinRT                        Asyncio UDP + Framed TCP
-              │                                         │
-     Bluetooth 4.2+ Mesh                     LAN / Wi-Fi (802.11 / Eth)
-```
+### 4.2 Local Area Network (`rust/bitchat-core/src/lan/`)
+- **Interface Enumeration (`interfaces.rs`):** Win32 `GetAdaptersAddresses` on Windows and POSIX `getifaddrs` on Linux/macOS to calculate exact directed subnet broadcast targets without `/24` guessing.
+- **Discovery & Streaming (`manager.rs`, `protocol.rs`):** Bounded UDP broadcast beacons (`41234/UDP`, per-IP rate limited) and direct framed TCP connections (`41235/TCP`, max 32 concurrent links) managed on the shared Tokio runtime.
+- **Truthful Lifecycle (`LanTransportPhase`):** Explicitly tracks `Disabled`, `Stopped`, `Starting`, `Listening`, `DiscoveryOnly`, `Connected`, and `Error`, invalidating stale connections immediately when OS network interfaces drop.
 
-### Transport Contract
-All transports implement `BaseTransport` (`bitchat.transport.base`):
-- **Lifecycle**: `start()`, `stop()`, `start_discovery()`, `stop_discovery()`
-- **Transmission**: `send_to_peer(address, packet)`, `broadcast_packet(packet, exclude_address)`
-- **Connections**: `connect_peer(address)`, `disconnect_peer(address)`
-- **Identity & Resolution**: `update_identity(peer_id, nickname)`, `resolve_peer_id_to_address(target)`
-- **Telemetry**: `get_telemetry() -> dict[str, Any]`
+---
 
-### LAN / Wi-Fi Backend Protocol
-1. **UDP Discovery (Default Port 41234)**:
-   - Nodes broadcast compact UTF-8 JSON discovery beacons (`DiscoveryPacket`: `protocol="bitchat"`, `version=1`, `transport="lan"`, `peer_id`, `nickname`, `port`, `ssid`, `instance_id`) every 3.0 seconds.
-   - Packets are bounded to 1,024 bytes (`MAX_DISCOVERY_PACKET_SIZE`) with strict schema validation.
-   - Per-IP rate limiting (10 beacons/s) prevents amplification or discovery flooding.
-   - Discovered peers expire automatically after 30 seconds without beacon refresh.
-2. **Framed TCP Streaming (Default Port 41235)**:
-   - Connections use 8-byte length-prefixed streaming frames (`NativeStreamFramer` / `StreamFramer`):
-     `[ 4B Magic (0x42 0x43 0x01 0x00 = "BC\x01\x00") ] [ 4B Big-Endian Length ] [ Payload ]`
-   - Bounded buffer limits (65,536 bytes) and connection caps (`MAX_CONCURRENT_CONNECTIONS = 32`) prevent memory exhaustion.
-   - Handles TCP segmentation, chunk fragmentation, and concatenated frame delivery transparently.
-3. **Transport Switching & Persistent Device Identity**:
-   - Switching between `Bluetooth LE`, `Local Network (LAN)`, and `Offline Mode` (`/transport`, Connection Modal, or Settings screen `F3`) cleanly stops the outgoing transport, closes active sockets/GATT links, and tears down ephemeral `NoiseSession` cipher states.
-   - Your persistent device identity (`LocalIdentity` stored in `~/.bitchat/identity.json`) is **preserved** across transport switches and application restarts so your `peer_id` and 64-character SHA-256 fingerprint remain stable for trusted contacts.
-   - `~/.bitchat/identity.json` stores private keys as hexadecimal strings protected by OS file permissions (POSIX mode `0600`; protected current-user Windows DACL) and cross-process file locking (`identity.json.lock`); keys are not encrypted with a user passphrase at rest in `v0.3.4`.
+## 5. Storage & Identity Persistence
 
-## Dependency Rules
-- Higher layers depend on lower layers, never the reverse.
-- The TUI must remain a purely presentational layer (with 16 ms frame-coalesced chat batching, O(1) message history trimming, and background worker thread offloading for blocking I/O).
-- Core logic (`rust/bitchat-core`, `protocol`, `crypto`, `mesh`) must be isolated and unit-testable without relying on OS-level BLE abstractions.
+- **Identity (`~/.bitchat/identity.json`):** Stores Ed25519 and X25519 keys with OS-enforced owner-only permissions (Win32 protected DACL applied before key bytes are written on Windows; mode `0600` on Unix) and advisory file locking (`LockFileEx` / `flock`). Keys are not passphrase-encrypted at rest in `v0.7.2`.
+- **Configuration (`~/.bitchat/config.json`):** Atomic JSON persistence for all 25 Essential & Additional settings, theme/accent preferences, custom keybindings, and Update Center options.
+- **Ephemeral Messaging:** Chat history, Noise XX session states, and mesh buffers exist in volatile RAM only — BitChat uses **zero SQLite** and never writes chat history to disk.
 
-## Historical Prototype Area (`nim/`)
+---
 
-An archived pre-Rust evaluation directory exists under `nim/` (`nim/README.md`):
-- **Status**: Superseded in production by `rust/bitchat-core` (`bitchat._bitchat_core`) in `v0.3.1`.
-- **Runtime Dependency**: `nim/` is strictly an archived historical prototype and is **not** compiled, packaged, or imported at runtime by BitChat.
+## 6. Dependency & Layering Rules
+
+- Higher layers depend only on lower layers (`bitchat-cli` → `bitchat-tui` → `bitchat-core`); `bitchat-core` never depends on UI code.
+- Production dependencies exclude test-only crates (`snow`, `proptest`) and legacy runtimes (`pyo3`, CPython) — enforced in CI via `cargo tree --workspace -e normal`.
+- Archived historical prototypes under `nim/` are never compiled, packaged, or imported at runtime.

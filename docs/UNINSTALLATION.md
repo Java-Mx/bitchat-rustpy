@@ -1,4 +1,4 @@
-# Uninstalling BitChat (`v0.7.1`)
+# Uninstalling BitChat (`v0.7.2`)
 
 BitChat includes a built-in, cross-platform uninstallation engine (`bitchat.platform.uninstaller`) as well as native OS uninstaller hooks so you can cleanly remove BitChat regardless of how it was installed (Windows `.exe` installer, `pip`, `uv`, `pipx`, `.deb`, `AppImage`, or `Flatpak`).
 
@@ -121,7 +121,7 @@ AppImages are self-contained single-file binaries that do not install system-wid
 
 ```bash
 # Remove the AppImage file
-rm -f ./BitChat-0.7.1-x86_64.AppImage
+rm -f ./BitChat-0.7.2-x86_64.AppImage
 
 # Optional: remove desktop integration and user data
 rm -f ~/.local/share/applications/bitchat.desktop
@@ -142,28 +142,23 @@ rm -rf ~/.bitchat
 
 ---
 
-## 5. Python Package Manager Uninstall (`pip`, `uv`, `pipx`)
+## 5. Cargo / Source Build & Portable Archive Uninstall
 
-If you prefer using your Python package manager directly instead of `bitchat --uninstall`:
+If you installed BitChat via `cargo install --path rust/bitchat-cli`:
 
 ```bash
-# Standard pip (package name in pyproject.toml is 'bitchat')
-pip uninstall bitchat
-
-# Astral uv tool environment
-uv tool uninstall bitchat
-
-# pipx isolated environment
-pipx uninstall bitchat
+cargo uninstall bitchat-cli
 ```
 
-If you installed `bitchat` across multiple Python versions on the same machine (`python3.12`, `python3.13`, `python3.14`, etc.), running `bitchat --uninstall` will clean up all discovered non-checkout Python installations in a single step.
+If you extracted a portable archive (`BitChat-0.7.2-windows-x64.zip` or `BitChat-0.7.2-macos-arm64.tar.gz`), simply delete the extracted directory (and optionally `~/.bitchat` to remove local identity and configuration files).
+
+*(Note: BitChat retired its legacy Python runtime in `v0.7.0`. If you previously installed a pre-`v0.7.0` Python package, you can still remove it with `pip uninstall bitchat` or `uv tool uninstall bitchat`.)*
 
 ---
 
 ## 6. Safe `PATH` Cleanup Guarantee
 
-When modifying the user `PATH` (in the Windows Registry under `HKCU\Environment` or in POSIX shell profiles), BitChat enforces a strict safety check (`_is_bitchat_owned_install_dir`):
+When modifying the user `PATH` (in the Windows Registry under `HKCU\Environment` or in POSIX shell profiles), BitChat enforces a strict safety check:
 
 - **Removed from `PATH`:** Dedicated BitChat directories such as `%LOCALAPPDATA%\Programs\BitChat` or `C:\Program Files\BitChat`.
-- **Never Removed from `PATH`:** Shared directories such as `Python3XX\Scripts`, `C:\Windows\System32`, `/usr/local/bin`, or `~/.local/bin` are **never** removed from your `PATH`. Inside shared directories, BitChat deletes only the individual `bitchat*` launcher files (`bitchat.exe`, `bitchat-script.py`, `bitchat`).
+- **Never Removed from `PATH`:** Shared directories such as `C:\Windows\System32`, `/usr/local/bin`, or `~/.local/bin` are **never** removed from your `PATH`. Inside shared directories, BitChat deletes only its own `bitchat` / `bitchat.exe` launcher file.

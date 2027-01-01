@@ -28,6 +28,11 @@
     <binary>bitchat</binary>
   </provides>
   <releases>
+    <release version="0.7.2" date="2027-01-01">
+      <description>
+        <p>Supply-Chain Hardening, ELF Type 2 AppImage, Portable Windows ZIP &amp; Release Synchronization (v0.7.2): Upgrades zbus to 6.12.0 (eliminating unmaintained zvariant/zbus_names and migrating BlueZ D-Bus bindings to non-deprecated wire types), ratatui to 0.30.2 + crossterm 0.29.0 (eliminating lru 0.12.5 unsound advisories), aes-gcm to 0.11.1, tokio to 1.55.1, and libc to 0.2.192 for zero cargo audit vulnerabilities and zero warnings; produces genuine ELF 64-bit Type 2 Linux AppImages via appimagetool; adds a standalone standard-user Windows x64 portable ZIP archive; adds GitHub SLSA build-provenance attestations and automated release-asset uniqueness verification; and overhauls README, documentation, and website (Vite 8.4.6).</p>
+      </description>
+    </release>
     <release version="0.7.1" date="2026-12-29">
       <description>
         <p>Update Center, CLI Overhaul &amp; Security Hardening (v0.7.1): Adds a native Rust Application Update Center inside Settings and the CLI (with HTTPS-only official GitHub Releases discovery, strict SemVer stable/prerelease filtering, offline ETag caching, SHA-256 + Ed25519 signature verification support, and installation-method-aware upgrade guidance); upgrades the existing CLI with TUI design parity, Essential &amp; Additional settings commands, update/status/peers/diagnostics subcommands, --json/--no-color/NO_COLOR support, terminal escape sanitization, and bounded stdin; hardens TCP stream framing and startup path escaping; and resolves cargo audit advisories (zbus 5.19.1, serde 1.0.230, chrono removal).</p>

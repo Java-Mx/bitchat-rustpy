@@ -26761,9 +26761,9 @@ function C7({ options: e, value: t, onValueChange: n, name: r, size: i = "md", h
 }
 // src/releases.ts
 var w7 = "https://github.com/Java-Mx/bitchat-rustpy/releases", T7 = {
-	tag: "v0.7.1",
-	version: "0.7.1",
-	releaseUrl: "https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.1",
+	tag: "v0.7.2",
+	version: "0.7.2",
+	releaseUrl: "https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.2",
 	releasesFallbackUrl: w7,
 	source: "verified-fallback",
 	packages: [
@@ -26777,10 +26777,25 @@ var w7 = "https://github.com/Java-Mx/bitchat-rustpy/releases", T7 = {
 			label: "Windows x64 Installer (.exe)",
 			shortLabel: "Windows (x64)",
 			buttonLabel: "Download Windows (x64)",
-			filename: "BitChat-0.7.1-windows-x64.exe",
-			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-windows-x64.exe",
+			filename: "BitChat-0.7.2-windows-x64.exe",
+			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/BitChat-0.7.2-windows-x64.exe",
 			sizeLabel: "CI Release",
-			note: "Windows 10/11 x64 Inno Setup (100% native Rust TUI + Update Center + upgraded CLI, zero Python, unsigned). WinGet: winget install bitchat-rustpy"
+			note: "Windows 10/11 x64 Inno Setup (100% native Rust TUI + Update Center + unified CLI, zero Python, unsigned). WinGet: winget install bitchat-rustpy"
+		},
+		{
+			id: "win-zip",
+			platform: "windows",
+			iconKey: "windows",
+			platformName: "Windows Portable",
+			architecture: "x64",
+			extension: ".zip",
+			label: "Windows x64 Portable Archive (.zip)",
+			shortLabel: "Windows Portable (x64)",
+			buttonLabel: "Download Windows Portable (.zip)",
+			filename: "BitChat-0.7.2-windows-x64.zip",
+			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/BitChat-0.7.2-windows-x64.zip",
+			sizeLabel: "CI Release",
+			note: "Standalone standard-user Windows x64 portable ZIP (bitchat.exe only, zero installer, zero Python, SLSA provenance attested)."
 		},
 		{
 			id: "win-msix",
@@ -26792,8 +26807,8 @@ var w7 = "https://github.com/Java-Mx/bitchat-rustpy/releases", T7 = {
 			label: "Windows x64 MSIX Package (.msix)",
 			shortLabel: "Windows MSIX (x64)",
 			buttonLabel: "Download Windows MSIX",
-			filename: "BitChat-0.7.1-windows-x64.msix",
-			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-windows-x64.msix",
+			filename: "BitChat-0.7.2-windows-x64.msix",
+			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/BitChat-0.7.2-windows-x64.msix",
 			sizeLabel: "CI Release",
 			note: "Direct MSIX package with App Execution Alias (bitchat.exe). Unsigned staging; not Microsoft Store approved."
 		},
@@ -26807,10 +26822,10 @@ var w7 = "https://github.com/Java-Mx/bitchat-rustpy/releases", T7 = {
 			label: "Debian / Ubuntu (.deb)",
 			shortLabel: "Debian / Ubuntu (.deb)",
 			buttonLabel: "Download Debian / Ubuntu (.deb)",
-			filename: "bitchat_0.7.1_amd64.deb",
-			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/bitchat_0.7.1_amd64.deb",
+			filename: "bitchat_0.7.2_amd64.deb",
+			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/bitchat_0.7.2_amd64.deb",
 			sizeLabel: "CI Release",
-			note: "Standalone Rust-only native binary for Debian/Ubuntu (zero Python). Install: sudo apt install ./bitchat_0.7.1_amd64.deb"
+			note: "Standalone Rust-only native binary for Debian/Ubuntu (zero Python). Install: sudo apt install ./bitchat_0.7.2_amd64.deb"
 		},
 		{
 			id: "linux-appimage",
@@ -26822,10 +26837,10 @@ var w7 = "https://github.com/Java-Mx/bitchat-rustpy/releases", T7 = {
 			label: "Linux Portable (.AppImage)",
 			shortLabel: "Linux Portable",
 			buttonLabel: "Download Linux Portable",
-			filename: "BitChat-0.7.1-x86_64.AppImage",
-			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-x86_64.AppImage",
+			filename: "BitChat-0.7.2-x86_64.AppImage",
+			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/BitChat-0.7.2-x86_64.AppImage",
 			sizeLabel: "CI Release",
-			note: "Portable Rust-only x86_64 executable for Linux. Run: chmod +x BitChat-0.7.1-x86_64.AppImage && ./BitChat-0.7.1-x86_64.AppImage"
+			note: "Genuine ELF 64-bit Type 2 AppImage (appimagetool) for Linux x86_64. Run: chmod +x BitChat-0.7.2-x86_64.AppImage && ./BitChat-0.7.2-x86_64.AppImage"
 		},
 		{
 			id: "linux-flatpak",
@@ -26838,7 +26853,7 @@ var w7 = "https://github.com/Java-Mx/bitchat-rustpy/releases", T7 = {
 			shortLabel: "Linux Flatpak",
 			buttonLabel: "Download Linux Flatpak",
 			filename: "io.github.java_mx.bitchat.flatpak",
-			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/io.github.java_mx.bitchat.flatpak",
+			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/io.github.java_mx.bitchat.flatpak",
 			sizeLabel: "CI Release",
 			note: "Sandboxed x86_64 Flatpak bundle (Rust-only). Install: flatpak install --user io.github.java_mx.bitchat.flatpak"
 		},
@@ -26852,8 +26867,8 @@ var w7 = "https://github.com/Java-Mx/bitchat-rustpy/releases", T7 = {
 			label: "macOS Apple Silicon Standalone (.tar.gz)",
 			shortLabel: "macOS (arm64)",
 			buttonLabel: "Download macOS (arm64)",
-			filename: "BitChat-0.7.1-macos-arm64.tar.gz",
-			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-macos-arm64.tar.gz",
+			filename: "BitChat-0.7.2-macos-arm64.tar.gz",
+			url: "https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/BitChat-0.7.2-macos-arm64.tar.gz",
 			sizeLabel: "CI Release",
 			note: "Standalone Rust-only binary for Apple Silicon (native TUI + Update Center + LAN & Offline active; native Rust CoreBluetooth pending)."
 		},
@@ -26893,6 +26908,21 @@ function E7(e, t) {
 		url: i,
 		sizeLabel: a,
 		note: "Windows 10/11 x64 Inno Setup (user scope, unsigned). WinGet: winget install bitchat-rustpy"
+	};
+	if (r.endsWith("-windows-x64.zip") || r.includes("windows") && r.endsWith(".zip")) return {
+		id: "win-zip",
+		platform: "windows",
+		iconKey: "windows",
+		platformName: "Windows Portable",
+		architecture: "x64",
+		extension: ".zip",
+		label: "Windows x64 Portable Archive (.zip)",
+		shortLabel: "Windows Portable (x64)",
+		buttonLabel: "Download Windows Portable (.zip)",
+		filename: r,
+		url: i,
+		sizeLabel: a,
+		note: "Standalone standard-user Windows x64 portable ZIP (bitchat.exe only, zero installer, zero Python)."
 	};
 	if (r.endsWith("-windows-x64.msix") || r.endsWith(".msix")) return {
 		id: "win-msix",

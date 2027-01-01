@@ -1,4 +1,4 @@
-# BitChat Release Engineering Process (`v0.7.1`)
+# BitChat Release Engineering Process (`v0.7.2`)
 
 This document defines the canonical, reproducible release process for **BitChat RustPy** (`100% Native Rust`).
 
@@ -45,13 +45,13 @@ cd website-src && npm run typecheck && npm run build
 
 ## 3. Automated Cross-Platform Release Pipeline (`.github/workflows/release.yml`)
 
-Pushing an annotated tag `v<version>` (for example `git tag -a v0.7.1 -m "BitChat v0.7.1" && git push origin v0.7.1`) triggers `.github/workflows/release.yml`:
+Pushing an annotated tag `v<version>` (for example `git tag -a v0.7.2 -m "BitChat v0.7.2" && git push origin v0.7.2`) triggers `.github/workflows/release.yml`:
 
-1. **Windows x64 (`windows-latest`):** Compiles pure-Rust `--release` `bitchat.exe` and `bitchat-fw-helper.exe`, builds the least-privilege Inno Setup installer `BitChat-<version>-windows-x64.exe` (`PrivilegesRequired=lowest`) and standard-user `BitChat-<version>-windows-x64.msix` (excluding `bitchat-fw-helper.exe`), and verifies zero Python runtime dependencies.
-2. **Linux x86_64 (`ubuntu-latest`):** Compiles pure-Rust `--release` `bitchat`, packages `bitchat_<version>_amd64.deb`, `BitChat-<version>-x86_64.AppImage`, and `io.github.java_mx.bitchat.flatpak` with complete hicolor icons and desktop metadata.
-3. **macOS arm64 (`macos-latest`):** Compiles pure-Rust `--release` `bitchat` and packages `BitChat-<version>-macos-arm64.tar.gz`.
+1. **Windows x64 (`windows-latest`):** Compiles pure-Rust `--release` `bitchat.exe` and `bitchat-fw-helper.exe`, builds the least-privilege Inno Setup installer `BitChat-<version>-windows-x64.exe` (`PrivilegesRequired=lowest`), standalone portable archive `BitChat-<version>-windows-x64.zip` (standard-user, zero elevated helpers), and standard-user `BitChat-<version>-windows-x64.msix`, verifying zero Python runtime dependencies.
+2. **Linux x86_64 (`ubuntu-latest`):** Compiles pure-Rust `--release` `bitchat` (`zbus 6.12` BlueZ + Tokio LAN), packages `bitchat_<version>_amd64.deb`, genuine ELF 64-bit Type 2 `BitChat-<version>-x86_64.AppImage` (via official `appimagetool` with `--require-appimagetool` and `APPIMAGE_EXTRACT_AND_RUN=1`), and `io.github.java_mx.bitchat.flatpak` with complete hicolor icons and desktop metadata.
+3. **macOS arm64 (`macos-latest`):** Compiles pure-Rust `--release` `bitchat`, packages `BitChat-<version>-macos-arm64.tar.gz`, and verifies archive contents, executable permissions, `--version`, `--help`, and `--configure`.
 4. **Release Validation, SLSA Build Provenance & Publication:**
-   - Generates unified `SHA256SUMS.txt` across all platform assets and runs `python3 scripts/verify_release_assets.py --dist-dir dist` to guarantee every expected asset and Rustyard Store wildcard pattern (`BitChat-*-windows-x64.exe`, `BitChat-*-x86_64.AppImage`, `BitChat-*-macos-arm64.tar.gz`) matches **exactly one** binary with valid SHA-256 checksums and zero Python artifacts.
+   - Generates unified `SHA256SUMS.txt` across all platform assets and runs `python3 scripts/verify_release_assets.py --dist-dir dist` to guarantee every expected asset and Rustyard Store wildcard pattern (`BitChat-*-windows-x64.zip`, `BitChat-*-x86_64.AppImage`, `BitChat-*-macos-arm64.tar.gz`) matches **exactly one** binary with valid SHA-256 checksums and zero Python artifacts.
    - Generates GitHub SLSA build-provenance attestations via `actions/attest-build-provenance@v4` (scoped to minimal `id-token: write` and `attestations: write` permissions on the `publish` job) covering every published binary and `SHA256SUMS.txt`.
    - Publishes the GitHub Release using `docs/release/V<version>-RELEASE-NOTES.md`.
 
@@ -70,4 +70,4 @@ After `.github/workflows/release.yml` finishes publishing the GitHub Release:
 3. Validate the WinGet manifests locally with `winget validate --manifest manifests/j/Java-Mx/BitChat/<version>/`.
 4. Commit and push the checksum synchronization to `main`.
 5. Submit the validated `manifests/j/Java-Mx/BitChat/<version>/` files to `microsoft/winget-pkgs` via pull request and track merge status transparently.
-6. **Rustyard Store Synchronization:** Because the external Rustyard manifest (`registry/apps/bitchat.toml` in [`rustyardorg/rustyard`](https://github.com/rustyardorg/rustyard)) tracks GitHub Releases via version-agnostic wildcard patterns (`BitChat-*-windows-x64.exe`, `BitChat-*-x86_64.AppImage`, `BitChat-*-macos-arm64.tar.gz`), future releases published by `.github/workflows/release.yml` are picked up automatically with SHA-256 verification and GitHub build-provenance attestations — no manual manifest bump is needed unless asset filenames or supported architectures change.
+6. **Rustyard Store Synchronization:** Because the external Rustyard manifest (`registry/apps/bitchat.toml` in [`rustyardorg/rustyard`](https://github.com/rustyardorg/rustyard)) tracks GitHub Releases via version-agnostic wildcard patterns (`BitChat-*-windows-x64.zip`, `BitChat-*-x86_64.AppImage`, `BitChat-*-macos-arm64.tar.gz`), future releases published by `.github/workflows/release.yml` are picked up automatically with SHA-256 verification and GitHub build-provenance attestations — no manual manifest bump is needed unless asset filenames or supported architectures change.
