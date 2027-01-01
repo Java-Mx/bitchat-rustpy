@@ -251,6 +251,19 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         raise AssertionError(
             f"website/assets/data/releases.json release_tag={releases_data.get('release_tag')!r} != v{version!r}"
         )
+
+    # Verify Rustyard Store & release asset naming uniqueness in releases.json
+    import importlib.util
+
+    verify_spec = importlib.util.spec_from_file_location(
+        "verify_release_assets", REPO_ROOT / "scripts" / "verify_release_assets.py"
+    )
+    if verify_spec is not None and verify_spec.loader is not None:
+        verify_mod = importlib.util.module_from_spec(verify_spec)
+        verify_spec.loader.exec_module(verify_mod)
+        verify_mod.verify_releases_json(
+            REPO_ROOT / "website" / "assets" / "data" / "releases.json", version
+        )
     _expect_regex(
         "website/index.html",
         r'"softwareVersion":\s*"([^"]+)"',

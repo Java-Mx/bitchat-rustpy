@@ -424,7 +424,7 @@ bitchat --uninstall --dry-run</pre>
     <section>
       <h2>Changelog &amp; Troubleshooting</h2>
       <ul>
-        <li><strong>v{version} Highlights:</strong> Hybrid Python + Rust (<code>bitchat._bitchat_core</code>) core architecture, self-contained Windows x64 installer, Terms of Use &amp; Privacy Policy wizard screens, user-scope default installation, safe PATH management, optional per-user Windows sign-in startup, and built-in cross-platform uninstaller (<code>bitchat --uninstall</code>). Full history in <a href="{changelog_url}">CHANGELOG.md</a>.</li>
+        <li><strong>v{version} Highlights:</strong> 100% native Rust architecture (<code>bitchat-core</code> + embedded Ratatui TUI + built-in Update Center + unified CLI, zero Python runtime), self-contained Windows x64 installer, Terms of Use &amp; Privacy Policy wizard screens, user-scope default installation, safe PATH management, optional per-user Windows sign-in startup, and built-in cross-platform uninstaller (<code>bitchat --uninstall</code>). Full history in <a href="{changelog_url}">CHANGELOG.md</a>.</li>
         <li><strong><code>bitchat</code> not recognized after install:</strong> Close and reopen your PowerShell or Command Prompt window so the updated user <code>PATH</code> takes effect.</li>
         <li><strong>Manage Windows Startup at any time:</strong> Run <code>bitchat --startup status</code>, <code>bitchat --startup enable</code>, or <code>bitchat --startup disable</code>, or re-run the installer.</li>
         <li><strong>BLE GATT Status 3 on Windows:</strong> Some Windows Bluetooth drivers restrict GATT peripheral hosting; BitChat keeps BLE Central scanning active and offers one-click fallback to LAN transport.</li>
@@ -500,7 +500,7 @@ Before downloading or installing BitChat, please review:
 - **Hardware / Network:** Bluetooth 4.0+ Low Energy (BLE) adapter with Windows WinRT support, and/or Wi-Fi or Ethernet Local Area Network (LAN).
 - **Disk Space:** At least 80 MB of free disk space.
 - **Permissions:** Standard user account (installs to `%LOCALAPPDATA%\\Programs\\BitChat` by default; no Administrator privileges required).
-- **Dependencies:** None (Python 3 runtime, Rust `bitchat._bitchat_core` native extension, Textual TUI, Bleak WinRT stack, and Cryptography are fully bundled).
+- **Dependencies:** None — 100% standalone native Rust executable (`bitchat.exe` with embedded Ratatui TUI, built-in Update Center, upgraded CLI, Tokio LAN, and WinRT BLE; zero Python runtime required).
 
 ---
 

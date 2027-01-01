@@ -255,6 +255,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
     steps:
@@ -311,6 +313,8 @@ jobs:
           ls dist/*.flatpak || { echo "ERROR: Missing Linux Flatpak!"; exit 1; }
           ls dist/BitChat-*-macos-*.tar.gz || { echo "ERROR: Missing macOS archive!"; exit 1; }
 
+          python3 scripts/verify_release_assets.py --dist-dir dist
+
           SINGLETON_MANIFEST="packaging/windows/winget/Java-Mx.BitChat.yaml"
           if grep -q "PENDING_WINDOWS_CI_BUILD_SHA256" "$SINGLETON_MANIFEST"; then
             echo "::error::Forbidden placeholder PENDING_WINDOWS_CI_BUILD_SHA256 found in $SINGLETON_MANIFEST"
@@ -349,6 +353,19 @@ jobs:
             echo "body_path=" >> "$GITHUB_OUTPUT"
             echo "release_name=BitChat v${VERSION} — Stable Release" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Attest Build Provenance
+        uses: actions/attest-build-provenance@v4
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        with:
+          subject-path: |
+            dist/BitChat-*-windows-x64.exe
+            dist/BitChat-*-windows-x64.msix
+            dist/*.deb
+            dist/*-x86_64.AppImage
+            dist/*.flatpak
+            dist/BitChat-*-macos-*.tar.gz
+            dist/SHA256SUMS.txt
 
       - name: Create GitHub Release & Upload All Assets
         uses: softprops/action-gh-release@v3

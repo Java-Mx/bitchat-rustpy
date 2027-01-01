@@ -13,8 +13,8 @@
 | **Publisher** | `Java-Mx` |
 | **Platform / Architecture** | Windows 10 (1809+) & Windows 11 (`x64`) |
 | **Installer Filename** | `BitChat-0.7.1-windows-x64.exe` |
-| **Installer File Size** | 3.26 MB (3,416,479 bytes) |
-| **Release Date** | `2026-12-21` |
+| **Installer File Size** | 4.10 MB (4,300,620 bytes) |
+| **Release Date** | `2026-12-29` |
 | **SHA-256 Checksum** | `32EFDA7AE7308CC795871CD08C90DAD3D9A0021DD8A9D6D8EAF430429B487454` |
 | **Digital Signature Status** | NotSigned — No commercial code-signing certificate configured yet. Do not treat as a Microsoft-verified publisher until a real certificate signature is verified. Always verify the SHA-256 checksum below. |
 | **Official Download URL** | [https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-windows-x64.exe](https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.1/BitChat-0.7.1-windows-x64.exe) |
@@ -40,7 +40,7 @@ Before downloading or installing BitChat, please review:
 - **Hardware / Network:** Bluetooth 4.0+ Low Energy (BLE) adapter with Windows WinRT support, and/or Wi-Fi or Ethernet Local Area Network (LAN).
 - **Disk Space:** At least 80 MB of free disk space.
 - **Permissions:** Standard user account (installs to `%LOCALAPPDATA%\Programs\BitChat` by default; no Administrator privileges required).
-- **Dependencies:** None (Python 3 runtime, Rust `bitchat._bitchat_core` native extension, Textual TUI, Bleak WinRT stack, and Cryptography are fully bundled).
+- **Dependencies:** None — 100% standalone native Rust executable (`bitchat.exe` with embedded Ratatui TUI, built-in Update Center, upgraded CLI, Tokio LAN, and WinRT BLE; zero Python runtime required).
 
 ---
 
@@ -51,11 +51,13 @@ All official release artifacts are available on the [Official GitHub Release (`v
 | Platform / Format | Asset Filename | SHA-256 Checksum |
 |---|---|---|
 | **Windows x64 Installer** | `BitChat-0.7.1-windows-x64.exe` | `32EFDA7AE7308CC795871CD08C90DAD3D9A0021DD8A9D6D8EAF430429B487454` |
-| **Windows x64 MSIX** | `BitChat-0.7.1-windows-x64.msix` | `839C774C7A8C55232F116D5EA7421AFCB794E0ABD2A161D66F2DAC423E299FE9` |
-| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.7.1_amd64.deb` | `42BEA5BBD00C4A91A899CB9F26B22DA0DDE13D6F8630F5EF052B1C6D0D216833` |
-| **Linux AppImage (`x86_64`)** | `BitChat-0.7.1-x86_64.AppImage` | `3739D001E0B7C82206D7238C61E5A14FC321C751E91E1E661272761ECA1A1123` |
-| **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `1B4BC1E764CAF93528A032C2F911C035BC00D9BFAB971E1333BEA427F5E0DF9D` |
-| **macOS Apple Silicon (`arm64`)** | `BitChat-0.7.1-macos-arm64.tar.gz` | `8E5D0CFD53C7959459D3F108595DD758BC715295B6B0C0D95487B301B94B1738` |
+| **Windows x64 MSIX** | `BitChat-0.7.1-windows-x64.msix` | `1D6A91BB653D558AEB7753CE761EF3340A410D5C1B8F0A3D0B68AD40950B410E` |
+| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.7.1_amd64.deb` | `9313B502F477EB3C57DCFEE42D7D7F067EB30B0AAE232A8C7BC414241C99F393` |
+| **Linux AppImage (`x86_64`)** | `BitChat-0.7.1-x86_64.AppImage` | `FAFE6671B26718D5D2F851E19D4F13C9CAE6AB1889BC7C1C2BC195E07029EB22` |
+| **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `BB0F6FD57F1FE48153A85C9128E7E886A1C201643682321C37ABCA0366272AB2` |
+| **macOS Apple Silicon (`arm64`)** | `BitChat-0.7.1-macos-arm64.tar.gz` | `71C7C2260D3EA51170E99C6D2395B2B967794167CBE108FB7CD6B8E5ABD9B517` |
+
+> **Additional Distribution Channel — Rustyard Store:** BitChat has been submitted to the official [Rustyard Store](https://rustyard.store/#apps) external registry (`rustyardorg/rustyard`). Rustyard installs directly from the official GitHub Release assets above (`BitChat-*-windows-x64.exe`, `BitChat-*-x86_64.AppImage`, and `BitChat-*-macos-arm64.tar.gz`) with SHA-256 verification. Once the upstream listing PR merges, BitChat will also be installable via `rustyard install bitchat`.
 
 ---
 

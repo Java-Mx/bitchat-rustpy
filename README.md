@@ -96,6 +96,7 @@
     - [Snap (Secondary Target)](#snap-secondary-target)
     - [Build from Source (Linux)](#build-from-source-linux)
   - [macOS](#macos)
+  - [Rustyard Store](#rustyard-store)
 - [Verify Installation](#verify-installation)
 - [Troubleshooting Installation](#troubleshooting-installation)
 - [Commands & Keyboard Shortcuts](#commands--keyboard-shortcuts)
@@ -172,6 +173,7 @@ BitChat `v0.7.1` ships **100% standalone native Rust binaries** — no Python in
 - **Windows (`x64`):** Standalone Inno Setup `.exe` installer, Microsoft WinGet (`Java-Mx.BitChat`), or direct-download `.msix` package.
 - **Linux (`x86_64`):** Native `.deb` (Debian/Ubuntu), portable `.AppImage`, sandboxed `.flatpak`, plus Fedora RPM / Arch PKGBUILD / Snapcraft specifications.
 - **macOS (`arm64`):** Standalone `.tar.gz` archive and Homebrew formula (`LAN` and `Offline` transports; native Rust CoreBluetooth is not yet implemented).
+- **Rustyard Store (Cross-Platform):** Native Rust app catalog integration submitted to [`rustyardorg/rustyard`](https://github.com/rustyardorg/rustyard) using official GitHub Release assets (`BitChat-*-windows-x64.exe`, `BitChat-*-x86_64.AppImage`, `BitChat-*-macos-arm64.tar.gz`) with SHA-256 verification.
 
 *(Note: WinGet is Windows-only and does not install Linux or macOS packages.)*
 
@@ -411,6 +413,22 @@ git clone https://github.com/Java-Mx/bitchat-rustpy.git
 cd bitchat-rustpy
 cargo build --release -p bitchat-cli
 ./target/release/bitchat
+```
+
+---
+
+### Rustyard Store
+
+BitChat is being listed on [Rustyard Store](https://rustyard.store/#apps) via the external [`rustyardorg/rustyard`](https://github.com/rustyardorg/rustyard) registry (*submission pending upstream review and merge*). Rustyard installs directly from BitChat's official GitHub Releases with SHA-256 verification:
+
+- **Windows (`x86_64`):** `BitChat-*-windows-x64.exe`
+- **Linux (`x86_64`):** `BitChat-*-x86_64.AppImage`
+- **macOS (`aarch64` / Apple Silicon):** `BitChat-*-macos-arm64.tar.gz`
+
+Once the upstream registry pull request is merged, you will be able to install BitChat with:
+
+```bash
+rustyard install bitchat
 ```
 
 ---
