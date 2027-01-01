@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -17,6 +17,7 @@ jobs:
   package-windows:
     name: Build & Validate Windows Packages (.exe & .msix)
     runs-on: windows-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -96,6 +97,7 @@ jobs:
   package-linux:
     name: Build & Validate Linux Packages (.deb, AppImage, Flatpak)
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -111,12 +113,15 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libdbus-1-dev dpkg-dev flatpak flatpak-builder
+          sudo apt-get install -y libdbus-1-dev dpkg-dev file flatpak flatpak-builder
           flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
           flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08 || true
+          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o /tmp/appimagetool
+          sudo install -m 0755 /tmp/appimagetool /usr/local/bin/appimagetool
+          rm -f /tmp/appimagetool
 
       - name: Build Linux Distributables (.deb, AppImage & Flatpak)
-        run: python3 packaging/linux/build.py --build-flatpak
+        run: python3 packaging/linux/build.py --build-flatpak --require-appimagetool
 
       - name: Verify Linux Packaging Artifacts
         run: |
@@ -142,9 +147,11 @@ jobs:
           sudo dpkg -r bitchat
 
           chmod +x "$appimage_file"
-          ./"$appimage_file" --version
-          ./"$appimage_file" --help
-          ./"$appimage_file" --configure
+          file -b "$appimage_file" | tee /tmp/appimage_type.txt
+          grep -q "ELF 64-bit LSB" /tmp/appimage_type.txt || { echo "ERROR: AppImage is not a genuine ELF 64-bit Type 2 executable!" >&2; exit 1; }
+          APPIMAGE_EXTRACT_AND_RUN=1 ./"$appimage_file" --version
+          APPIMAGE_EXTRACT_AND_RUN=1 ./"$appimage_file" --help
+          APPIMAGE_EXTRACT_AND_RUN=1 ./"$appimage_file" --configure
 
           if [ -f "$flatpak_bundle" ]; then
             flatpak install --user -y "$flatpak_bundle"
@@ -169,6 +176,7 @@ jobs:
   package-macos:
     name: Build & Validate macOS Standalone Archive (.tar.gz)
     runs-on: macos-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -190,8 +198,11 @@ jobs:
             exit 1
           fi
           TMP_EXTRACT=$(mktemp -d)
+          tar -tzf "$ARCHIVE"
           tar -xzf "$ARCHIVE" -C "$TMP_EXTRACT"
           BIN=$(find "$TMP_EXTRACT" -name bitchat -type f | head -n 1)
+          test -x "$BIN" || { echo "ERROR: Extracted macOS binary is not executable!" >&2; exit 1; }
+          file "$BIN"
           "$BIN" --version
           "$BIN" --help
           "$BIN" --configure

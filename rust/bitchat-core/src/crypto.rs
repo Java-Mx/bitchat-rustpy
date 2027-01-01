@@ -313,9 +313,9 @@ pub fn aes_gcm_encrypt_bytes(key: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, Co
         .map_err(|_| CoreError::encryption("AES-256-GCM key initialization failed"))?;
     let mut nonce_bytes = [0u8; AES_NONCE_SIZE];
     OsRng.fill_bytes(&mut nonce_bytes);
-    let nonce = AesNonce::from_slice(&nonce_bytes);
+    let nonce = AesNonce::from(nonce_bytes);
     let ciphertext = cipher
-        .encrypt(nonce, plaintext)
+        .encrypt(&nonce, plaintext)
         .map_err(|_| CoreError::encryption("AES-256-GCM encryption failed"))?;
 
     let mut out = Vec::with_capacity(AES_NONCE_SIZE + ciphertext.len());
@@ -341,10 +341,11 @@ pub fn aes_gcm_decrypt_bytes(key: &[u8], data: &[u8]) -> Result<Vec<u8>, CoreErr
     }
     let cipher = Aes256Gcm::new_from_slice(key)
         .map_err(|_| CoreError::decryption("AES-256-GCM key initialization failed"))?;
-    let nonce = AesNonce::from_slice(&data[..AES_NONCE_SIZE]);
+    let nonce = AesNonce::try_from(&data[..AES_NONCE_SIZE])
+        .map_err(|_| CoreError::decryption("AES-256-GCM nonce length invalid"))?;
     let ciphertext = &data[AES_NONCE_SIZE..];
     cipher
-        .decrypt(nonce, ciphertext)
+        .decrypt(&nonce, ciphertext)
         .map_err(|_| CoreError::decryption("AES-256-GCM decryption or authentication failed"))
 }
 

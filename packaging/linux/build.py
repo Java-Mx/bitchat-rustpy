@@ -303,6 +303,11 @@ def main() -> int:
     parser.add_argument(
         "--build-flatpak", action="store_true", help="Build single-file Flatpak bundle"
     )
+    parser.add_argument(
+        "--require-appimagetool",
+        action="store_true",
+        help="Require real ELF Type 2 AppImage via appimagetool (fail closed if missing)",
+    )
     args = parser.parse_args()
 
     version = get_authoritative_version()
@@ -337,7 +342,10 @@ def main() -> int:
         import importlib
 
         appimage_mod = importlib.import_module("build_appimage")
-        appimage_file = appimage_mod.build_appimage_package(source_bundle)
+        appimage_file = appimage_mod.build_appimage_package(
+            source_bundle,
+            require_appimagetool=args.require_appimagetool,
+        )
         print(f"[+] AppImage ready: {appimage_file}")
 
     # 4. Flatpak & Arch PKGBUILD Validation & Bundle Build

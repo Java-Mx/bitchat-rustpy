@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -17,6 +17,7 @@ jobs:
   test:
     name: Rust Verification (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -41,12 +42,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev desktop-file-utils
 
       - name: Validate version consistency across all active release surfaces
-        run: python3 scripts/check_versions.py
+        run: |
+          python3 scripts/check_versions.py
+          python3 scripts/verify_release_assets.py
         if: runner.os != 'Windows'
 
       - name: Validate version consistency across all active release surfaces (Windows)
         if: runner.os == 'Windows'
-        run: python scripts/check_versions.py
+        run: |
+          python scripts/check_versions.py
+          python scripts/verify_release_assets.py
 
       - name: Verify zero-PyO3 / zero-CPython dependency invariant
         shell: bash
@@ -83,3 +88,25 @@ jobs:
             packaging/linux/snap/bitchat.desktop; do
             desktop-file-validate "$f"
           done
+
+  website-build:
+    name: Website TypeScript & Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: website-src/package-lock.json
+
+      - name: Install, Typecheck & Build Website
+        working-directory: website-src
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build

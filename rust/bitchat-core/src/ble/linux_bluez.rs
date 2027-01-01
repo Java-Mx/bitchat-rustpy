@@ -20,8 +20,7 @@ use std::time::Duration;
 use futures_util::StreamExt;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
-use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
-use zbus::{interface, Connection, Proxy};
+use zbus::{interface, Connection, ObjectPath, OwnedObjectPath, OwnedVariant, Proxy, Variant};
 
 use crate::ble::advertisement::{
     bitchat_service_uuid_bytes, encode_ble_manufacturer_payload_bytes, match_bitchat_advertisement,
@@ -33,7 +32,7 @@ use crate::ble::types::{
     DEFAULT_BLE_MTU, MIN_BLE_MTU,
 };
 
-type InterfaceMap = HashMap<String, HashMap<String, OwnedValue>>;
+type InterfaceMap = HashMap<String, HashMap<String, OwnedVariant>>;
 type ManagedObjects = HashMap<OwnedObjectPath, InterfaceMap>;
 
 static BLUEZ_OBJ_COUNTER: AtomicU64 = AtomicU64::new(1);
@@ -42,16 +41,16 @@ fn next_bluez_obj_id() -> u64 {
     BLUEZ_OBJ_COUNTER.fetch_add(1, Ordering::Relaxed)
 }
 
-fn owned_val_bool(map: &HashMap<String, OwnedValue>, key: &str, default: bool) -> bool {
+fn owned_val_bool(map: &HashMap<String, OwnedVariant>, key: &str, default: bool) -> bool {
     map.get(key)
         .and_then(|v| bool::try_from(v).ok())
         .unwrap_or(default)
 }
 
-fn owned_val_string(map: &HashMap<String, OwnedValue>, key: &str) -> Option<String> {
+fn owned_val_string(map: &HashMap<String, OwnedVariant>, key: &str) -> Option<String> {
     map.get(key).and_then(|v| match &**v {
-        Value::Str(s) => Some(s.to_string()),
-        Value::ObjectPath(p) => Some(p.as_str().to_string()),
+        Variant::Str(s) => Some(s.to_string()),
+        Variant::ObjectPath(p) => Some(p.as_str().to_string()),
         _ => None,
     })
 }
@@ -239,13 +238,13 @@ impl BluezGattCharacteristicIface {
         self.notifying.lock().map(|g| *g).unwrap_or(false)
     }
 
-    fn read_value(&self, _options: HashMap<String, OwnedValue>) -> Vec<u8> {
+    fn read_value(&self, _options: HashMap<String, OwnedVariant>) -> Vec<u8> {
         // Security: never expose another peer's last written/notified handshake
         // or ciphertext bytes via unauthenticated GATT Read.
         Vec::new()
     }
 
-    fn write_value(&self, value: Vec<u8>, options: HashMap<String, OwnedValue>) {
+    fn write_value(&self, value: Vec<u8>, options: HashMap<String, OwnedVariant>) {
         if value.is_empty() || value.len() > crate::ble::types::MAX_GATT_WRITE_BYTES {
             return;
         }
@@ -316,7 +315,7 @@ impl BluezAdvertisementIface {
     }
 
     #[zbus(property, name = "ManufacturerData")]
-    fn manufacturer_data(&self) -> HashMap<u16, OwnedValue> {
+    fn manufacturer_data(&self) -> HashMap<u16, OwnedVariant> {
         let mut out = HashMap::new();
         if !self.include_mfg {
             return out;
@@ -332,7 +331,7 @@ impl BluezAdvertisementIface {
             &bitchat_service_uuid_bytes(),
             peer_bytes.as_deref(),
         ) {
-            if let Ok(val) = OwnedValue::try_from(Value::from(payload)) {
+            if let Ok(val) = OwnedVariant::try_from(Variant::from(payload)) {
                 out.insert(BITCHAT_MANUFACTURER_ID, val);
             }
         }
@@ -375,12 +374,12 @@ async fn inspect_managed_devices(conn: &Connection, event_tx: &mpsc::Sender<BleR
             .unwrap_or_default();
         let mfg_payload: Option<Vec<u8>> = dev
             .get("ManufacturerData")
-            .and_then(|v| HashMap::<u16, OwnedValue>::try_from(v.clone()).ok())
+            .and_then(|v| HashMap::<u16, OwnedVariant>::try_from(v.clone()).ok())
             .and_then(|map| map.get(&BITCHAT_MANUFACTURER_ID).cloned())
             .and_then(|v| Vec::<u8>::try_from(v).ok());
         let service_data: Vec<(String, Vec<u8>)> = dev
             .get("ServiceData")
-            .and_then(|v| HashMap::<String, OwnedValue>::try_from(v.clone()).ok())
+            .and_then(|v| HashMap::<String, OwnedVariant>::try_from(v.clone()).ok())
             .map(|map| {
                 map.into_iter()
                     .filter_map(|(k, v)| Vec::<u8>::try_from(v).ok().map(|bytes| (k, bytes)))
@@ -516,8 +515,8 @@ impl LinuxBluezBackend {
         .await
         .map_err(|e| format!("Failed creating Adapter1 proxy: {}", e))?;
 
-        let mut filter: HashMap<&str, Value<'_>> = HashMap::new();
-        filter.insert("Transport", Value::from("le"));
+        let mut filter: HashMap<&str, Variant<'_>> = HashMap::new();
+        filter.insert("Transport", Variant::from("le"));
         let _ = adapter
             .call::<_, _, ()>("SetDiscoveryFilter", &(filter,))
             .await;
@@ -748,12 +747,12 @@ impl LinuxBluezBackend {
         .await
         .map_err(|e| format!("Failed creating GattCharacteristic1 proxy: {}", e))?;
 
-        let mut opts: HashMap<&str, Value<'_>> = HashMap::new();
+        let mut opts: HashMap<&str, Variant<'_>> = HashMap::new();
         let write_type = match link.write_mode {
             BleWriteMode::WriteWithoutResponse => "command",
             BleWriteMode::WriteWithResponse => "request",
         };
-        opts.insert("type", Value::from(write_type));
+        opts.insert("type", Variant::from(write_type));
         char_proxy
             .call::<_, _, ()>("WriteValue", &(data.to_vec(), opts))
             .await
@@ -856,7 +855,7 @@ impl LinuxBluezBackend {
                 ));
             }
         };
-        let empty_opts: HashMap<&str, Value<'_>> = HashMap::new();
+        let empty_opts: HashMap<&str, Variant<'_>> = HashMap::new();
         let app_obj = ObjectPath::try_from(app_path.as_str())
             .map_err(|e| format!("Invalid app path: {}", e))?;
         if let Err(e) = gatt_mgr
@@ -909,7 +908,7 @@ impl LinuxBluezBackend {
                 )
                 .await;
             if let Some(path_ref) = adv_obj {
-                let opts: HashMap<&str, Value<'_>> = HashMap::new();
+                let opts: HashMap<&str, Variant<'_>> = HashMap::new();
                 if mgr
                     .call::<_, _, ()>("RegisterAdvertisement", &(path_ref.clone(), opts))
                     .await
@@ -933,7 +932,7 @@ impl LinuxBluezBackend {
                             },
                         )
                         .await;
-                    let opts2: HashMap<&str, Value<'_>> = HashMap::new();
+                    let opts2: HashMap<&str, Variant<'_>> = HashMap::new();
                     match mgr
                         .call::<_, _, ()>("RegisterAdvertisement", &(path_ref, opts2))
                         .await

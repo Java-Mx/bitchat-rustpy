@@ -205,7 +205,11 @@ __APPIMAGE_PAYLOAD_BELOW__
         output_file.chmod(0o755)
 
 
-def build_appimage_package(source_dir: Path, output_dir: Path | None = None) -> Path:
+def build_appimage_package(
+    source_dir: Path,
+    output_dir: Path | None = None,
+    require_appimagetool: bool = False,
+) -> Path:
     """Build BitChat AppImage."""
     version = get_authoritative_version()
     out_dir = output_dir or DIST_DIR
@@ -223,20 +227,36 @@ def build_appimage_package(source_dir: Path, output_dir: Path | None = None) -> 
         print(f"[*] Building {appimage_filename} using system appimagetool...")
         env = os.environ.copy()
         env["ARCH"] = "x86_64"
+        env["APPIMAGE_EXTRACT_AND_RUN"] = "1"
         res = subprocess.run(
-            [appimagetool, str(appdir), str(output_path)],
+            [appimagetool, "--no-appstream", str(appdir), str(output_path)],
             env=env,
             capture_output=True,
             text=True,
             check=False,
         )
         if res.returncode != 0:
+            if require_appimagetool:
+                raise RuntimeError(
+                    f"appimagetool failed (exit {res.returncode}): "
+                    f"{res.stderr or res.stdout}"
+                )
             print(
                 f"[!] appimagetool failed: {res.stderr}. "
                 "Using portable bundle creator..."
             )
             create_standalone_appimage_bundle(appdir, output_path, version)
+        else:
+            header = output_path.read_bytes()[:4]
+            if header != b"\x7fELF":
+                raise RuntimeError(
+                    f"appimagetool produced non-ELF AppImage header: {header!r}"
+                )
     else:
+        if require_appimagetool:
+            raise RuntimeError(
+                "appimagetool was requested (--require-appimagetool) but not found on PATH."
+            )
         print(f"[*] Packaging {appimage_filename} with portable runtime bundle...")
         create_standalone_appimage_bundle(appdir, output_path, version)
 
@@ -268,11 +288,17 @@ def main() -> int:
         default=DIST_DIR,
         help="Path to output directory for AppImage",
     )
+    parser.add_argument(
+        "--require-appimagetool",
+        action="store_true",
+        help="Fail closed if appimagetool is unavailable or fails instead of using shell fallback",
+    )
     args = parser.parse_args()
 
     appimage_path = build_appimage_package(
         source_dir=args.source_dir,
         output_dir=args.output_dir,
+        require_appimagetool=args.require_appimagetool,
     )
     print(f"Build complete: {appimage_path}")
     return 0
