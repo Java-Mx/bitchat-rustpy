@@ -14,9 +14,9 @@
 | **Platform / Architecture** | Windows 10 (1809+) & Windows 11 (`x64`) |
 | **Installer Filename** | `BitChat-0.7.2-windows-x64.exe` |
 | **Portable Archive Filename** | `BitChat-0.7.2-windows-x64.zip` |
-| **Installer File Size** | Published in `v0.7.2` release |
+| **Installer File Size** | 4.12 MB (4,318,919 bytes) |
 | **Release Date** | `2027-01-01` |
-| **SHA-256 Checksum** | `Published in v0.7.2 SHA256SUMS.txt upon release` |
+| **SHA-256 Checksum** | `5670B71975143C3E81165E4DBB6C6DB6325D1DC7269DF49B52825CC2CF412C35` |
 | **Digital Signature Status** | NotSigned — No commercial code-signing certificate configured yet. GitHub SLSA build-provenance attestations (`actions/attest-build-provenance@v4`) and `SHA256SUMS.txt` are published with every release. Always verify the SHA-256 checksum below. |
 | **Official Download URL** | [https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/BitChat-0.7.2-windows-x64.exe](https://github.com/Java-Mx/bitchat-rustpy/releases/download/v0.7.2/BitChat-0.7.2-windows-x64.exe) |
 | **All Releases** | [GitHub Releases](https://github.com/Java-Mx/bitchat-rustpy/releases) |
@@ -51,13 +51,13 @@ All official release artifacts are available on the [Official GitHub Release (`v
 
 | Platform / Format | Asset Filename | SHA-256 Checksum |
 |---|---|---|
-| **Windows x64 Installer** | `BitChat-0.7.2-windows-x64.exe` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
-| **Windows x64 Portable ZIP** | `BitChat-0.7.2-windows-x64.zip` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
-| **Windows x64 MSIX** | `BitChat-0.7.2-windows-x64.msix` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
-| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.7.2_amd64.deb` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
-| **Linux ELF Type 2 AppImage (`x86_64`)** | `BitChat-0.7.2-x86_64.AppImage` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
-| **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
-| **macOS Apple Silicon (`arm64`)** | `BitChat-0.7.2-macos-arm64.tar.gz` | `Published in v0.7.2 SHA256SUMS.txt upon release` |
+| **Windows x64 Installer** | `BitChat-0.7.2-windows-x64.exe` | `5670B71975143C3E81165E4DBB6C6DB6325D1DC7269DF49B52825CC2CF412C35` |
+| **Windows x64 Portable ZIP** | `BitChat-0.7.2-windows-x64.zip` | `FCA2584F82984AAA9993CC6F0C5CB68471F3A3AB276EAC273008A65081792D9C` |
+| **Windows x64 MSIX** | `BitChat-0.7.2-windows-x64.msix` | `3F14BFB33F0A856F72DFA9783051E54D923C2C1D8460F2DDE3D57EE5EFCDF264` |
+| **Linux Debian/Ubuntu (`amd64`)** | `bitchat_0.7.2_amd64.deb` | `8C07463A8BD97C601A8B66D3D208E37D49492C63A06BA57D7E75AF3A138BCE31` |
+| **Linux ELF Type 2 AppImage (`x86_64`)** | `BitChat-0.7.2-x86_64.AppImage` | `BCF26728F15BD0CBD03BE209A23312F70DC694EF970D239E26D53206F60C58C9` |
+| **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `0C9C75A7E2F83BD681749752D51DF87FE1E3F0CD5C1856BA27CBCC2E56E1EA40` |
+| **macOS Apple Silicon (`arm64`)** | `BitChat-0.7.2-macos-arm64.tar.gz` | `2490E4055B97C70E8B795E6288A60EA4DA33B591F69FD5C69F3F84EEC09B348E` |
 
 > **Additional Distribution Channel — Rustyard Store:** BitChat has been submitted to the official [Rustyard Store](https://rustyard.store/#apps) external registry (`rustyardorg/rustyard#947`, pending upstream approval). Rustyard installs directly from official GitHub Release assets (`BitChat-*-windows-x64.zip`, `BitChat-*-x86_64.AppImage`, and `BitChat-*-macos-arm64.tar.gz`) with SHA-256 verification and SLSA build-provenance checks.
 

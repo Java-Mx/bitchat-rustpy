@@ -151,8 +151,8 @@ winget uninstall --id Java-Mx.BitChat --exact
 
 | Version | Status | Upstream PR | Notes |
 |---|---|---|---|
-| **`v0.7.2`** | Staged locally | Pending release publication | Validated in [`manifests/j/Java-Mx/BitChat/0.7.2/`](manifests/j/Java-Mx/BitChat/0.7.2/) |
-| **`v0.7.1`** | Submitted / Open | [#520565](https://github.com/microsoft/winget-pkgs/pull/520565) | Azure pipeline & malware scan passed; awaiting Microsoft moderator review |
+| **`v0.7.2`** | Submitted / Open | [#524910](https://github.com/microsoft/winget-pkgs/pull/524910) | Validated locally; awaiting Microsoft automated validation & moderator review (supersedes `#520565`) |
+| **`v0.7.1`** | Submitted / Open | [#520565](https://github.com/microsoft/winget-pkgs/pull/520565) | Superseded by `#524910` (`v0.7.2`) |
 | **`v0.7.0`** | Merged | [#513048](https://github.com/microsoft/winget-pkgs/pull/513048) | Live on WinGet — 100% Rust-only release with Ratatui TUI |
 | **`v0.6.0`** | Merged | [#507284](https://github.com/microsoft/winget-pkgs/pull/507284) | Standalone Rust transition (zero Python runtime) |
 | **`v0.5.1`** | Merged | [#506336](https://github.com/microsoft/winget-pkgs/pull/506336) | Stabilization & Rust LAN fast-path release |
