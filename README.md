@@ -27,7 +27,7 @@
 [![Security](https://img.shields.io/github/actions/workflow/status/Java-Mx/bitchat-rustpy/security.yml?branch=main&label=Security&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/actions/workflows/security.yml)
 [![Release](https://img.shields.io/github/v/release/Java-Mx/bitchat-rustpy?display_name=tag&label=Release&color=10B981&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases/latest)
 [![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20v0.7.2-0EA5E9?style=flat-square)](manifests/j/Java-Mx/BitChat/0.7.2/)
-[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/bitchat/)
+[![Rustyard](https://img.shields.io/badge/Rustyard-Listed-EA580C?style=flat-square)](https://rustyard.store/apps/bitchat/)
 [![Rust](https://img.shields.io/badge/Rust-100%25%20Native-B7410E?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
 [![License](https://img.shields.io/github/license/Java-Mx/bitchat-rustpy?label=License&color=2563EB&style=flat-square)](LICENSE)
 
