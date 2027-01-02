@@ -27,6 +27,7 @@
 [![Security](https://img.shields.io/github/actions/workflow/status/Java-Mx/bitchat-rustpy/security.yml?branch=main&label=Security&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/actions/workflows/security.yml)
 [![Release](https://img.shields.io/github/v/release/Java-Mx/bitchat-rustpy?display_name=tag&label=Release&color=10B981&style=flat-square)](https://github.com/Java-Mx/bitchat-rustpy/releases/latest)
 [![WinGet](https://img.shields.io/badge/WinGet-Java--Mx.BitChat%20v0.7.2-0EA5E9?style=flat-square)](manifests/j/Java-Mx/BitChat/0.7.2/)
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/bitchat/)
 [![Rust](https://img.shields.io/badge/Rust-100%25%20Native-B7410E?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
 [![License](https://img.shields.io/github/license/Java-Mx/bitchat-rustpy?label=License&color=2563EB&style=flat-square)](LICENSE)
 
@@ -37,7 +38,7 @@
 </a>
 
 <p align="center">
-  <sub><a href="https://java-mx.github.io/bitchat-rustpy/"><b>Official Website</b></a> &bull; <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.2"><b>v0.7.2 Release</b></a> &bull; <a href="https://rustyard.store/#apps"><b>Rustyard Store</b></a> &bull; <a href="https://java-mx.github.io/bitchat-rustpy/performance.html"><b>Performance Dashboard</b></a> &bull; <a href="docs/INDEX.md"><b>Documentation</b></a></sub>
+  <sub><a href="https://java-mx.github.io/bitchat-rustpy/"><b>Official Website</b></a> &bull; <a href="https://github.com/Java-Mx/bitchat-rustpy/releases/tag/v0.7.2"><b>v0.7.2 Release</b></a> &bull; <a href="https://rustyard.store/apps/bitchat/"><b>Rustyard Store</b></a> &bull; <a href="https://java-mx.github.io/bitchat-rustpy/performance.html"><b>Performance Dashboard</b></a> &bull; <a href="docs/INDEX.md"><b>Documentation</b></a></sub>
 </p>
 
 </div>
@@ -108,6 +109,10 @@ graph TD
 | **`bitchat-tui`** | [`rust/bitchat-tui/`](rust/bitchat-tui/) | Native Ratatui + Crossterm TUI (Home, Chat, Peers, 9-category modal Settings + Updates, Commands, Help, Telemetry) |
 | **`bitchat-core`** | [`rust/bitchat-core/`](rust/bitchat-core/) | Wire protocol, Noise XX & crypto, mesh router, BLE/LAN engines, storage, host OS services, and Update Center |
 | **`bitchat-fw-helper`** | [`rust/bitchat-fw-helper/`](rust/bitchat-fw-helper/) | Windows-only opt-in elevated LAN firewall helper (strictly excluded from MSIX and portable ZIP) |
+
+**Application Implementation vs. Repository Scope:**
+- **BitChat application:** 100% native Rust (`rust/bitchat-core`, `rust/bitchat-cli`, `rust/bitchat-tui`, `rust/bitchat-fw-helper`) — a Rust-powered application with a native Ratatui terminal interface and zero Python runtime dependency.
+- **Repository infrastructure:** Supporting website (`website/`, `website-src/`), documentation (`docs/`), packaging scripts (`packaging/`), and release validation tooling (`scripts/`) are maintained in the same repository, so repository-wide GitHub Linguist statistics include those non-application assets alongside the Rust crates.
 
 **Cryptography & Trust Model:**
 - **Transport E2EE:** `Noise_XX_25519_ChaChaPoly_SHA256` with zeroize-on-drop secrets, nonce-0 rejection, `u32::MAX` exhaustion fail-closed, and fail-closed TOFU peer pinning (`~/.bitchat/identity.json`).
@@ -228,7 +233,7 @@ tar -xzf BitChat-0.7.2-macos-arm64.tar.gz
 - **GitHub Releases (Primary):** [`https://github.com/Java-Mx/bitchat-rustpy/releases`](https://github.com/Java-Mx/bitchat-rustpy/releases) — all binaries, `SHA256SUMS.txt`, and SLSA build-provenance attestations.
 - **Official Website:** [`https://java-mx.github.io/bitchat-rustpy/`](https://java-mx.github.io/bitchat-rustpy/)
 - **Microsoft WinGet:** `Java-Mx.BitChat` (`winget install bitchat-rustpy`, live at `v0.7.0`; `v0.7.2` submitted in PR [#524910](https://github.com/microsoft/winget-pkgs/pull/524910), superseding `v0.7.1` PR [#520565](https://github.com/microsoft/winget-pkgs/pull/520565)).
-- **Rustyard Store:** [`https://rustyard.store/#apps`](https://rustyard.store/#apps) — submitted in [`rustyardorg/rustyard#947`](https://github.com/rustyardorg/rustyard/pull/947) (*pending upstream review and merge*; tracks official GitHub Releases via `BitChat-*-windows-x64.zip`, `BitChat-*-x86_64.AppImage`, and `BitChat-*-macos-arm64.tar.gz`).
+- **Rustyard Store (Officially Listed · Verified Build):** [`https://rustyard.store/apps/bitchat/`](https://rustyard.store/apps/bitchat/) (`rustyard install bitchat`, accepted in [`rustyardorg/rustyard#947`](https://github.com/rustyardorg/rustyard/pull/947); tracks official GitHub Releases via `BitChat-*-windows-x64.zip`, `BitChat-*-x86_64.AppImage`, and `BitChat-*-macos-arm64.tar.gz` with publisher SHA-256 and GitHub SLSA build-provenance verification).
 
 ---
 

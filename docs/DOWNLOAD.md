@@ -59,7 +59,7 @@ All official release artifacts are available on the [Official GitHub Release (`v
 | **Linux Flatpak (`x86_64`)** | `io.github.java_mx.bitchat.flatpak` | `0C9C75A7E2F83BD681749752D51DF87FE1E3F0CD5C1856BA27CBCC2E56E1EA40` |
 | **macOS Apple Silicon (`arm64`)** | `BitChat-0.7.2-macos-arm64.tar.gz` | `2490E4055B97C70E8B795E6288A60EA4DA33B591F69FD5C69F3F84EEC09B348E` |
 
-> **Additional Distribution Channel — Rustyard Store:** BitChat has been submitted to the official [Rustyard Store](https://rustyard.store/#apps) external registry (`rustyardorg/rustyard#947`, pending upstream approval). Rustyard installs directly from official GitHub Release assets (`BitChat-*-windows-x64.zip`, `BitChat-*-x86_64.AppImage`, and `BitChat-*-macos-arm64.tar.gz`) with SHA-256 verification and SLSA build-provenance checks.
+> **Additional Distribution Channel — Rustyard Store (Officially Listed · Verified Build):** BitChat is officially listed on the [Rustyard Store](https://rustyard.store/apps/bitchat/) (`rustyard install bitchat`, merged in [`rustyardorg/rustyard#947`](https://github.com/rustyardorg/rustyard/pull/947)). Rustyard installs directly from official GitHub Release assets (`BitChat-*-windows-x64.zip`, `BitChat-*-x86_64.AppImage`, and `BitChat-*-macos-arm64.tar.gz`) with publisher SHA-256 verification and GitHub SLSA build-provenance attestations. BitChat itself is a 100% native Rust application; supporting website, documentation, and release tooling are maintained in the same repository.
 
 ---
 

@@ -30,7 +30,7 @@ Native Rust TUI (Ratatui 0.30 + Crossterm 0.29 — rust/bitchat-tui)  |  Unified
 
 ## 2. Cargo Workspace Crates (`Cargo.toml`)
 
-BitChat is a **100% pure-Rust application** composed of four workspace crates with **zero Python runtime, zero PyO3, and zero PyInstaller dependencies**:
+BitChat is a **100% native Rust application** (a Rust-powered application with a native Ratatui terminal interface) composed of four workspace crates with **zero Python runtime, zero PyO3, and zero PyInstaller dependencies**:
 
 | Crate | Path | Responsibility |
 |---|---|---|
@@ -38,6 +38,8 @@ BitChat is a **100% pure-Rust application** composed of four workspace crates wi
 | **`bitchat-tui`** | `rust/bitchat-tui/` | Official full-screen terminal interface (`Ratatui 0.30` + `Crossterm 0.29`): Home screen with theme-adaptable pixel wordmark, Chat + Peer Sidebar + Autocomplete + 3×2 Footer action buttons, Peers, Commands, System Telemetry, and 9-category modal Settings (including Updates). |
 | **`bitchat-cli`** | `rust/bitchat-cli/` | Single standalone `bitchat` executable launching the TUI by default on TTYs or styled CLI subcommands (`settings`, `update`, `status`, `peers`, `diagnostics`, `--cli` REPL, `--configure`, `--startup`, `--repair-firewall`, `--uninstall`). |
 | **`bitchat-fw-helper`** | `rust/bitchat-fw-helper/` | Narrowly scoped, opt-in elevated Windows Defender Firewall helper configuring LocalSubnet rules for UDP `41234` and TCP `41235` (never bundled in MSIX or portable ZIP, never invoked automatically). |
+
+> **Repository Scope Note:** While the BitChat application itself (`rust/`) is 100% native Rust, supporting website assets (`website/`, `website-src/`), documentation (`docs/`), installer/packaging scripts (`packaging/`), and release verification utilities (`scripts/`) are maintained in the same repository. Repository-wide GitHub Linguist percentages therefore reflect all project files rather than the compiled BitChat application alone.
 
 User data stored in `~/.bitchat/` (`identity.json`, `config.json`, `updates/cache.json`) remains backward-compatible across upgrades.
 

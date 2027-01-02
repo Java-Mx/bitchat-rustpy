@@ -89,10 +89,10 @@
 
           <h2>2. Rust-Only Native Architecture (v0.7.2 — Stable Release)</h2>
           <p>
-            In release <code>v0.7.2</code>, BitChat completes its full migration to a 100% native Rust application. The single standalone binary (<code>rust/bitchat-cli</code> linked directly to <code>rust/bitchat-tui</code> and <code>rust/bitchat-core</code>) eliminates CPython, PyO3, Textual, Bleak, and PyInstaller completely from production builds. Rust owns the interactive Ratatui/Crossterm terminal UI, wire protocol, Noise XX cryptography, mesh routing, unified Tokio BLE and LAN engines, hardened local JSON storage, and OS host services.
+            In release <code>v0.7.2</code>, BitChat ships as a 100% native Rust application — a Rust-powered application with a native Ratatui terminal interface. The single standalone binary (<code>rust/bitchat-cli</code> linked directly to <code>rust/bitchat-tui</code> and <code>rust/bitchat-core</code>) eliminates CPython, PyO3, Textual, Bleak, and PyInstaller completely from production builds. Rust owns the interactive Ratatui/Crossterm terminal UI, wire protocol, Noise XX cryptography, mesh routing, unified Tokio BLE and LAN engines, hardened local JSON storage, and OS host services.
           </p>
           <p>
-            The earlier experimental prototype under <code>prototypes/rust-frontend/</code> and the legacy Python runtime (<code>src/bitchat/</code>) have been retired. User configuration and cryptographic keys in <code>~/.bitchat/</code> remain fully compatible across upgrades.
+            Supporting website assets (<code>website/</code>, <code>website-src/</code>), documentation (<code>docs/</code>), packaging scripts, and release tooling are maintained in the same GitHub repository alongside the Rust application workspace. The earlier experimental prototype under <code>prototypes/rust-frontend/</code> and the legacy Python runtime (<code>src/bitchat/</code>) have been retired, while user configuration and cryptographic keys in <code>~/.bitchat/</code> remain fully compatible across upgrades.
           </p>
 
           <h2>3. License &amp; Open Governance</h2>
