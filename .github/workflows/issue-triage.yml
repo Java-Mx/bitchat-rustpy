@@ -1,0 +1,34 @@
+name: Issue Triage
+
+on:
+  issues:
+    types:
+      - opened
+      - edited
+      - reopened
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: issue-triage-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    name: Automated Issue Triage
+    runs-on: ubuntu-latest
+    if: github.event.issue.pull_request == null
+    steps:
+      - name: Checkout triage script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/issue_triage.py
+          sparse-checkout-cone-mode: false
+
+      - name: Classify, label, and acknowledge issue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/issue_triage.py

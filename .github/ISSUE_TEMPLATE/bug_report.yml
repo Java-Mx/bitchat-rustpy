@@ -81,6 +81,24 @@ body:
       required: true
 
   - type: dropdown
+    id: component
+    attributes:
+      label: Affected BitChat Component
+      description: Select the component most closely related to this bug.
+      options:
+        - Core Engine / Protocol / Cryptography
+        - Terminal UI (Ratatui TUI)
+        - CLI & Settings
+        - Bluetooth LE (BLE) Transport
+        - Local Network (LAN / Wi-Fi) Transport
+        - Application Update Center
+        - Installer / Packaging / Distribution
+        - Website / Documentation
+        - Other / Unsure
+    validations:
+      required: true
+
+  - type: dropdown
     id: transport
     attributes:
       label: Active Transport (if applicable)
