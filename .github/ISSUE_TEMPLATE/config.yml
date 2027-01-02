@@ -1,0 +1,17 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/Java-Mx/bitchat-rustpy/security/advisories/new
+    about: Report suspected security or cryptographic vulnerabilities privately via GitHub Security Advisories (never in public issues).
+  - name: BitChat Documentation Index
+    url: https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/INDEX.md
+    about: Browse architecture guides, platform setup instructions (Windows, Linux, macOS), and protocol documentation.
+  - name: Installation & Downloads Guide
+    url: https://github.com/Java-Mx/bitchat-rustpy/blob/main/docs/DOWNLOAD.md
+    about: Official release packages, SHA-256 verification, WinGet, and Rustyard Store installation instructions.
+  - name: Support & Troubleshooting Guide
+    url: https://github.com/Java-Mx/bitchat-rustpy/blob/main/SUPPORT.md
+    about: Run self-service diagnostics (`bitchat --configure`), locate logs, and review common BLE and LAN fixes.
+  - name: Official BitChat Website
+    url: https://java-mx.github.io/bitchat-rustpy/
+    about: Explore BitChat features, performance benchmarks, roadmap, and verified release catalogs.

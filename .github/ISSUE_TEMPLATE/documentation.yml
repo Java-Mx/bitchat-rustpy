@@ -1,0 +1,53 @@
+name: Documentation Issue
+description: Report inaccurate, outdated, missing, or unclear documentation or website content
+title: "[Docs]: "
+labels:
+  - documentation
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help keep **BitChat** documentation accurate and easy to follow. Please replace the title placeholder above with a short summary of the documentation issue.
+
+  - type: input
+    id: doc_location
+    attributes:
+      label: Documentation Page or Section
+      description: Provide the file path, heading, or webpage URL.
+      placeholder: e.g., README.md#installation, docs/platform/LINUX.md, or https://java-mx.github.io/bitchat-rustpy/downloads.html
+    validations:
+      required: true
+
+  - type: dropdown
+    id: doc_category
+    attributes:
+      label: Issue Category
+      description: Select the type of documentation problem.
+      options:
+        - Inaccurate or outdated information
+        - Missing documentation or examples
+        - Unclear explanation or formatting
+        - Broken link or missing asset
+        - Typo or grammatical error
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: issue_details
+    attributes:
+      label: What Is Incorrect, Missing, or Unclear?
+      description: Describe the discrepancy or gap in the current documentation.
+      placeholder: Explain what the page currently says and why it is incorrect, outdated, or confusing...
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggested_correction
+    attributes:
+      label: Suggested Correction
+      description: Optional proposed wording, example command, or correction.
+      placeholder: Share a suggested fix or link to the relevant source/behavior...
+    validations:
+      required: false

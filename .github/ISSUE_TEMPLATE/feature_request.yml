@@ -1,0 +1,85 @@
+name: Feature Request
+description: Propose a new capability, enhancement, or workflow improvement for BitChat
+title: "[Feature]: "
+labels:
+  - enhancement
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping shape **BitChat**. Please replace the title placeholder above with a clear, concise feature title.
+
+        > **Security Notice:** Do **not** use public feature requests to report security vulnerabilities. See [`SECURITY.md`](https://github.com/Java-Mx/bitchat-rustpy/blob/main/SECURITY.md) for private reporting.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area of BitChat
+      description: Which part of BitChat does this proposal primarily affect?
+      options:
+        - Terminal UI (Ratatui TUI)
+        - CLI & Settings Management
+        - Bluetooth LE (BLE) Transport
+        - Local Network (LAN / Wi-Fi) Transport
+        - Protocol / Mesh Routing / Cryptography
+        - Application Update Center
+        - Packaging & Distribution
+        - Cross-Platform Support
+        - Other
+    validations:
+      required: false
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Limitation
+      description: Describe the pain point, missing capability, or limitation this feature addresses.
+      placeholder: What problem are you trying to solve today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed_solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired behavior, UX, or technical capability.
+      placeholder: How should BitChat behave once this feature is implemented?
+    validations:
+      required: true
+
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Detailed Use Case
+      description: Explain who benefits from this feature and in what real-world workflow or environment it is used.
+      placeholder: Walk through a concrete scenario where this feature would be used...
+    validations:
+      required: true
+
+  - type: textarea
+    id: benefits
+    attributes:
+      label: Expected Benefits
+      description: What measurable improvement does this bring (usability, reliability, security, performance, accessibility)?
+      placeholder: Summarize the key benefits...
+    validations:
+      required: false
+
+  - type: textarea
+    id: implementation_notes
+    attributes:
+      label: Possible Implementation Considerations
+      description: Optional notes on wire-protocol compatibility, OS differences (Windows/Linux/macOS), security/privacy trade-offs, or alternatives considered.
+      placeholder: Any technical constraints, trade-offs, or alternatives you have considered...
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Additional Context or References
+      description: Add mockups, screenshots, links to related issues, or external specifications.
+      placeholder: Optional links, screenshots, or references...
+    validations:
+      required: false

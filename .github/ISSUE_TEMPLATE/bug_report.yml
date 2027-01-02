@@ -1,0 +1,166 @@
+name: Bug Report
+description: Report a reproducible defect, crash, or unexpected behavior in BitChat
+title: "[Bug]: "
+labels:
+  - bug
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug in **BitChat**. Please replace the title placeholder above with a short, descriptive summary of the bug.
+
+        > **Security Notice:** Do **not** report security or cryptographic vulnerabilities in public issues. Use [GitHub Security Advisories](https://github.com/Java-Mx/bitchat-rustpy/security/advisories/new) instead, and **never** paste or upload your `~/.bitchat/identity.json` file.
+
+  - type: input
+    id: version
+    attributes:
+      label: BitChat Version
+      description: Run `bitchat --version` (or provide the commit SHA if built from source).
+      placeholder: e.g., 0.7.2 (run `bitchat --version`)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      description: Select the operating system where the bug occurred.
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (Debian / Ubuntu)
+        - Linux (Fedora / RHEL)
+        - Linux (Arch / Manjaro)
+        - Linux (Other)
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: os_version
+    attributes:
+      label: OS Version / Build
+      description: Specific OS version, kernel, or distribution release (optional but helpful).
+      placeholder: e.g., Windows 11 24H2, Ubuntu 24.04 LTS (kernel 6.8), macOS 15.2
+    validations:
+      required: false
+
+  - type: dropdown
+    id: arch
+    attributes:
+      label: CPU Architecture
+      description: Select the CPU architecture of the affected machine.
+      options:
+        - x86_64 (64-bit Intel / AMD)
+        - arm64 / aarch64 (Apple Silicon / ARM64)
+        - Other / Unknown
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Installation Method
+      description: How was BitChat installed?
+      options:
+        - Windows Installer (.exe)
+        - Windows Portable Archive (.zip)
+        - Windows MSIX (.msix)
+        - WinGet (Java-Mx.BitChat)
+        - Rustyard Store (rustyard install bitchat)
+        - Linux Debian / Ubuntu (.deb)
+        - Linux AppImage (.AppImage)
+        - Linux Flatpak (.flatpak)
+        - macOS Archive (.tar.gz)
+        - Built from Source (Cargo)
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Active Transport (if applicable)
+      description: Select the transport active when the issue occurred.
+      options:
+        - Bluetooth LE (BLE)
+        - Local Network (LAN / Wi-Fi)
+        - Offline Mode
+        - Not Applicable (Startup / UI / CLI / Updater)
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Provide a clear, concise summary of what went wrong.
+      placeholder: Describe the bug and when it occurs...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps_to_reproduce
+    attributes:
+      label: Steps to Reproduce
+      description: List the exact steps needed to trigger the bug.
+      placeholder: |
+        1. Run `bitchat --transport lan`
+        2. Open Peers (`F4`) and select a peer
+        3. Send a direct message
+        4. Observe the error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: Expected Behavior
+      description: Describe what you expected to happen.
+      placeholder: What should have happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual_behavior
+    attributes:
+      label: Actual Behavior
+      description: Describe what actually happened.
+      placeholder: What happened instead (error message, freeze, crash, wrong UI state)?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: reproducible
+    attributes:
+      label: Reproducibility
+      description: Can you reliably reproduce this issue?
+      options:
+        - Always (100% reproducible)
+        - Often (intermittent, happens frequently)
+        - Sometimes (occasional or timing-dependent)
+        - Once (could not reproduce again)
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Logs or Terminal Output
+      description: Paste relevant terminal output, `bitchat --configure` diagnostics, or excerpts from `~/.bitchat/bitchat.log`. Never include `identity.json`.
+      placeholder: Paste logs or terminal output here...
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Screenshots, Recordings, or Additional Context
+      description: Drag and drop screenshots or recordings here, and add any extra context (BLE adapter model, peer device OS, network setup, etc.).
+      placeholder: Optional screenshots or additional notes...
+    validations:
+      required: false

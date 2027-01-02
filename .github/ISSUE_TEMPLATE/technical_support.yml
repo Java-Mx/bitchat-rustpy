@@ -1,0 +1,118 @@
+name: Technical Issue / Support
+description: Get help with installation, BLE/LAN connectivity, firewalls, configuration, or troubleshooting
+title: "[Support]: "
+labels:
+  - support
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Need help getting **BitChat** running? Before opening a request, check [`SUPPORT.md`](https://github.com/Java-Mx/bitchat-rustpy/blob/main/SUPPORT.md) and run `bitchat --configure` to inspect your local hardware and transport readiness.
+
+        > **Privacy Reminder:** Never share or upload `~/.bitchat/identity.json`.
+
+  - type: input
+    id: version
+    attributes:
+      label: BitChat Version
+      description: Run `bitchat --version` if installed.
+      placeholder: e.g., 0.7.2 (run `bitchat --version`)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      description: Select your operating system.
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (Debian / Ubuntu)
+        - Linux (Fedora / RHEL)
+        - Linux (Arch / Manjaro)
+        - Linux (Other)
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: arch
+    attributes:
+      label: CPU Architecture
+      description: Select your CPU architecture.
+      options:
+        - x86_64 (64-bit Intel / AMD)
+        - arm64 / aarch64 (Apple Silicon / ARM64)
+        - Other / Unknown
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Installation Method
+      description: How did you install (or attempt to install) BitChat?
+      options:
+        - Windows Installer (.exe)
+        - Windows Portable Archive (.zip)
+        - Windows MSIX (.msix)
+        - WinGet (Java-Mx.BitChat)
+        - Rustyard Store (rustyard install bitchat)
+        - Linux Debian / Ubuntu (.deb)
+        - Linux AppImage (.AppImage)
+        - Linux Flatpak (.flatpak)
+        - macOS Archive (.tar.gz)
+        - Built from Source (Cargo)
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Relevant BitChat Component
+      description: Choose the component most closely related to your issue.
+      options:
+        - Installation / Upgrade / PATH
+        - Startup / Terminal UI (TUI)
+        - CLI & Configuration (~/.bitchat/config.json)
+        - Bluetooth LE (BLE) Discovery & Pairing
+        - Local Network (LAN / Wi-Fi) & Firewall
+        - Peer Trust / Identity / Encryption
+        - Application Update Center
+        - Uninstallation / Cleanup
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem_description
+    attributes:
+      label: Description of the Problem
+      description: Explain what you are trying to do and where you are stuck.
+      placeholder: Describe the issue in detail, including OS version or network/Bluetooth setup if relevant...
+    validations:
+      required: true
+
+  - type: textarea
+    id: troubleshooting_attempted
+    attributes:
+      label: Troubleshooting Already Attempted
+      description: List what you have already tried (e.g., firewall rules, BlueZ permissions, reinstalling, different transport).
+      placeholder: What steps or workarounds have you already tried?
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs and Error Messages
+      description: Paste output from `bitchat --configure`, `bitchat status`, or relevant excerpts from `~/.bitchat/bitchat.log`.
+      placeholder: Paste diagnostic output or error messages here...
+      render: text
+    validations:
+      required: false

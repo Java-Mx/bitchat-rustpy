@@ -632,16 +632,16 @@ def check_all_versions(*, check_runtime: bool = False) -> str:
         "RPM spec %changelog top entry version",
     )
     _expect_regex(
-        ".github/ISSUE_TEMPLATE/bug_report.md",
+        ".github/ISSUE_TEMPLATE/bug_report.yml",
         r"e\.g\.,\s*([0-9]+\.[0-9]+\.[0-9]+)\s*\(run `bitchat --version`\)",
         version,
-        "bug_report.md example BitChat version",
+        "bug_report.yml example BitChat version",
     )
     _expect_regex(
-        ".github/ISSUE_TEMPLATE/interoperability_issue.md",
+        ".github/ISSUE_TEMPLATE/technical_support.yml",
         r"e\.g\.,\s*([0-9]+\.[0-9]+\.[0-9]+)\s*\(run `bitchat --version`\)",
         version,
-        "interoperability_issue.md example BitChat version",
+        "technical_support.yml example BitChat version",
     )
 
     # Website JS/TS sources & interactive CTAs
