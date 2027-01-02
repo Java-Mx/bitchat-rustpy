@@ -228,12 +228,47 @@ tar -xzf BitChat-0.7.2-macos-arm64.tar.gz
 
 ---
 
+### Rustyard (Windows, Linux & macOS)
+
+BitChat (`bitchat`) is officially listed on the [**Rustyard Store**](https://rustyard.store/apps/bitchat/) (registry: [`rustyardorg/rustyard`](https://github.com/rustyardorg/rustyard), **Verified Build**) for supported Windows, Linux, and macOS releases:
+
+```bash
+rustyard install bitchat
+```
+
+Upgrade or uninstall via Rustyard:
+
+```bash
+rustyard update bitchat
+rustyard uninstall bitchat
+```
+
+##### Rustyard Distribution & Platform Mappings
+
+| Platform | Architecture | Package / Asset Pattern | Status & Verification |
+|---|---|---|---|
+| **Windows** | `x86_64` | `BitChat-*-windows-x64.zip` (`type = "zip"`, `emulation = false`) | Listed (`v0.7.2`) · Publisher `.sha256` + SLSA attestation · Install check passed (`starts`) |
+| **Windows (ARM64)** | `aarch64` | WinGet fallback (`Java-Mx.BitChat`) | Uses linked WinGet package (`emulation = false`; no native ARM64 archive published) |
+| **Linux** | `x86_64` | `BitChat-*-x86_64.AppImage` (`type = "appimage"`) | Listed (`v0.7.2`) · Publisher `.sha256` + SLSA attestation · Install check passed (`starts`) |
+| **macOS (Apple Silicon)** | `aarch64` | `BitChat-*-macos-arm64.tar.gz` (`type = "tar.gz"`) | Listed (`v0.7.2`) · Publisher `.sha256` + SLSA attestation |
+
+*(Linux `ARM64` and macOS Intel `x86_64` are not prebuilt and have no Rustyard download. Binary exposed on `PATH`: `bitchat`.)*
+
+##### Rustyard Registry History
+
+| Version | Status | Upstream PR | Notes |
+|---|---|---|---|
+| **`v0.7.2`** | Listed / Merged | [#947](https://github.com/rustyardorg/rustyard/pull/947) | Live on [Rustyard](https://rustyard.store/apps/bitchat/) (`bitchat`) · Verified Build · Tracks GitHub Releases via [`registry/apps/bitchat.toml`](https://github.com/rustyardorg/rustyard/blob/main/registry/apps/bitchat.toml) |
+| **`claims`** | Submitted / Open | [#994](https://github.com/rustyardorg/rustyard/pull/994) | Follow-up PR adding 12 verified feature claims (`registry/claims/bitchat.toml`) and clarifying `100% native Rust` app description |
+
+---
+
 ### Distribution Channels
 
 - **GitHub Releases (Primary):** [`https://github.com/Java-Mx/bitchat-rustpy/releases`](https://github.com/Java-Mx/bitchat-rustpy/releases) — all binaries, `SHA256SUMS.txt`, and SLSA build-provenance attestations.
 - **Official Website:** [`https://java-mx.github.io/bitchat-rustpy/`](https://java-mx.github.io/bitchat-rustpy/)
 - **Microsoft WinGet:** `Java-Mx.BitChat` (`winget install bitchat-rustpy`, live at `v0.7.0`; `v0.7.2` submitted in PR [#524910](https://github.com/microsoft/winget-pkgs/pull/524910), superseding `v0.7.1` PR [#520565](https://github.com/microsoft/winget-pkgs/pull/520565)).
-- **Rustyard Store (Officially Listed · Verified Build):** [`https://rustyard.store/apps/bitchat/`](https://rustyard.store/apps/bitchat/) (`rustyard install bitchat`, accepted in [`rustyardorg/rustyard#947`](https://github.com/rustyardorg/rustyard/pull/947); tracks official GitHub Releases via `BitChat-*-windows-x64.zip`, `BitChat-*-x86_64.AppImage`, and `BitChat-*-macos-arm64.tar.gz` with publisher SHA-256 and GitHub SLSA build-provenance verification).
+- **Rustyard Store:** [`https://rustyard.store/apps/bitchat/`](https://rustyard.store/apps/bitchat/) — officially listed (**Verified Build**, `rustyard install bitchat`; see [Rustyard](#rustyard-windows-linux--macos) above).
 
 ---
 
